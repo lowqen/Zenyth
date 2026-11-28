@@ -1,6 +1,7 @@
 package dev.gomoku.zenyth.feature.library
 
 import android.app.Application
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -31,6 +32,7 @@ import org.robolectric.annotation.Config
  * The L5-7 screens in motion — pick mode from a long press, the merge order's
  * ▲▼, the split's check line, and the [+ 추가] button's spoken name.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = Application::class, qualifiers = "ko-rKR-w411dp-h891dp-xhdpi")
 class LibraryOpsFlowTest {
