@@ -72,7 +72,7 @@ def pinned():
     gradle = read("app/build.gradle.kts")
     m = re.search(r"release\((\d+)\)\s*\{\s*minorApiLevel\s*=\s*(\d+)", gradle)
     p["compile_sdk"] = f"{m.group(1)}.{m.group(2)}" if m else re.search(r"compileSdk\s*=\s*(\d+)", gradle).group(1)
-    p["ndk"] = re.search(r"android-ndk-(r\d+[a-z]?)-linux", read("tools/build_engine_android.sh")).group(1)
+    p["ndk"] = re.search(r'^NDK_REV="(r\d+[a-z]?)"', read("tools/build_engine_android.sh"), re.M).group(1)
     toml = read("gradle/libs.versions.toml")
     p["lifecycle"] = re.search(r'^lifecycle = "([^"]+)"', toml, re.M).group(1)
     p["activity"] = re.search(r'^activityCompose = "([^"]+)"', toml, re.M).group(1)
