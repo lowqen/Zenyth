@@ -25,7 +25,7 @@ CI 와 빌드가 쓰는 도구는 전부 버전을 고정한다. 저절로 바�
 | GitHub Actions | 커밋 SHA | 워크플로 `uses:` | Dependabot |
 | Python (engine-repro) | 3.15.2 | `engine-repro.yml` `python-version` | 월간 점검 |
 | CMake · Ninja (엔진 빌드) | 4.4.5 · 1.13.2 | `tools/requirements-engine.txt` | Dependabot (pip) |
-| Android NDK (엔진 탑재본) | r27c | `tools/build_engine_android.sh` | 월간 점검 — 올릴 때 엔진 재빌드 · 폰 PGO 재학습 |
+| Android NDK (엔진 탑재본) | r30 (30.0.16248370, LTS) | `tools/build_engine_android.sh` `NDK_REV` · `NDK_SHA1` | 월간 점검 — 올릴 때 엔진 재빌드 · 폰 PGO 재학습 |
 | LLVM clang · lld (arm-bench) | 21 (Ubuntu 패키지) | `arm-bench.yml` `LLVM_MAJOR` | 월간 점검 — 최신 LLVM 이 아니라 탑재 엔진을 빌드한 NDK clang 의 메이저(`ENGINE_VERSION.txt` 의 `ndk` 줄)와 같아야 한다. NDK 를 올리면 같이 올린다 |
 | Node.js (arm-bench 하네스) | 26 | `arm-bench.yml` `node-version` | 월간 점검 (LTS 메이저) |
 | apksigner (릴리스 서명 검사) | 러너의 최신 build-tools | `release.yml` | 고정 안 함 — 검증 전용이라 최신이 낫다 |
