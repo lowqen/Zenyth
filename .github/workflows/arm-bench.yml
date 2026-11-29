@@ -135,23 +135,18 @@ jobs:
         with:
           node-version: "26"
 
-      # clang and lld are pinned to one LLVM major from apt.llvm.org: Ubuntu's own
-      # `clang` package moves with the distribution, and a compiler that changes
-      # between runs makes this month's timings incomparable with last month's.
-      # The key is checked against LLVM's published fingerprint before apt trusts it.
-      # /usr/lib/llvm-23/bin goes first on PATH so `clang`, `clang++` and
-      # `-fuse-ld=lld` (the harness's names) all resolve to LLVM 23.
+      # clang and lld are pinned to the LLVM major of the NDK that builds the shipped
+      # engine (NDK r30: clang 21), so a speed result here is one the phone build can
+      # repeat. Ubuntu packages each major separately (clang-21 never becomes 22), and
+      # the runner image already carries 21, so no third-party repository is needed.
+      # When the NDK moves, LLVM_MAJOR follows it — the monthly toolchain watch
+      # compares the two. /usr/lib/llvm-21/bin goes first on PATH so `clang`,
+      # `clang++` and `-fuse-ld=lld` (the harness's names) all resolve to it.
       - name: Tools
         env:
-          LLVM_MAJOR: "23"
-          LLVM_KEY_FPR: 6084F3CF814B57C1CF12EFD515CF4D18AF4F7421
+          LLVM_MAJOR: "21"
         run: |
           set -euo pipefail
-          codename=$(. /etc/os-release && echo "$VERSION_CODENAME")
-          curl -fsSL https://apt.llvm.org/llvm-snapshot.gpg.key -o llvm.asc
-          gpg --show-keys --with-colons llvm.asc | grep -q "^fpr:::::::::$LLVM_KEY_FPR:"             || { echo "::error::apt.llvm.org key fingerprint changed"; exit 1; }
-          sudo install -D -m 644 llvm.asc /etc/apt/keyrings/apt.llvm.org.asc
-          echo "deb [signed-by=/etc/apt/keyrings/apt.llvm.org.asc] https://apt.llvm.org/$codename/ llvm-toolchain-$codename-$LLVM_MAJOR main"             | sudo tee /etc/apt/sources.list.d/llvm.list > /dev/null
           sudo apt-get update -qq
           sudo apt-get install -y -qq "clang-$LLVM_MAJOR" "lld-$LLVM_MAJOR" ninja-build cmake > /dev/null
           echo "/usr/lib/llvm-$LLVM_MAJOR/bin" >> "$GITHUB_PATH"
