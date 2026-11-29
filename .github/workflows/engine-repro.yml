@@ -28,6 +28,7 @@ on:
       - 'app/src/main/jniLibs/**'
       - 'app/src/main/assets/engine/**'
       - 'tools/build_engine_android.sh'
+      - 'tools/requirements-engine.txt'
       - 'tools/patches/**'
       - 'tools/pgo/**'
       - '.github/workflows/engine-repro.yml'
@@ -38,7 +39,7 @@ permissions:
 
 jobs:
   rebuild:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 90
     steps:
       - name: Checkout
@@ -46,12 +47,13 @@ jobs:
         with:
           persist-credentials: false
 
-      # The script installs cmake and ninja with pip; Ubuntu's own Python refuses
-      # system-wide installs (PEP 668), a toolcache Python does not.
+      # The script installs cmake and ninja with pip (tools/requirements-engine.txt);
+      # Ubuntu's own Python refuses system-wide installs (PEP 668), a toolcache
+      # Python does not.
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: '3.12'
+          python-version: '3.15.2'
 
       # The script commits each patch onto its local rapfi clone, which needs an
       # identity. It names no commit anything outside this runner.

@@ -38,7 +38,7 @@ concurrency:
 
 jobs:
   screenshots:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     # A normal run takes about five minutes; a hung capture should fail, not run on.
     timeout-minutes: 20
     steps:

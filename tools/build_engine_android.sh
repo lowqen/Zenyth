@@ -54,7 +54,7 @@ PGO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/pgo"
 echo ">>> [1/7] 시스템 도구"
 sudo apt-get update -qq
 sudo apt-get install -y unzip ccache file
-pip install -q --upgrade pip cmake ninja
+pip install -q -r "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/requirements-engine.txt"
 
 echo ">>> [2/7] Android NDK r27c"
 cd "$HOME"
