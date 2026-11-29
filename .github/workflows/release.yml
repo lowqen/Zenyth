@@ -37,7 +37,7 @@ jobs:
     # A manual run is a signed test build for the user's own phone, and only
     # from main: the key does not sign a branch nobody reviewed.
     if: github.event_name == 'push' || github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     # Required reviewer (the owner) and only tags v* or main — set in the
     # repository's environment settings, not here.
     environment: release
@@ -49,11 +49,11 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up JDK 17
+      - name: Set up JDK 27
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '27'
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
@@ -122,7 +122,7 @@ jobs:
 
   verify:
     needs: build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
     steps:
@@ -191,7 +191,7 @@ jobs:
   publish:
     needs: verify
     if: github.event_name == 'push'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     permissions:
       contents: write      # create the release
       id-token: write      # sign the provenance attestation (Sigstore)

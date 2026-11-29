@@ -28,6 +28,17 @@ updates:
           - "org.jetbrains.kotlin*"
           - "com.google.devtools.ksp"
 
+  # cmake and ninja for tools/build_engine_android.sh. Any bump reruns
+  # engine-repro, which says whether the engine still comes out byte for byte.
+  - package-ecosystem: pip
+    directory: /tools
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Asia/Seoul
+    open-pull-requests-limit: 5
+
   - package-ecosystem: github-actions
     directory: /
     schedule:

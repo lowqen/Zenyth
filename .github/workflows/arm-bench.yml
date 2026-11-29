@@ -1,6 +1,6 @@
 name: ARM engine bench (D3)
 
-# Linux aarch64 stand-in for the phone (docs/engineering-notes.md §1 D3). GitHub's ubuntu-24.04-arm runner
+# Linux aarch64 stand-in for the phone (docs/engineering-notes.md §1 D3). GitHub's ubuntu-26.04-arm runner
 # (Cobalt 100 / Neoverse N2, 4 cores, no SMT — dotprod and i8mm) is free for this public repo, does not throttle,
 # and has no battery to run flat mid-match like the Galaxy A16 did.
 #
@@ -112,7 +112,7 @@ permissions:
 
 jobs:
   arm:
-    runs-on: ubuntu-24.04-arm
+    runs-on: ubuntu-26.04-arm
     timeout-minutes: 360
     env:
       WORK: ${{ github.workspace }}/../rapfi-work
@@ -135,11 +135,28 @@ jobs:
         with:
           node-version: "26"
 
+      # clang and lld are pinned to one LLVM major from apt.llvm.org: Ubuntu's own
+      # `clang` package moves with the distribution, and a compiler that changes
+      # between runs makes this month's timings incomparable with last month's.
+      # The key is checked against LLVM's published fingerprint before apt trusts it.
+      # /usr/lib/llvm-23/bin goes first on PATH so `clang`, `clang++` and
+      # `-fuse-ld=lld` (the harness's names) all resolve to LLVM 23.
       - name: Tools
+        env:
+          LLVM_MAJOR: "23"
+          LLVM_KEY_FPR: 6084F3CF814B57C1CF12EFD515CF4D18AF4F7421
         run: |
+          set -euo pipefail
+          codename=$(. /etc/os-release && echo "$VERSION_CODENAME")
+          curl -fsSL https://apt.llvm.org/llvm-snapshot.gpg.key -o llvm.asc
+          gpg --show-keys --with-colons llvm.asc | grep -q "^fpr:::::::::$LLVM_KEY_FPR:"             || { echo "::error::apt.llvm.org key fingerprint changed"; exit 1; }
+          sudo install -D -m 644 llvm.asc /etc/apt/keyrings/apt.llvm.org.asc
+          echo "deb [signed-by=/etc/apt/keyrings/apt.llvm.org.asc] https://apt.llvm.org/$codename/ llvm-toolchain-$codename-$LLVM_MAJOR main"             | sudo tee /etc/apt/sources.list.d/llvm.list > /dev/null
           sudo apt-get update -qq
-          sudo apt-get install -y -qq clang lld ninja-build cmake > /dev/null
-          clang++ --version | head -1
+          sudo apt-get install -y -qq "clang-$LLVM_MAJOR" "lld-$LLVM_MAJOR" ninja-build cmake > /dev/null
+          echo "/usr/lib/llvm-$LLVM_MAJOR/bin" >> "$GITHUB_PATH"
+          "/usr/lib/llvm-$LLVM_MAJOR/bin/clang++" --version | head -1
+          "/usr/lib/llvm-$LLVM_MAJOR/bin/ld.lld" --version
 
       - name: Runner info
         run: |
