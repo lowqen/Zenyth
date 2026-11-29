@@ -1,6 +1,7 @@
 engine     : Rapfi on-device (arm64-v8a)
 upstream   : 3c94c2a976f24a0dd1c5517623e9ab6fffe66bd7  (dhbloo/rapfi, 패치 전)
 patched    : 16aaad726ca91a87825328d3ae70b1db711e5946  (= 위 커밋 + 안드로이드 빌드 패치 + RAPFI_PATCHES. 이 저장소 밖에는 없다)
+source     : https://github.com/lowqen/rapfi 브랜치 android — GPL 대응 소스. 아직 2883aa3(r27c 프로필)이다: 이 탑재본의 프로필 · NDK r30 을 그 브랜치에 커밋하고 여기 커밋을 적을 것(docs/publishing.md §0)
 networks   : e32ad77a5364363b3e3a02b3f9e8610ade19ea98
 ndk        : r30 (Android (16134705, +pgo, +bolt, +lto, +mlgo, based on r574158c) clang version 21.0.0 (https://android.googlesource.com/toolchain/llvm-project 9f872551d3c681d06fd303b36f16ed5c274735eb))
 abi        : arm64-v8a / android-26 / c++_static / 16KB-page ready

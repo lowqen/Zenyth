@@ -13,11 +13,12 @@ name: Engine reproducibility
 #   libengine.so     (NEON, no PGO) every byte but the 20 of the linker's build id, or
 #                    fail. The first run (41160528754) found exactly that: the NDK's Linux
 #                    prebuilt reproduces what its Windows one built, build id aside.
-#   libengine_dotprod.so  reported only. Its PGO profile names each file-local function
-#                    after the absolute source path of the build that recorded it (a
-#                    Windows scratch folder), so a build anywhere else applies the profile
-#                    to fewer functions and lays the code out differently. It becomes
-#                    checkable when the next profile is recorded from a fixed build path.
+#   libengine_dotprod.so  the same, or fail. Its PGO profile names each file-local
+#                    function after the absolute source path of the build that recorded
+#                    it, so it only applies in full at that path. Since NDK r30 the
+#                    profile is recorded from an engine-build instrumented build and
+#                    merged there, at the same $HOME/rapfi this job builds in (first
+#                    match: run 46265656912). A profile recorded anywhere else fails here.
 #
 # Read only. It never writes the engine files; what ships is what is committed.
 on:
@@ -105,7 +106,7 @@ jobs:
           if python3 .github/scripts/same_elf_but_build_id.py "app/src/main/jniLibs/arm64-v8a/$so" "$OUT/jniLibs/arm64-v8a/$so"; then
             mark="OK (build id aside)"
           else
-            mark="differs — PGO profile is path-bound (report only)"
+            mark=DIFFERENT; fail=1; echo "::error::$so is not the program its source and profile build (was the profile recorded outside engine-build?)"
           fi
           echo "| jniLibs/$so | \`${a:0:16}\` | \`${b:0:16}\` | $mark |" >> "$SUM"
 
