@@ -68,6 +68,9 @@ object LibraryJobProtocol {
     /** Temp files of jobs (sorted runs) — `cacheDir/library/spill/`, swept before and after each job and at app start. */
     fun spillRoot(context: Context) = File(context.cacheDir, "library/spill")
 
+    /** A split count's opening labels, kept for its write (one file; [JobIo.labelDir]). */
+    fun labelRoot(context: Context) = File(context.cacheDir, "library/labels")
+
     fun processName(context: Context): String =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             Application.getProcessName()
@@ -85,11 +88,12 @@ object LibraryJobProtocol {
     }
 
     /**
-     * App start, UI process: temp files a killed job left. Skipped while a
+     * App start, UI process: temp files a killed job left, and split labels. Skipped while a
      * `:library` process lives — it may be in the middle of a job.
      */
     fun sweepStale(context: Context) {
         if (libraryProcessAlive(context)) return
         spillRoot(context).deleteRecursively()
+        labelRoot(context).deleteRecursively() // the sheet they were kept for is gone with the old process
     }
 }

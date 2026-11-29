@@ -204,6 +204,7 @@ class LibraryOps(
             base = plan.base?.let(BaseSpec::of),
             meta = prep.counts.meta,
             maxIndexBytes = maxIndexBytes,
+            labels = prep.counts.labels,
         )
         var failure: OpResult<Nothing>? = null
         // Job slots: results first, then the rest — the order of [all].

@@ -53,11 +53,24 @@ class LibraryJobRunnerTest {
         private val ins: List<File>,
         private val outs: List<File> = emptyList(),
         private val verifies: List<File> = outs,
+        override val labelDir: File? = null,
     ) : JobIo {
         override fun input(i: Int) = YxdbInput.of(ins[i])
         override fun output(i: Int): OutputStream = FileOutputStream(outs[i])
         override fun verify(i: Int) = YxdbInput.of(verifies[i])
         override val spillDir: File = tmp.newFolder()
+    }
+
+    /** Every progress post gets through (a clock 200 ms on per look). */
+    private fun everyPost(io: JobIo, progress: MutableList<JobProgress>): LibraryJobRunner {
+        var t = 0L
+        return LibraryJobRunner(io, JobControl(), { progress += it }, {}, { t += 200_000_000L; t })
+    }
+
+    private fun assertOneBar(progress: List<JobProgress>) {
+        assertThat(progress).isNotEmpty()
+        assertThat(progress.map { it.fraction }).isInOrder()
+        assertThat(progress.last().fraction).isEqualTo(1.0)
     }
 
     private fun runner(
@@ -271,6 +284,64 @@ class LibraryJobRunnerTest {
             val s = runner(FileIo(listOf(f))).run(LibraryJob.Scan(f.length(), index = false)) as JobResult.Scanned
             assertThat(s.stats.records).isEqualTo(r.counts[i])
         }
+    }
+
+    @Test
+    fun anOpeningSplitReadsTheCountsLabelsInsteadOfIndexingAgain() {
+        val db = file("mixed.db")
+        val labels = tmp.newFolder("labels")
+        val counted = runner(FileIo(listOf(db), labelDir = labels)).run(LibraryJob.SplitCount(db.length())) as JobResult.SplitCounted
+        val token = checkNotNull(counted.labels)
+        assertThat(labels.list()!!.toList()).containsExactly("$token.lbl")
+        val o = counted.openings!!
+        val picked = o.indices.filter { o[it] > 0 }.take(2)
+        fun job(labels: String?) = LibraryJob.SplitWrite(
+            db.length(), SplitCriterion.OPENING,
+            picked.map { SplitOutSpec(openings = listOf(it), count = o[it]) },
+            rest = counted.total - picked.sumOf { o[it] },
+            meta = counted.meta,
+            labels = labels,
+        )
+        fun write(labels: String?, dir: File?, progress: MutableList<JobProgress> = ArrayList()): Pair<JobResult.Split, List<ByteArray>> {
+            val outs = List(picked.size + 1) { tmp.newFile() }
+            val r = everyPost(FileIo(listOf(db), outs, labelDir = dir), progress).run(job(labels)) as JobResult.Split
+            return r to outs.map { it.readBytes() }
+        }
+
+        val (indexed, indexedBytes) = write(null, null)
+        val progress = ArrayList<JobProgress>()
+        val (labelled, labelledBytes) = write(token, labels, progress)
+        assertThat(labelled.counts).isEqualTo(indexed.counts)
+        labelledBytes.forEachIndexed { i, b -> assertThat(b).isEqualTo(indexedBytes[i]) }
+        assertOneBar(progress)
+        // Served: gone. A token with no file behind it indexes again.
+        assertThat(labels.list()!!.toList()).isEmpty()
+        val (again, _) = write(token, labels)
+        assertThat(again.counts).isEqualTo(indexed.counts)
+    }
+
+    @Test
+    fun aMultiStageWriteIsOneBarThatNeverGoesBack() {
+        val a = file("mixed.db")
+        val preview = runner(FileIo(listOf(a))).run(LibraryJob.MergeCount(listOf(a.length()), listOf(0))) as JobResult.Merged
+        val merged = ArrayList<JobProgress>()
+        everyPost(FileIo(listOf(a), listOf(tmp.newFile())), merged).run(LibraryJob.MergeWrite(listOf(a.length()), listOf(0), preview.records))
+        assertOneBar(merged)
+        // The write ends where the read-back starts: it does not get the whole bar.
+        assertThat(merged.last { it.phase == "write" }.fraction).isLessThan(1.0)
+
+        val u = file("unordered.db")
+        val counting = ArrayList<JobProgress>()
+        everyPost(FileIo(listOf(u)), counting).run(LibraryJob.MergeCount(listOf(u.length()), listOf(0)))
+        assertOneBar(counting) // a count found unordered sorts and counts again — still forward
+
+        val counted = runner(FileIo(listOf(a))).run(LibraryJob.SplitCount(a.length())) as JobResult.SplitCounted
+        val split = ArrayList<JobProgress>()
+        val names = counted.rules.keys.toList()
+        everyPost(FileIo(listOf(a), names.map { tmp.newFile() }), split).run(
+            LibraryJob.SplitWrite(a.length(), SplitCriterion.RULE, names.map { SplitOutSpec(names = listOf(it), count = counted.rules.getValue(it)) }, meta = counted.meta),
+        )
+        assertOneBar(split)
     }
 
     // ── copy ───────────────────────────────────────────────────────────

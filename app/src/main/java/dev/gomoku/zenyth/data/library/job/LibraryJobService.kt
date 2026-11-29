@@ -79,6 +79,9 @@ class LibraryJobService : Service() {
         ZenythApp.ensureEngineChannel(this)
         // Whatever a killed job left (nothing runs yet in this new process).
         P.spillRoot(this).deleteRecursively()
+        // Labels outlive a process (the sheet may still be open), not a day.
+        val stale = System.currentTimeMillis() - LABELS_KEEP_MS
+        P.labelRoot(this).listFiles()?.forEach { if (it.lastModified() < stale) it.delete() }
     }
 
     override fun onBind(intent: Intent?): IBinder = messenger.binder
@@ -201,7 +204,7 @@ class LibraryJobService : Service() {
         }
         running = r
         notifyProgress(force = true)
-        worker.execute { work(r, FdJobIo(job, ins, outs, verifies, File(P.spillRoot(this), "job-$id"))) }
+        worker.execute { work(r, FdJobIo(job, ins, outs, verifies, File(P.spillRoot(this), "job-$id"), P.labelRoot(this))) }
     }
 
     private fun cancel(r: Running) {
@@ -339,6 +342,7 @@ class LibraryJobService : Service() {
         private const val NOTIF_ID = 1003
         /** A foreground start with no job behind it (the UI died before sending it) ends after this. */
         private const val IDLE_FOREGROUND_MS = 10_000L
+        private const val LABELS_KEEP_MS = 24 * 60 * 60 * 1000L
         const val ACTION_RUN = "dev.gomoku.zenyth.library.RUN"
         const val ACTION_CANCEL = "dev.gomoku.zenyth.library.CANCEL"
 
@@ -359,6 +363,7 @@ private class FdJobIo(
     private val outs: List<ParcelFileDescriptor>,
     private val verifies: List<ParcelFileDescriptor>,
     override val spillDir: File,
+    override val labelDir: File?,
 ) : JobIo, Closeable {
     private val inputs = ins.mapIndexed { i, pfd -> fdInput(pfd, sizeHint(i)) }
 

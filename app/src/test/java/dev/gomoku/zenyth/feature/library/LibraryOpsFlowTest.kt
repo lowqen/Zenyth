@@ -6,6 +6,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
@@ -61,7 +63,7 @@ class LibraryOpsFlowTest {
     }
 
     @Test
-    fun `a long press starts picking, then a tap picks more, and the bar offers what fits`() {
+    fun `a long press starts picking, then a tap picks more, and the bar's buttons stay put`() {
         var ui by mutableStateOf(home)
         val actions = LibraryHomeActions(
             onStartPick = { id -> ui = ui.copy(picked = listOf(id)) },
@@ -74,13 +76,18 @@ class LibraryOpsFlowTest {
         compose.waitForIdle()
         assertThat(ui.picked).containsExactly("b")
         compose.onNodeWithText("1개 선택").assertExists()
-        compose.onNodeWithText("나누기").assertExists()
+        compose.onNodeWithText("나누기").assertIsEnabled()
+        fun lefts() = listOf("나누기", "합치기", "지우기").map { compose.onNodeWithText(it).fetchSemanticsNode().boundsInRoot.left }
+        val one = lefts()
 
         compose.onNodeWithText("포월 정석").performClick()
         compose.waitForIdle()
         assertThat(ui.picked).containsExactly("b", "c").inOrder()
         compose.onNodeWithText("2개 선택").assertExists()
-        compose.onNodeWithText("나누기").assertDoesNotExist()
+        // L5-7 실기: [지우기] used to slide into [합치기]'s place — now [나누기] only turns off.
+        compose.onNodeWithText("나누기").assertIsNotEnabled()
+        compose.onNodeWithText("합치기").assertIsEnabled()
+        assertThat(lefts()).isEqualTo(one)
 
         compose.onNodeWithContentDescription("고르기 끝내기").performClick()
         compose.waitForIdle()

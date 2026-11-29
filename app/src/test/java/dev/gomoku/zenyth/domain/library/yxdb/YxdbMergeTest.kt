@@ -272,6 +272,33 @@ class YxdbMergeTest {
     }
 
     @Test
+    fun theCountsLabelsSplitByOpeningLikeTheIndexDoes() {
+        val labels = ByteArrayOutputStream()
+        val c = YxdbSplit.count(original, null, labels = labels)
+        // One byte per record, metadata included.
+        assertThat(labels.size().toLong()).isEqualTo(YxdbMerge.count(original))
+        val buckets = c.openings!!.withIndex().filter { it.value > 0 }
+        val plan = SplitPlan(SplitCriterion.OPENING, buckets.take(3).map { SplitOutput(listOf(it.index), it.value) }, rest = total - buckets.take(3).sumOf { it.value })
+        val (want, wantOuts) = split(plan)
+        val spills = List(want.size) { MemorySpill() }
+        val got = YxdbSplit.run(
+            original, plan, spills.map { s -> { b: ByteArray, o: Int, l: Int -> s.write(b, o, l) } }, true,
+            labels = labels.toByteArray().inputStream(),
+        )
+        assertThat(got).isEqualTo(want)
+        spills.map { it.finish() }.forEachIndexed { i, o -> assertThat(recordsOf(o)).isEqualTo(recordsOf(wantOuts[i])) }
+        // Labels of another length are not this file's.
+        for (wrong in listOf(labels.toByteArray().dropLast(1), labels.toByteArray().toList() + 0.toByte())) {
+            assertThrows(IllegalStateException::class.java) {
+                YxdbSplit.run(
+                    original, plan, List(want.size) { MemorySpill() }.map { s -> { b: ByteArray, o: Int, l: Int -> s.write(b, o, l) } }, true,
+                    labels = wrong.toByteArray().inputStream(),
+                )
+            }
+        }
+    }
+
+    @Test
     fun underPlusRestSumsToTheOriginalAndMergesBack() {
         val base = SplitBase(Yxdb.RULE_RENJU, 15, listOf(Move(7, 7)), emptyList())
         val c = YxdbSplit.count(original, base, withOpenings = false)

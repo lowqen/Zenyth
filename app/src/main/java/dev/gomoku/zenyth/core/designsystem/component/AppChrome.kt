@@ -92,6 +92,8 @@ val LocalShellChrome = compositionLocalOf<ShellChrome?> { null }
  * [title] null drops the title too — the board's header, where the selected tab
  * already says «보드» and the line is better spent on the board (UI overhaul P2).
  * [leading] then takes the left end: the board puts its 분석 | 대국 switch there.
+ * [engineChip] false leaves the chip out for a while — a bar whose actions
+ * need the room (the library's pick mode, L5-7 실기 «본 것» 2).
  *
  * Insets are zero on purpose: the app scaffold has already inset its content
  * below the status bar.
@@ -102,6 +104,7 @@ fun ZenythTopBar(
     modifier: Modifier = Modifier,
     height: Dp = 52.dp,
     leading: (@Composable RowScope.() -> Unit)? = null,
+    engineChip: Boolean = true,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     Column(modifier.fillMaxWidth()) {
@@ -128,7 +131,7 @@ fun ZenythTopBar(
                 Spacer(Modifier.weight(1f))
             }
             actions()
-            ShellActions()
+            ShellActions(engineChip = engineChip)
         }
     }
 }
@@ -217,14 +220,14 @@ fun RoundBackButton(
  * height goes to the board).
  */
 @Composable
-fun ShellActions(modifier: Modifier = Modifier) {
+fun ShellActions(modifier: Modifier = Modifier, engineChip: Boolean = true) {
     val chrome = LocalShellChrome.current ?: return
     Row(
         modifier,
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        EngineChip(chrome.connection, chrome.onStartEngine, thermalThreads = chrome.thermalThreads)
+        if (engineChip) EngineChip(chrome.connection, chrome.onStartEngine, thermalThreads = chrome.thermalThreads)
         IconButton(onClick = chrome.onToggleTheme) {
             Icon(
                 if (chrome.dark) Icons.Filled.LightMode else Icons.Filled.DarkMode,

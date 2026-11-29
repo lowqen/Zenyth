@@ -78,7 +78,8 @@ data class LibraryItem(val sourceId: String, val entry: LibraryEntry, val size: 
 data class LibraryScan(val entryId: String, val phase: String = "stats", val fraction: Double = 0.0, val early: DbStats? = null)
 
 /** What the last delete moved to the trash — the 10 s «되돌리기». */
-data class LibraryUndo(val ids: List<String>, val title: String, val at: Long)
+/** [kept]: what was picked but left out (attached · busy) — said in the same line, not after it. */
+data class LibraryUndo(val ids: List<String>, val title: String, val at: Long, val kept: String? = null)
 
 data class LibraryState(
     val loaded: Boolean = false,
@@ -439,11 +440,16 @@ class LibraryRepository @Inject constructor(
         val attached = store.attached()?.entryId
         val done = ArrayList<String>()
         var title = ""
-        var refused = false
+        var keptAttached = false
+        var keptBusy = 0
         for (id in ids) {
             val it0 = item(id) ?: continue
-            if (id == attached || id in _state.value.working) {
-                refused = true
+            if (id == attached) {
+                keptAttached = true
+                continue
+            }
+            if (id in _state.value.working) {
+                keptBusy++
                 continue
             }
             val src = sourceOf(it0.sourceId) ?: continue
@@ -462,13 +468,16 @@ class LibraryRepository @Inject constructor(
                 return messageOf(t)
             }
         }
+        val kept = keptNote(keptAttached, keptBusy)
         if (done.isNotEmpty()) {
             val label = if (done.size == 1) title else tr("${done.size}개", "${done.size} DBs", "${done.size} 个")
-            _state.update { it.copy(undo = LibraryUndo(done, label, System.currentTimeMillis())) }
+            // The undo line says what stayed: a notice of its own would wait behind it.
+            _state.update { it.copy(undo = LibraryUndo(done, label, System.currentTimeMillis(), kept)) }
+            return null
         }
         return when {
-            refused && ids.size == 1 -> tr("붙어 있는 DB 는 지울 수 없습니다. 다른 DB 를 먼저 여세요", "The attached DB cannot be deleted — open another one first", "已连接的数据库不能删除，请先打开其他数据库")
-            refused -> tr("붙어 있거나 작업 중인 DB 는 남겼습니다", "The attached or busy DBs were kept", "已保留已连接或正在处理的数据库")
+            keptAttached && keptBusy == 0 && ids.size == 1 -> tr("붙어 있는 DB 는 지울 수 없습니다. 다른 DB 를 먼저 여세요", "The attached DB cannot be deleted — open another one first", "已连接的数据库不能删除，请先打开其他数据库")
+            kept != null -> tr("지우지 않았습니다 — $kept", "Nothing deleted — $kept", "未删除 — $kept")
             else -> null
         }
     }
@@ -905,6 +914,14 @@ class LibraryRepository @Inject constructor(
         const val JOURNAL_HEADER = 32L
 
         private val DB_SUFFIX = Regex("\\.db$", RegexOption.IGNORE_CASE)
+
+        /** What [trash] left out, in a few words — null when nothing. */
+        fun keptNote(attached: Boolean, busy: Int): String? = when {
+            attached && busy > 0 -> tr("붙은 DB 와 작업 중인 ${busy}개는 남겼습니다", "kept the attached DB and $busy busy", "已保留已连接的数据库和 $busy 个处理中的")
+            attached -> tr("붙은 DB 는 남겼습니다", "kept the attached DB", "已保留已连接的数据库")
+            busy > 0 -> tr("작업 중인 ${busy}개는 남겼습니다", "kept $busy busy", "已保留 $busy 个处理中的")
+            else -> null
+        }
 
         /** Main file + journal; 0 when the main file is not there (a new DB). */
         fun sizeOf(file: String, files: List<FileStat>): Long {

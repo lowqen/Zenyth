@@ -145,7 +145,8 @@ fun LibraryScreen(
         viewModel.undo.collect { u ->
             if (u == null) return@collect
             val r = snackbar.showSnackbar(
-                message = tr("«${u.title}» 을(를) 휴지통으로 옮겼습니다", "Moved «${u.title}» to the trash", "已将«${u.title}»移入回收站"),
+                message = tr("«${u.title}» 을(를) 휴지통으로 옮겼습니다", "Moved «${u.title}» to the trash", "已将«${u.title}»移入回收站") +
+                    (u.kept?.let { " · $it" } ?: ""),
                 actionLabel = tr("되돌리기", "Undo", "撤销"),
                 duration = SnackbarDuration.Long,
             )
@@ -591,11 +592,17 @@ private fun PickMark(picked: Boolean, modifier: Modifier = Modifier) {
     }
 }
 
-/** The header while picking: how many, what can be done with them, ✕. */
+/**
+ * The header while picking: how many, what can be done with them, ✕. The
+ * three buttons keep their places whatever the count — one that does not
+ * apply is only turned off — and the engine chip steps aside for them
+ * (L5-7 실기 «본 것» 1 · 2: [지우기] slid under the finger into [합치기]'s place).
+ */
 @Composable
 private fun PickBar(ui: LibraryUiState, actions: LibraryHomeActions) {
     ZenythTopBar(
         title = null,
+        engineChip = false,
         leading = {
             IconButton(onClick = actions.onClearPicks) {
                 Icon(Icons.Filled.Close, contentDescription = tr("고르기 끝내기", "Stop picking", "退出选择"))
@@ -607,9 +614,7 @@ private fun PickBar(ui: LibraryUiState, actions: LibraryHomeActions) {
             )
         },
         actions = {
-            if (ui.picked.size == 1) {
-                TextButton(onClick = actions.onSplitPicked, enabled = ui.canSplit) { Text(tr("나누기", "Split", "拆分")) }
-            }
+            TextButton(onClick = actions.onSplitPicked, enabled = ui.canSplit) { Text(tr("나누기", "Split", "拆分")) }
             TextButton(onClick = actions.onMergePicked, enabled = ui.canMerge) { Text(tr("합치기", "Merge", "合并")) }
             TextButton(onClick = actions.onTrashPicked, enabled = ui.canTrash) {
                 Text(tr("지우기", "Delete", "删除"), color = if (ui.canTrash) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)

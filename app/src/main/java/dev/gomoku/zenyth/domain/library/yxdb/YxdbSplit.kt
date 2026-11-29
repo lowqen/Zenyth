@@ -2,6 +2,8 @@ package dev.gomoku.zenyth.domain.library.yxdb
 
 import dev.gomoku.zenyth.core.model.Move
 import dev.gomoku.zenyth.core.model.Opening26
+import java.io.InputStream
+import java.io.OutputStream
 
 /**
  * yixindb split (Zenyth-web `yxdbsplit.ts`; library plan §7 · L3, L5 design
@@ -15,7 +17,10 @@ import dev.gomoku.zenyth.core.model.Opening26
  * | [SplitCriterion.RULE] | `renju-15` … | the key head |
  *
  * The header count comes first, so counting ([count], the preview) and
- * writing ([run]) are separate. The metadata record goes first into every
+ * writing ([run]) are separate. An opening split would need the index twice;
+ * instead [count] can leave one label byte per record (file order — the
+ * index's pass 2 goes in that order) and [run] reads them back in one plain
+ * pass (L5-7 실기 «본 것» 4). The metadata record goes first into every
  * result (not in the counts, in the header). Records keep the source order,
  * so results are in key order too.
  */
@@ -174,10 +179,17 @@ object YxdbSplit {
         }
     }
 
+    /** A record's label byte: its opening `0..26`, or this for metadata · unhashable records. */
+    const val NO_LABEL = 0xff
+
     /**
      * The preview — every criterion's bucket counts at once. Openings need the
      * index, so this runs [YxdbIndex.scan] (when the index is skipped, the
      * rest only). [withOpenings] false reads once without an index.
+     *
+     * [labels] gets one byte per record in file order (opening `0..26`,
+     * [NO_LABEL] for -1) — whole and usable only when the result has
+     * [SplitCounts.openings]; otherwise the caller drops it.
      */
     fun count(
         input: YxdbInput,
@@ -186,6 +198,7 @@ object YxdbSplit {
         maxIndexBytes: Long = Long.MAX_VALUE,
         isCancelled: (() -> Boolean)? = null,
         onProgress: ((JobProgress) -> Unit)? = null,
+        labels: OutputStream? = null,
     ): SplitCounts {
         if (withOpenings) {
             val t = Tally(base)
@@ -197,6 +210,7 @@ object YxdbSplit {
                 maxIndexBytes = maxIndexBytes,
                 onClassified = { b, ko, kl, vo, vl, o ->
                     classified = true
+                    labels?.write(o and NO_LABEL)
                     if (t.add(b, ko, kl, vo, vl)) openings[o]++
                 },
                 onProgress = { p -> onProgress?.invoke(JobProgress("count", p.fraction)) },
@@ -242,6 +256,9 @@ object YxdbSplit {
      * Splits — each result streams into `sinks[i]` (the rest last). Many results
      * (27 openings) stay small: 256 KB buffer · 256 KB LZ4 block each. A count
      * different from the preview (the file changed) throws.
+     *
+     * An opening split with [labels] ([count]'s bytes for this very file)
+     * reads once without the index; labels that run short or long throw.
      */
     fun run(
         input: YxdbInput,
@@ -251,6 +268,7 @@ object YxdbSplit {
         maxIndexBytes: Long = Long.MAX_VALUE,
         isCancelled: (() -> Boolean)? = null,
         onProgress: ((JobProgress) -> Unit)? = null,
+        labels: InputStream? = null,
     ): List<Long> {
         val n = plan.outputs.size + (if (plan.rest != null) 1 else 0)
         require(sinks.size == n) { "split: ${sinks.size} sinks for $n results" }
@@ -284,7 +302,25 @@ object YxdbSplit {
         }
         val progress = { f: Double -> onProgress?.invoke(JobProgress("write", f)) }
 
-        if (plan.criterion == SplitCriterion.OPENING) {
+        if (plan.criterion == SplitCriterion.OPENING && labels != null) {
+            input.open().use { s ->
+                Yxdb.read(
+                    s, input.size,
+                    onRecord = { b, ko, kl, vo, vl, _ ->
+                        val l = labels.read()
+                        if (l < 0) throw IllegalStateException("split: the labels ended before the records")
+                        if (!writeMeta(b, ko, kl, vo, vl) && l != NO_LABEL) {
+                            if (l > Opening26.COUNT) throw IllegalStateException("split: label $l")
+                            put(openingRoute[l], b, ko, kl, vo, vl)
+                        }
+                        true
+                    },
+                    onChunk = { l, t -> progress(if (t > 0) l.toDouble() / t else 1.0) },
+                    isCancelled = isCancelled,
+                )
+            }
+            if (isCancelled?.invoke() != true && labels.read() >= 0) throw IllegalStateException("split: more labels than records")
+        } else if (plan.criterion == SplitCriterion.OPENING) {
             val r = YxdbIndex.scan(
                 input.open, input.size,
                 index = true,

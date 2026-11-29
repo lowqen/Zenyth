@@ -100,7 +100,11 @@ sealed interface LibraryJob {
         override val verifies get() = 0
     }
 
-    /** Split write: one output per [outputs] entry, then the rest when [rest] is set. */
+    /**
+     * Split write: one output per [outputs] entry, then the rest when [rest] is set.
+     * [labels] = the count's [JobResult.SplitCounted.labels]: an opening split
+     * reads them instead of indexing again (gone or not this file: it indexes).
+     */
     @Serializable
     @SerialName("splitWrite")
     data class SplitWrite(
@@ -112,6 +116,7 @@ sealed interface LibraryJob {
         val meta: Boolean = true,
         val maxIndexBytes: Long = Long.MAX_VALUE,
         val verify: Boolean = true,
+        val labels: String? = null,
         override val priority: JobPriority = JobPriority.USER,
     ) : LibraryJob {
         override val inputs get() = 1
@@ -222,6 +227,8 @@ sealed interface JobResult {
         val under: Long? = null,
         val solved: Long,
         val rules: Map<String, Long>,
+        /** The openings of every record, kept in the job process for the write (a token; null: none kept). */
+        val labels: String? = null,
     ) : JobResult
 
     @Serializable

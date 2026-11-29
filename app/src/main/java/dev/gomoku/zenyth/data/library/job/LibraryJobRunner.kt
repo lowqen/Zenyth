@@ -9,6 +9,7 @@ import dev.gomoku.zenyth.domain.library.yxdb.MergeOptions
 import dev.gomoku.zenyth.domain.library.yxdb.MergeOut
 import dev.gomoku.zenyth.domain.library.yxdb.MergeSource
 import dev.gomoku.zenyth.domain.library.yxdb.MergeSummary
+import dev.gomoku.zenyth.domain.library.yxdb.SplitCriterion
 import dev.gomoku.zenyth.domain.library.yxdb.Yxdb
 import dev.gomoku.zenyth.domain.library.yxdb.YxdbCancelled
 import dev.gomoku.zenyth.domain.library.yxdb.YxdbIndex
@@ -16,8 +17,15 @@ import dev.gomoku.zenyth.domain.library.yxdb.YxdbInput
 import dev.gomoku.zenyth.domain.library.yxdb.YxdbMerge
 import dev.gomoku.zenyth.domain.library.yxdb.YxdbSplit
 import dev.gomoku.zenyth.domain.library.yxdb.YxdbUnsorted
+import java.io.BufferedInputStream
+import java.io.BufferedOutputStream
+import java.io.DataInputStream
+import java.io.DataOutputStream
 import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
 import java.io.OutputStream
+import kotlin.random.Random
 
 /**
  * A job's bytes, by slot ([LibraryJob]). On the device these wrap the
@@ -35,6 +43,13 @@ interface JobIo {
 
     /** Empty, the job's own — sorted runs of unordered merge inputs go here. */
     val spillDir: File
+
+    /**
+     * Kept between jobs (not swept like [spillDir]): a split count's opening
+     * labels wait here for the write ([LibraryJob.SplitWrite.labels]). Null:
+     * no labels — the write indexes again.
+     */
+    val labelDir: File? get() = null
 }
 
 /**
@@ -51,12 +66,38 @@ class LibraryJobRunner(
 ) {
     private var lastPost = Long.MIN_VALUE / 2
 
-    /** 10 Hz, and always the end of a phase. */
+    /**
+     * One bar for the whole job (L5-7 실기 «본 것» 3): a job of several stages
+     * (sort · write · read back) maps each stage's 0 ~ 1 onto its own stretch
+     * — [stage] — and the bar never goes back.
+     */
+    private var stageFrom = 0.0
+    private var stageWidth = 1.0
+    private var shown = 0.0
+    private val stages = ArrayDeque<Double>()
+
+    /** The stages still to come, by weight — they share what is left of the bar. */
+    private fun plan(vararg weights: Double) {
+        stages.clear()
+        weights.forEach { stages.addLast(it) }
+    }
+
+    /** The next planned stage starts where the bar is (none planned: the rest of the bar). */
+    private fun stage() {
+        val left = stages.sum()
+        val w = stages.removeFirstOrNull()
+        stageFrom = shown
+        stageWidth = (1.0 - shown) * (if (w != null && left > 0) w / left else 1.0)
+    }
+
+    /** 10 Hz, and always the end of a stage. [fraction] is the current stage's. */
     private fun progress(phase: String, fraction: Double, records: Long = -1) {
         val now = clock()
-        if (fraction < 1 && now - lastPost < 100_000_000L) return
+        val f = fraction.coerceIn(0.0, 1.0)
+        if (f < 1 && now - lastPost < 100_000_000L) return
         lastPost = now
-        onProgress(JobProgress(phase, fraction.coerceIn(0.0, 1.0), records))
+        shown = maxOf(shown, stageFrom + stageWidth * f)
+        onProgress(JobProgress(phase, shown.coerceIn(0.0, 1.0), records))
     }
 
     private val isCancelled: () -> Boolean = { control.check() }
@@ -64,6 +105,7 @@ class LibraryJobRunner(
     fun run(job: LibraryJob): JobResult = when (job) {
         is LibraryJob.Scan -> scan(job)
         is LibraryJob.MergeCount -> {
+            plan(COUNT_WEIGHT)
             val (summary, unsorted) = merge(sources(job.sizes, job.ranks), job.policy, job.joinComments, emptyList(), null)
             merged(summary, unsorted)
         }
@@ -115,6 +157,7 @@ class LibraryJobRunner(
 
     /** An unordered input becomes sorted runs under its rank (web: the caller replaces it and calls again). */
     private fun sortRank(src: List<MergeSource>, rank: Int): List<MergeSource> {
+        stage()
         val victim = src.first { it.rank == rank }
         val runs = YxdbMerge.sortedRuns(
             victim.input,
@@ -146,9 +189,11 @@ class LibraryJobRunner(
         val opts = MergeOptions(policy, joinComments, isCancelled) { p -> progress(p.phase, p.fraction, p.records) }
         while (true) {
             try {
+                stage()
                 return YxdbMerge.merge(src, opts, out) to sorted
             } catch (e: YxdbUnsorted) {
                 if (out != null || e.rank in sorted) throw e
+                plan(SORT_WEIGHT, COUNT_WEIGHT) // the count so far is lost: sort, then count again
                 src = sortRank(src, e.rank)
                 sorted += e.rank
             }
@@ -159,6 +204,7 @@ class LibraryJobRunner(
         JobResult.Merged(s.records, s.positions, s.inputPositions, s.overlaps, s.differing, unsorted, bytes, verified)
 
     private fun mergeWrite(job: LibraryJob.MergeWrite): JobResult {
+        plan(*(DoubleArray(job.unsorted.size) { SORT_WEIGHT } + WRITE_WEIGHT + (if (job.verify) doubleArrayOf(VERIFY_WEIGHT) else DoubleArray(0))))
         var bytes = 0L
         val (summary, unsorted) = io.output(0).use { out ->
             merge(
@@ -166,27 +212,72 @@ class LibraryJobRunner(
                 MergeOut(job.count, { b, off, len -> out.write(b, off, len); bytes += len }),
             )
         }
-        val verified = if (job.verify) readBack(io.verify(0), summary.records) else null
+        val verified = if (job.verify) {
+            stage()
+            readBack(io.verify(0), summary.records)
+        } else {
+            null
+        }
         return merged(summary, unsorted, bytes, verified)
     }
 
     // ── split ──────────────────────────────────────────────────────────
 
+    /**
+     * With openings and a [JobIo.labelDir], the index's opening of every record
+     * goes to `<token>.lbl` (the input's size, then a byte per record) — the
+     * write reads it instead of indexing again. One such file at a time.
+     */
     private fun splitCount(job: LibraryJob.SplitCount): JobResult {
-        val c = YxdbSplit.count(
-            io.input(0), job.base?.toBase(),
-            withOpenings = job.withOpenings,
-            maxIndexBytes = job.maxIndexBytes,
-            isCancelled = isCancelled,
-            onProgress = { p -> progress(p.phase, p.fraction, p.records) },
-        )
-        return JobResult.SplitCounted(c.total, c.meta, c.openings, c.openingsSkipped?.name, c.under, c.solved, c.rules)
+        val dir = io.labelDir?.takeIf { job.withOpenings }
+        dir?.let { d -> d.mkdirs(); d.listFiles()?.forEach { it.delete() } }
+        val token = dir?.let { "%016x".format(Random.nextLong()) }
+        val tmp = dir?.let { File(it, "$token.tmp") }
+        var kept: String? = null
+        try {
+            val out = tmp?.let { DataOutputStream(BufferedOutputStream(FileOutputStream(it), 1 shl 16)) }
+            val c = try {
+                out?.writeLong(job.size)
+                YxdbSplit.count(
+                    io.input(0), job.base?.toBase(),
+                    withOpenings = job.withOpenings,
+                    maxIndexBytes = job.maxIndexBytes,
+                    isCancelled = isCancelled,
+                    onProgress = { p -> progress(p.phase, p.fraction, p.records) },
+                    labels = out,
+                )
+            } finally {
+                out?.close()
+            }
+            if (dir != null && tmp != null && token != null && c.openings != null && tmp.renameTo(labelFile(dir, token))) kept = token
+            return JobResult.SplitCounted(c.total, c.meta, c.openings, c.openingsSkipped?.name, c.under, c.solved, c.rules, labels = kept)
+        } finally {
+            tmp?.delete()
+        }
+    }
+
+    private fun labelFile(dir: File, token: String) = File(dir, "$token.lbl")
+
+    /** The count's labels for [job], positioned at the first record — or null (gone, another file): index again. */
+    private fun openLabels(job: LibraryJob.SplitWrite): DataInputStream? {
+        if (job.criterion != SplitCriterion.OPENING) return null
+        val token = job.labels?.takeIf { LABEL_TOKEN.matches(it) } ?: return null
+        val f = labelFile(io.labelDir ?: return null, token)
+        if (!f.isFile) return null
+        val s = DataInputStream(BufferedInputStream(FileInputStream(f), 1 shl 16))
+        val ok = runCatching { s.readLong() == job.size }.getOrDefault(false)
+        if (!ok) s.close()
+        return s.takeIf { ok }
     }
 
     private fun splitWrite(job: LibraryJob.SplitWrite): JobResult {
         val n = job.outputs
         val outs = ArrayList<OutputStream>(n)
         val bytes = LongArray(n)
+        val labels = openLabels(job)
+        val indexed = job.criterion == SplitCriterion.OPENING && labels == null
+        plan(if (indexed) INDEXED_WRITE_WEIGHT else WRITE_WEIGHT, if (job.verify) VERIFY_WEIGHT else 0.0)
+        stage()
         val counts = try {
             for (i in 0 until n) outs += io.output(i)
             YxdbSplit.run(
@@ -196,8 +287,10 @@ class LibraryJobRunner(
                 maxIndexBytes = job.maxIndexBytes,
                 isCancelled = isCancelled,
                 onProgress = { p -> progress(p.phase, p.fraction, p.records) },
+                labels = labels,
             )
         } finally {
+            runCatching { labels?.close() }
             var first: Throwable? = null
             for (o in outs) {
                 try {
@@ -208,9 +301,15 @@ class LibraryJobRunner(
             }
             first?.let { throw it }
         }
+        // Written: the labels have served (a failed write keeps them for a retry).
+        if (labels != null) io.labelDir?.let { d -> job.labels?.let { labelFile(d, it).delete() } }
         if (job.verify) {
             val extra = if (job.meta) 1 else 0
-            for (i in 0 until n) readBack(io.verify(i), counts[i] + extra)
+            plan(*DoubleArray(n) { i -> bytes[i].toDouble() + 1.0 }) // the rest of the bar, by bytes
+            for (i in 0 until n) {
+                stage()
+                readBack(io.verify(i), counts[i] + extra)
+            }
         }
         return JobResult.Split(counts, bytes.toList())
     }
@@ -256,6 +355,18 @@ class LibraryJobRunner(
     }
 
     // ── read-back ──────────────────────────────────────────────────────
+
+    companion object {
+        // Rough stage weights — a write encodes and compresses, a read-back only decodes.
+        private const val SORT_WEIGHT = 1.0
+        private const val COUNT_WEIGHT = 1.0
+        private const val WRITE_WEIGHT = 3.0
+
+        /** An opening split that indexes again: two passes and the lookups. */
+        private const val INDEXED_WRITE_WEIGHT = 6.0
+        private const val VERIFY_WEIGHT = 1.0
+        private val LABEL_TOKEN = Regex("[0-9a-f]{16}")
+    }
 
     /** The written file, read whole (LZ4 checksums too): its record count must be [expected]. */
     private fun readBack(input: YxdbInput, expected: Long): Long {
