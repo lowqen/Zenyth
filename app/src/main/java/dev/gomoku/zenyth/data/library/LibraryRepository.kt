@@ -181,6 +181,8 @@ class LibraryRepository @Inject constructor(
                         runCatching { load() }
                     }
                     is WriteBackOutcome.Deferred -> _notices.tryEmit(tr("폴더에 아직 쓰지 못했습니다 (${o.reason}) — 다음에 다시 합니다", "Not written to the folder yet (${o.reason}) — trying again later", "尚未写回文件夹 (${o.reason})，稍后重试"))
+                    // The sidecar got a new identity · «마지막 저장» (and lost its stats on a new tail): read it again.
+                    is WriteBackOutcome.Written -> runCatching { reread(o.sourceId) }
                     else -> Unit
                 }
             }
@@ -893,6 +895,23 @@ class LibraryRepository @Inject constructor(
             }
         }
         attempts.remove(e.id)
+        pump()
+    }
+
+    /**
+     * A write-back reached folder [sourceId]: its sidecar line has a new identity
+     * and «마지막 저장» (and no stats on a new tail) — show that. Only the sidecar
+     * is read: no recover · reconcile, since a merge or split may be writing
+     * into the same folder right after its fold (L5-8 §20 «본 것» 3).
+     */
+    private suspend fun reread(sourceId: String) {
+        val src = sourceOf(sourceId) ?: return
+        if (src.access.value != SourceAccess.GRANTED) return
+        val entries = ManifestLocks.with(src.id) { src.readManifest() }.entries
+        if (entries.isEmpty()) return
+        val before = entriesOf(src.id).associateBy { it.id }
+        for (e in entries) if (before[e.id]?.fingerprint != e.fingerprint) attempts.remove(e.id)
+        publish(src, entries)
         pump()
     }
 

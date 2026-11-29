@@ -413,11 +413,20 @@ fun LibraryHome(
                 full("tools") { ToolsRow(ui, actions) }
                 if (ui.loaded && ui.cards.isEmpty()) {
                     full("empty") {
-                        EmptyState(
-                            icon = Icons.Outlined.Inventory2,
-                            title = tr("아직 DB 가 없습니다", "No DBs yet", "还没有数据库"),
-                            body = tr("가져오거나 새로 만드세요.", "Import one or make a new one.", "请导入或新建。"),
-                        )
+                        // A folder that lost its grant is not empty — its DBs come back once allowed (L5-8 §20 «본 것» 2).
+                        if (ui.folder?.lost == true) {
+                            EmptyState(
+                                icon = Icons.Outlined.Inventory2,
+                                title = tr("폴더를 읽을 수 없습니다", "Can't read the folder", "无法读取文件夹"),
+                                body = tr("다시 허용하면 이 폴더의 DB 가 보입니다.", "Allow it again to see its DBs.", "重新授权后即可看到该文件夹中的数据库。"),
+                            )
+                        } else {
+                            EmptyState(
+                                icon = Icons.Outlined.Inventory2,
+                                title = tr("아직 DB 가 없습니다", "No DBs yet", "还没有数据库"),
+                                body = tr("가져오거나 새로 만드세요.", "Import one or make a new one.", "请导入或新建。"),
+                            )
+                        }
                     }
                 }
                 items(ui.cards, key = { it.id }) { card ->

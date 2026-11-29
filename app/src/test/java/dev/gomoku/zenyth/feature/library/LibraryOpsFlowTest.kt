@@ -144,4 +144,29 @@ class LibraryOpsFlowTest {
 
         compose.onNodeWithText("결과 70 + 남는 것 30 = 원본 100 ✓").assertExists()
     }
+
+    @Test
+    fun `the running line holds its last value while the app finishes, with nothing to cancel`() {
+        var job by mutableStateOf<JobLine?>(null)
+        var cancels = 0
+        content { RunningLine(job, "나누는 중", onCancel = { cancels++ }) }
+
+        // Before the job starts (the attached DB's fold): nothing to cancel yet.
+        compose.onNodeWithText("나누는 중").assertExists()
+        compose.onNodeWithText("취소").assertIsNotEnabled()
+
+        job = JobLine("나누는 중", 0.91f, cancelling = false)
+        compose.waitForIdle()
+        compose.onNodeWithText("91%").assertExists()
+        compose.onNodeWithText("취소").assertIsEnabled().performClick()
+        assertThat(cancels).isEqualTo(1)
+
+        // The worker ended; the folder commit · trash · sidecar are still on their way.
+        job = null
+        compose.waitForIdle()
+        compose.onNodeWithText("마무리하는 중").assertExists()
+        compose.onNodeWithText("91%").assertExists()
+        compose.onNodeWithText("0%").assertDoesNotExist()
+        compose.onNodeWithText("취소").assertIsNotEnabled()
+    }
 }

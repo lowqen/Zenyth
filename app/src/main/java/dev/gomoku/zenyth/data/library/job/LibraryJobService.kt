@@ -309,8 +309,11 @@ class LibraryJobService : Service() {
         val r = running
         val title = when (r?.job) {
             is LibraryJob.Scan -> tr("라이브러리 통계 세는 중", "Counting library stats", "正在统计棋库")
-            is LibraryJob.MergeCount, is LibraryJob.MergeWrite -> tr("DB 합치는 중", "Merging databases", "正在合并数据库")
-            is LibraryJob.SplitCount, is LibraryJob.SplitWrite -> tr("DB 나누는 중", "Splitting a database", "正在拆分数据库")
+            // The preview counts read like the sheet's «세는 중(미리 보기)» (L5-8 §20 «본 것» 4).
+            is LibraryJob.MergeCount -> tr("DB 합치기 미리 보기 — 세는 중", "Merge preview — counting", "合并预览 — 统计中")
+            is LibraryJob.SplitCount -> tr("DB 나누기 미리 보기 — 세는 중", "Split preview — counting", "拆分预览 — 统计中")
+            is LibraryJob.MergeWrite -> tr("DB 합치는 중", "Merging databases", "正在合并数据库")
+            is LibraryJob.SplitWrite -> tr("DB 나누는 중", "Splitting a database", "正在拆分数据库")
             is LibraryJob.Copy -> tr("DB 복사하는 중", "Copying a database", "正在复制数据库")
             null -> tr("라이브러리 작업 준비 중", "Preparing a library job", "正在准备棋库任务")
         }

@@ -20,6 +20,7 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
@@ -234,14 +235,35 @@ internal fun CountLine(label: String, value: String) {
     }
 }
 
-/** The job at work in the sheet: what, how far, [취소]. */
+/**
+ * The job at work in the sheet: what, how far, [취소].
+ *
+ * The `:library` job's line goes null as soon as the worker ends, yet the app
+ * still finishes the result (SAF commit · original to the trash · rename ·
+ * sidecar — seconds on a folder). Then the last value holds under «마무리하는
+ * 중» instead of dropping to 0, and [취소] is off: there is no job left to stop
+ * (L5-8 §20 «본 것» 1). Before the job starts (the attached DB's fold) it is
+ * off too — `LibraryJobClient.cancel` has nothing to cancel then.
+ */
 @Composable
 internal fun RunningLine(job: JobLine?, label: String, onCancel: () -> Unit) {
+    val held = remember { HeldJob() }
+    if (job != null) held.line = job
+    val last = held.line
+    val finishing = job == null && last != null && !last.cancelling
+    val text = when {
+        job != null -> job.label
+        finishing -> tr("마무리하는 중", "Finishing", "收尾中")
+        else -> last?.label ?: label
+    }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(job?.label ?: label, style = MaterialTheme.typography.labelLarge)
-            LabeledProgress(job?.fraction ?: 0f)
+            Text(text, style = MaterialTheme.typography.labelLarge)
+            LabeledProgress((job ?: last)?.fraction ?: 0f)
         }
-        TextButton(onClick = onCancel, enabled = job?.cancelling != true) { Text(tr("취소", "Cancel", "取消")) }
+        TextButton(onClick = onCancel, enabled = job != null && !job.cancelling) { Text(tr("취소", "Cancel", "取消")) }
     }
 }
+
+/** The last job line [RunningLine] saw — not state: a new line recomposes anyway. */
+private class HeldJob { var line: JobLine? = null }

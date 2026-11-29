@@ -60,7 +60,7 @@ sealed interface AttachOutcome {
 sealed interface WriteBackOutcome {
     /** Not dirty, or the folded copy came out the same as the folder's file: no fold, no copy. */
     data object Clean : WriteBackOutcome
-    data class Written(val name: String) : WriteBackOutcome
+    data class Written(val name: String, val sourceId: String) : WriteBackOutcome
     /** The folder's file changed meanwhile (the PC): the device's copy went beside it as [name]. */
     data class Conflict(val name: String, val entryId: String) : WriteBackOutcome
     /** Still dirty — tried again at the next trigger or start. */
@@ -132,7 +132,12 @@ class LibraryAttachController(
 
     private val _notices = MutableSharedFlow<WriteBackOutcome>(extraBufferCapacity = 8)
 
-    /** Conflicts and deferred write-backs, for a one-line notice (the library screen, L5-6). */
+    /**
+     * Write-backs that reached the folder or failed to: conflicts and deferred
+     * ones for a one-line notice (the library screen, L5-6); written ones so the
+     * library reads the sidecar again — its «마지막 저장» · identity · stats
+     * moved (L5-8 §20 «본 것» 3).
+     */
     val notices: SharedFlow<WriteBackOutcome> = _notices.asSharedFlow()
 
     @Volatile private var started = false
@@ -413,7 +418,7 @@ class LibraryAttachController(
         if (conflict && attached) {
             store.attached()?.let { a -> store.setAttached(a.copy(entryId = entryId)) }
         }
-        return if (conflict) WriteBackOutcome.Conflict(target, entryId) else WriteBackOutcome.Written(target)
+        return if (conflict) WriteBackOutcome.Conflict(target, entryId) else WriteBackOutcome.Written(target, source.id)
     }
 
     private suspend fun copyOut(from: File, want: Fingerprint, staged: StagedFile) {
@@ -470,7 +475,7 @@ class LibraryAttachController(
     }
 
     private fun report(o: WriteBackOutcome) {
-        if (o is WriteBackOutcome.Conflict || o is WriteBackOutcome.Deferred) _notices.tryEmit(o)
+        if (o !is WriteBackOutcome.Clean) _notices.tryEmit(o)
     }
 
     // ── dirty ──────────────────────────────────────────────────────────

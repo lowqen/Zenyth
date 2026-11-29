@@ -27,6 +27,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.JsonObject
@@ -542,9 +543,16 @@ class LibraryAttachControllerTest {
         val folded = bytes(6100, seed = 4)
         r.foldsInto(e, folded)
 
+        val seen = java.util.Collections.synchronizedList(mutableListOf<WriteBackOutcome>())
+        val sub = launch(Dispatchers.Unconfined) { r.controller.notices.collect { seen += it } }
+
         assertThat(r.controller.foldForJob(e.id)).isNull()
         assertThat(r.tree.bytes("연구.db")).isEqualTo(folded)
         assertThat(r.store.markForEntry(e.id)!!.dirty).isFalse()
+        // The library rereads that folder's sidecar on it — «마지막 저장» moves (L5-8 §20 «본 것» 3).
+        eventually("written notice") { seen.isNotEmpty() }
+        assertThat(seen.toList()).containsExactly(WriteBackOutcome.Written("연구.db", r.saf.id))
+        sub.cancel()
     }
 
     // ── the engine's numbered backups (L5-7) ───────────────────────────
