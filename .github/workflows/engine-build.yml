@@ -1,0 +1,97 @@
+name: Engine build
+
+# Builds the on-device engine with tools/build_engine_android.sh, as it is, and
+# hands back what it made. Run by hand, for the three steps of re-recording
+# the PGO profile (an NDK or source bump — docs/toolchain.md):
+#
+#   1. pgo_mode=generate          instrumented build. Its bench/ folder is what
+#                                 tools/pgo/train.sh runs on the phone.
+#   2. profraw_ref=<branch>       the phone's .profraw files, committed under
+#                                 tools/pgo/raw/ on a throwaway branch, merged
+#                                 with this NDK's llvm-profdata, then a PGO build.
+#                                 The artifact carries the new profile and the
+#                                 .so files to commit.
+#   3. pgo_mode=use (default)     a plain rebuild with the committed profile.
+#
+# Building here rather than on a developer machine fixes the source path the
+# profile records ($HOME/rapfi on the runner), so engine-repro, which builds
+# in the same place, can check libengine_dotprod.so byte for byte.
+#
+# Read only: it never commits. What ships is what someone commits.
+on:
+  workflow_dispatch:
+    inputs:
+      pgo_mode:
+        description: "use (committed profile) · generate (instrumented, for train.sh) · off"
+        default: use
+        type: choice
+        options: [use, generate, off]
+      profraw_ref:
+        description: "Branch with tools/pgo/raw/*.profraw to merge into a new profile (implies use)"
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Checkout the .profraw branch
+        if: inputs.profraw_ref != ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.profraw_ref }}
+          path: pgo-raw
+          sparse-checkout: tools/pgo/raw
+
+      # The script installs cmake and ninja with pip (tools/requirements-engine.txt).
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.15.2'
+
+      - name: Git identity for the local patch commits
+        run: |
+          git config --global user.name "engine-build"
+          git config --global user.email "engine-build@localhost"
+
+      - name: Build with the shipped script, unchanged
+        env:
+          PGO_MODE: ${{ inputs.profraw_ref != '' && 'use' || inputs.pgo_mode }}
+          PGO_RAW_DIR: ${{ inputs.profraw_ref != '' && format('{0}/pgo-raw/tools/pgo/raw', github.workspace) || '' }}
+        run: bash tools/build_engine_android.sh
+
+      - name: Summary
+        env:
+          PGO_MODE: ${{ inputs.profraw_ref != '' && 'use (new profile)' || inputs.pgo_mode }}
+        run: |
+          {
+            echo "## Engine build — PGO $PGO_MODE"
+            echo '```'
+            cat "$HOME/zenyth-engine/jniLibs/ENGINE_VERSION.txt"
+            echo '```'
+            echo '| file | sha256 |'
+            echo '|---|---|'
+            for f in "$HOME"/zenyth-engine/jniLibs/arm64-v8a/*.so tools/pgo/rapfi-dotprod.profdata; do
+              echo "| $(basename "$f") | \`$(sha256sum "$f" | cut -c1-16)\` |"
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+          mkdir -p "$HOME/zenyth-engine/pgo"
+          cp tools/pgo/rapfi-dotprod.profdata "$HOME/zenyth-engine/pgo/"
+
+      - name: Upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: engine-${{ inputs.profraw_ref != '' && 'pgo-new' || inputs.pgo_mode }}-${{ github.sha }}
+          path: ~/zenyth-engine/
+          if-no-files-found: error
+          retention-days: 7

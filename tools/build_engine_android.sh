@@ -50,6 +50,10 @@ PATCH_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/patches"
 PGO_MODE="${PGO_MODE:-use}"
 PGO_TARGETS="dotprod"
 PGO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/pgo"
+# PGO_RAW_DIR=<폴더> 면 [2/7] 뒤에 그 폴더의 *.profraw 를 이 NDK 의 llvm-profdata 로 합쳐
+# $PGO_DIR/rapfi-dotprod.profdata 를 새로 쓴다. 폰에서 모은 프로필을 그 NDK 의 도구로 합쳐야
+# 형식이 맞는다(.github/workflows/engine-build.yml 이 이 경로를 쓴다).
+PGO_RAW_DIR="${PGO_RAW_DIR:-}"
 
 echo ">>> [1/7] 시스템 도구"
 sudo apt-get update -qq
@@ -64,6 +68,13 @@ if [ ! -d "$HOME/android-ndk-r27c" ]; then
 fi
 export ANDROID_NDK="$HOME/android-ndk-r27c"
 export NDK_BIN="$ANDROID_NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
+"$NDK_BIN/clang" --version | head -1
+
+if [ -n "$PGO_RAW_DIR" ]; then
+  ls "$PGO_RAW_DIR"/*.profraw > /dev/null || { echo "$PGO_RAW_DIR 에 .profraw 가 없다"; exit 1; }
+  "$NDK_BIN/llvm-profdata" merge -o "$PGO_DIR/rapfi-dotprod.profdata" "$PGO_RAW_DIR"/*.profraw
+  echo "OK: $(ls "$PGO_RAW_DIR"/*.profraw | wc -l) 개 .profraw -> $PGO_DIR/rapfi-dotprod.profdata"
+fi
 
 echo ">>> [3/7] Rapfi 소스 + 가중치(40MB)"
 cd "$HOME"
