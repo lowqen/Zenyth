@@ -111,8 +111,11 @@ def latest_node_lts():
             return v["version"].lstrip("v").split(".")[0]
 
 
-def latest_llvm():
-    return re.search(r"branch (\d+) is now stable", fetch("https://apt.llvm.org/")).group(1)
+def ndk_clang():
+    # arm-bench follows the compiler of the shipped engine, not LLVM's newest:
+    # the major the NDK's clang reported when the committed binaries were built.
+    txt = read("app/src/main/jniLibs/ENGINE_VERSION.txt")
+    return re.search(r"^ndk\s*:.*clang version (\d+)", txt, re.M).group(1)
 
 
 _SDK = None
@@ -159,7 +162,7 @@ ROWS = [
     ("jdk_daemon", "JDK (Gradle daemon)", latest_jdk, "version"),
     ("python", "Python (engine-repro)", latest_python, "version"),
     ("node", "Node.js LTS (arm-bench)", latest_node_lts, "version"),
-    ("llvm", "LLVM clang/lld (arm-bench)", latest_llvm, "version"),
+    ("llvm", "LLVM clang/lld (arm-bench) = NDK clang", ndk_clang, "match"),
     ("compile_sdk", "compileSdk", latest_platform, "version"),
     ("ndk", "Android NDK", latest_ndk, "major"),
     ("lifecycle", "androidx.lifecycle", lambda: latest_androidx("lifecycle", "lifecycle-runtime-ktx"), "version"),
@@ -180,9 +183,11 @@ def main():
             new = lookup()
             if how == "major":
                 newer = vkey(new)[0] > vkey(have)[0]
+            elif how == "match":
+                newer = new != have
             else:
                 newer = vkey(new) > vkey(have)
-            mark = "**update available**" if newer else "up to date"
+            mark = ("**mismatch**" if how == "match" else "**update available**") if newer else "up to date"
             outdated += newer
         except Exception as e:  # report, never pass silently
             new, mark = "?", f"lookup failed: {type(e).__name__}"
