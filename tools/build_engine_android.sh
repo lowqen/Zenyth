@@ -55,18 +55,24 @@ PGO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/pgo"
 # 형식이 맞는다(.github/workflows/engine-build.yml 이 이 경로를 쓴다).
 PGO_RAW_DIR="${PGO_RAW_DIR:-}"
 
+# NDK 고정 — 판과 SHA-1(Android SDK 저장소 repository2-3.xml 의 ndk;30.0.16248370 linux 아카이브).
+# 올리면 탑재 .so 의 바이트가 바뀐다: 엔진 재빌드 · 폰 PGO 재학습 · BENCH 재확인(docs/toolchain.md).
+NDK_REV="r30"
+NDK_SHA1="5107f898313790e449e87eee2183d9a20602dee9"
+
 echo ">>> [1/7] 시스템 도구"
 sudo apt-get update -qq
 sudo apt-get install -y unzip ccache file
 pip install -q -r "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/requirements-engine.txt"
 
-echo ">>> [2/7] Android NDK r27c"
+echo ">>> [2/7] Android NDK $NDK_REV"
 cd "$HOME"
-if [ ! -d "$HOME/android-ndk-r27c" ]; then
-  wget -q --show-progress https://dl.google.com/android/repository/android-ndk-r27c-linux.zip
-  unzip -q android-ndk-r27c-linux.zip && rm -f android-ndk-r27c-linux.zip
+if [ ! -d "$HOME/android-ndk-$NDK_REV" ]; then
+  wget -q --show-progress "https://dl.google.com/android/repository/android-ndk-$NDK_REV-linux.zip"
+  echo "$NDK_SHA1  android-ndk-$NDK_REV-linux.zip" | sha1sum -c - || { echo "NDK 아카이브의 SHA-1 이 다르다"; exit 1; }
+  unzip -q "android-ndk-$NDK_REV-linux.zip" && rm -f "android-ndk-$NDK_REV-linux.zip"
 fi
-export ANDROID_NDK="$HOME/android-ndk-r27c"
+export ANDROID_NDK="$HOME/android-ndk-$NDK_REV"
 export NDK_BIN="$ANDROID_NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
 "$NDK_BIN/clang" --version | head -1
 
@@ -250,7 +256,7 @@ engine     : Rapfi on-device (arm64-v8a)
 upstream   : $UPSTREAM_COMMIT  (dhbloo/rapfi, 패치 전)
 patched    : $(git -C "$HOME/rapfi" rev-parse HEAD)  (= 위 커밋 + 안드로이드 빌드 패치 + RAPFI_PATCHES. 이 저장소 밖에는 없다)
 networks   : $(git -C "$HOME/rapfi/Networks" rev-parse HEAD)
-ndk        : r27c
+ndk        : $NDK_REV ($("$NDK_BIN/clang" --version | head -1))
 abi        : arm64-v8a / android-26 / c++_static / 16KB-page ready
 cmake opts : -DUSE_NEON=ON -DUSE_NEON_DOTPROD=OFF|ON -DNO_COMMAND_MODULES=ON -DENABLE_LTO=ON -DCMAKE_BUILD_TYPE=Release
 binaries   : libengine.so (NEON, armv8-a+simd) / libengine_dotprod.so (armv8.2-a+dotprod)
