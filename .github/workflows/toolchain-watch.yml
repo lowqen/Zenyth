@@ -53,3 +53,26 @@ jobs:
           else
             gh issue create --label toolchain --title "Toolchain: newer versions available ($(date -u +%Y-%m))" --body-file body.md
           fi
+
+      # Everything caught up: close the open issue with the clean table, so an
+      # open `toolchain` issue always means something is behind. A lookup that
+      # failed is not "up to date", so the issue stays open then.
+      - name: Close the issue when nothing is behind
+        if: steps.watch.outputs.outdated == '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          n=$(gh issue list --label toolchain --state open --json number --jq '.[0].number')
+          [ -n "$n" ] || exit 0
+          if grep -q "lookup failed" report.md; then
+            echo "::warning::a lookup failed; leaving #$n open"
+            exit 0
+          fi
+          {
+            echo "Every pinned version is the newest stable one."
+            echo
+            cat report.md
+            echo
+            echo "Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          } > body.md
+          gh issue close "$n" --comment "$(cat body.md)"
