@@ -11,7 +11,11 @@ plugins {
 
 android {
     namespace = "dev.gomoku.zenyth"
-    compileSdk = 37
+    // 37.2: Compose 1.13 (BOM 2026.11) needs 37.1 or later (its AAR metadata
+    // fails the build otherwise); 37.2 is the newest stable platform.
+    compileSdk {
+        version = release(37) { minorApiLevel = 2 }
+    }
 
     defaultConfig {
         applicationId = "dev.gomoku.rapfidroid"
