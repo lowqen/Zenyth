@@ -1,7 +1,7 @@
 engine     : Rapfi on-device (arm64-v8a)
 upstream   : 3c94c2a976f24a0dd1c5517623e9ab6fffe66bd7  (dhbloo/rapfi, 패치 전)
 patched    : 16aaad726ca91a87825328d3ae70b1db711e5946  (= 위 커밋 + 안드로이드 빌드 패치 + RAPFI_PATCHES. 이 저장소 밖에는 없다)
-source     : https://github.com/lowqen/rapfi 브랜치 android — GPL 대응 소스. 아직 2883aa3(r27c 프로필)이다: 이 탑재본의 프로필 · NDK r30 을 그 브랜치에 커밋하고 여기 커밋을 적을 것(docs/publishing.md §0)
+source     : https://github.com/lowqen/rapfi 브랜치 android-ndk-r30 = 1362c3c — android(2883aa3) + 이 탑재본의 프로필 · NDK r30. GPL 대응 소스. 이 PR 병합 때 android 를 이 커밋으로 fast-forward(docs/publishing.md §0)
 networks   : e32ad77a5364363b3e3a02b3f9e8610ade19ea98
 ndk        : r30 (Android (16134705, +pgo, +bolt, +lto, +mlgo, based on r574158c) clang version 21.0.0 (https://android.googlesource.com/toolchain/llvm-project 9f872551d3c681d06fd303b36f16ed5c274735eb))
 abi        : arm64-v8a / android-26 / c++_static / 16KB-page ready
@@ -10,7 +10,9 @@ binaries   : libengine.so (NEON, armv8-a+simd) / libengine_dotprod.so (armv8.2-a
 size       : 1374176 / 1318896 bytes (stripped)
 built_at   : 2026-11-29 — GitHub Actions engine-build (ubuntu-26.04, Python 3.15.2, cmake 4.4.5, ninja 1.13.2), 스크립트 그대로
 bench(host): Hash: e240ab16  <- 폰의 BENCH Hash 가 이 값과 같아야 한다
-bench(phone): (측정 전 — Galaxy A16 cpu7 1 스레드 BENCH, r27c 탑재본과 같은 세션에서 번갈아)
+bench(phone): 2026-11-29 Galaxy A16 (MT6789) cpu7 A76, 1 스레드 BENCH, 충전 중, r27c 탑재본과 같은 세션에서 번갈아 — 모두 e240ab16
+             dotprod r30 65,639 · 67,930 · 67,235 (평균 66,935) / r27c 63,672 · 65,530 · 66,745 (평균 65,316) = +2.5%
+             NEON    r30 46,861 · 43,775 (평균 45,318) / r27c 45,516 · 43,908 (평균 44,712) = +1.4% (편차 안)
 patches    : k1-neon-vqdmulh.patch k2-neon-starblock-multi.patch k3-a4-policy-cache.patch r4-p2-2-keep-evaluators-on-rebuild.patch r4-p4-1-periodic-node-stats.patch k7-codebook-prefetch-early.patch db1-atomic-nonblocking-save.patch db2-usedatabase-guard.patch db4-async-save.patch db5-compact-record-table.patch db6-differential-save-journal.patch  (tools/patches/)
 pgo        : dotprod 만 — tools/pgo/rapfi-dotprod.profdata (-fprofile-use). 2026-11-29 Galaxy A16(SM-A165N)에서 NDK r30 계측 빌드(engine-build run 46245604520)를 tools/pgo/train.sh 로 학습, CI(engine-build run 46263682566, 경로 $HOME/rapfi 고정)에서 병합 · 빌드. NEON 은 PGO 없음
 build_by   : Zenyth/tools/build_engine_android.sh
