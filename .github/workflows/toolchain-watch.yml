@@ -1,0 +1,55 @@
+name: Toolchain watch
+
+# Monthly: the versions Dependabot cannot see (docs/toolchain.md) against the
+# newest stable upstream. When something is behind, one issue labelled
+# `toolchain` says what; next month's run rewrites that issue rather than
+# opening another. Nothing here changes the repo — bumping is a PR, by hand.
+on:
+  schedule:
+    - cron: '0 21 1 * *'   # the 2nd, 06:00 KST
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  watch:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Compare pinned and newest
+        id: watch
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          python3 .github/scripts/toolchain_watch.py --out report.md
+          cat report.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Open or update the issue
+        if: steps.watch.outputs.outdated != '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo "The monthly toolchain watch found versions newer than what the repo pins."
+            echo "Bump each in its own PR (docs/toolchain.md says where each one is pinned)."
+            echo
+            cat report.md
+            echo
+            echo "Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          } > body.md
+          gh label create toolchain --color 0E8A16 --description "Toolchain versions Dependabot cannot see" 2>/dev/null || true
+          n=$(gh issue list --label toolchain --state open --json number --jq '.[0].number')
+          if [ -n "$n" ]; then
+            gh issue edit "$n" --title "Toolchain: newer versions available ($(date -u +%Y-%m))" --body-file body.md
+          else
+            gh issue create --label toolchain --title "Toolchain: newer versions available ($(date -u +%Y-%m))" --body-file body.md
+          fi

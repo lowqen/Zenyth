@@ -1,0 +1,89 @@
+name: Latest canary
+
+# Weekly, after Dependabot's Monday PRs: the app built on what is newest
+# rather than what is pinned — the runner image behind `ubuntu-latest` and the
+# newest Temurin feature release, the Gradle daemon on it too. A failure here
+# blocks nothing; it opens (or updates) one issue labelled `canary`, so the
+# next bump of the runner or the JDK is known to break before it is made.
+#
+# Left out on purpose: the screenshot goldens (another runner image is
+# another font rasteriser, so they would fail every time) and the engine
+# (engine-repro compares bytes, which a newer compiler always changes).
+on:
+  schedule:
+    - cron: '30 22 * * 0'   # Monday 07:30 KST
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  canary:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Newest JDK
+        id: jdk
+        run: |
+          v=$(curl -fsSL https://api.adoptium.net/v3/info/available_releases | python3 -c 'import json,sys;print(json.load(sys.stdin)["most_recent_feature_release"])')
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "runner $(. /etc/os-release && echo "$VERSION_ID") · JDK $v" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Set up JDK
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: ${{ steps.jdk.outputs.version }}
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-read-only: true
+
+      # The pinned daemon criteria would fetch the pinned JDK; without the file
+      # the daemon runs on the JDK above.
+      - name: Daemon on the newest JDK
+        run: rm gradle/gradle-daemon-jvm.properties
+
+      - name: Size the build for the runner
+        run: |
+          mkdir -p "${GRADLE_USER_HOME:-$HOME/.gradle}"
+          cat >> "${GRADLE_USER_HOME:-$HOME/.gradle}/gradle.properties" <<PROPS
+          org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1536m -Dfile.encoding=UTF-8
+          kotlin.daemon.jvmargs=-Xmx2g -Dfile.encoding=UTF-8
+          org.gradle.workers.max=4
+          PROPS
+
+      - name: Unit tests, debug and release APK
+        run: >
+          ./gradlew testDebugUnitTest assembleDebug assembleRelease
+          -PskipScreenshotTests -PtestForks=2 --stacktrace
+
+      - name: Open or update the issue
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          JDK: ${{ steps.jdk.outputs.version }}
+        run: |
+          os=$(. /etc/os-release && echo "$VERSION_ID")
+          {
+            echo "The weekly canary failed on Ubuntu $os (ubuntu-latest) with Temurin $JDK."
+            echo "The pinned CI is not affected. Read the log before bumping the runner or the JDK."
+            echo
+            echo "Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          } > body.md
+          gh label create canary --color D93F0B --description "Weekly latest-toolchain canary failed" 2>/dev/null || true
+          n=$(gh issue list --label canary --state open --json number --jq '.[0].number')
+          if [ -n "$n" ]; then
+            gh issue comment "$n" --body-file body.md
+          else
+            gh issue create --label canary --title "Canary: build fails on Ubuntu $os / JDK $JDK" --body-file body.md
+          fi
