@@ -23,7 +23,7 @@ concurrency:
 jobs:
   debug:
     name: Unit tests and debug APK
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 30
     steps:
       - name: Checkout
@@ -109,7 +109,7 @@ jobs:
 
   release:
     name: Release APK (R8) and engine files
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 30
     steps:
       - name: Checkout
