@@ -99,38 +99,7 @@ NETWORKS_HEAD="$(git -C Networks rev-parse HEAD)"
   echo "Networks 가 $NETWORKS_COMMIT 이 아니다: $NETWORKS_HEAD (rapfi 커밋의 서브모듈 포인터가 바뀌었다)"; exit 1; }
 
 echo ">>> [4/7] Android 호환 패치 (실패하면 여기서 멈춘다)"
-python3 - <<'PY'
-import pathlib, sys
-p = pathlib.Path("Rapfi/CMakeLists.txt")
-s = p.read_text(encoding="utf-8")
-
-# B4: 안드로이드는 nativeLibraryDir 로 추출된 lib*.so 만 exec 할 수 있다.
-a1 = 'set_target_properties(rapfi PROPERTIES OUTPUT_NAME "pbrain-rapfi")'
-if a1 not in s:
-    sys.exit("PATCH FAILED: anchor 1 not found - upstream CMakeLists 가 바뀌었습니다")
-s = s.replace(a1, a1 + '''
-
-# Android only executes files the package manager extracted into the app's
-# nativeLibraryDir, and it only extracts entries named lib*.so. Ship the gomocup
-# executable under that name; it is still an ordinary PIE executable.
-if(ANDROID)
-    set_target_properties(rapfi PROPERTIES
-        OUTPUT_NAME "engine" PREFIX "lib" SUFFIX ".so")
-endif()''', 1)
-
-# B1: bionic 은 pthread 를 libc 안에 넣어 두어 libpthread 자체가 없다.
-a2 = 'elseif(CMAKE_SYSTEM_NAME STREQUAL "Darwin" AND CMAKE_CXX_COMPILER_ID MATCHES "Clang|AppleClang")'
-if a2 not in s:
-    sys.exit("PATCH FAILED: anchor 2 not found - upstream CMakeLists 가 바뀌었습니다")
-s = s.replace(a2, 'elseif(ANDROID)\n'
-                  '            # Bionic implements pthread inside libc: there is no libpthread\n'
-                  '            # to link against, and asking for one fails the link outright.\n'
-                  '            target_link_libraries(rapfi PRIVATE atomic)\n'
-                  '        ' + a2, 1)
-
-p.write_text(s, encoding="utf-8")
-print("OK: 2 patches applied")
-PY
+python3 "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/android_cmake_patch.py"
 git commit -aqm "build: Android(arm64-v8a) 크로스 컴파일 지원
 
 - bionic 은 pthread 를 libc 에 넣어 두어 libpthread 가 없다 -> Android 는 atomic 만 링크

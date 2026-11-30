@@ -1,0 +1,71 @@
+name: Engine source
+
+# Two checks on the engine's source, neither needs a compiler (a minute each):
+#
+#   gpl    lowqen/rapfi at the commit ENGINE_VERSION.txt's `source` line names is exactly what
+#          tools/build_engine_android.sh compiles — upstream + Android CMake + RAPFI_PATCHES — and
+#          carries the same PGO profile (tools/check_engine_source.sh). The published corresponding
+#          source cannot drift from the shipped engine again (docs/publishing.md §0).
+#   pairs  the patches this engine shares with the WASM engine (lowqen/Zenyth-web
+#          tools/patches/android-pairs.json) still match: a change on one side must be ported to the
+#          other. The script and the manifest live in Zenyth-web; its engine-patches.yml checks the
+#          same thing from that side.
+#
+# Read only: it never touches lowqen/rapfi or Zenyth-web.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'tools/patches/**'
+      - 'tools/pgo/**'
+      - 'tools/build_engine_android.sh'
+      - 'tools/android_cmake_patch.py'
+      - 'tools/check_engine_source.sh'
+      - 'app/src/main/jniLibs/ENGINE_VERSION.txt'
+      - '.github/workflows/engine-source.yml'
+  pull_request:
+    paths:
+      - 'tools/patches/**'
+      - 'tools/pgo/**'
+      - 'tools/build_engine_android.sh'
+      - 'tools/android_cmake_patch.py'
+      - 'tools/check_engine_source.sh'
+      - 'app/src/main/jniLibs/ENGINE_VERSION.txt'
+      - '.github/workflows/engine-source.yml'
+  schedule:
+    - cron: '50 0 * * 1'   # Monday 09:50 KST
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  gpl:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: lowqen/rapfi android = what the build compiles
+        run: bash tools/check_engine_source.sh
+
+  pairs:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Zenyth-web (script, manifest, WASM patches)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          repository: lowqen/Zenyth-web
+          path: web
+          sparse-checkout: |
+            tools/ci
+            tools/patches
+      - name: Patches shared with the WASM engine
+        shell: bash
+        run: python3 web/tools/ci/patch_pairs.py --android tools/patches | tee -a "$GITHUB_STEP_SUMMARY"
