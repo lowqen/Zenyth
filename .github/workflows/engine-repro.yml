@@ -29,6 +29,7 @@ on:
       - 'app/src/main/jniLibs/**'
       - 'app/src/main/assets/engine/**'
       - 'tools/build_engine_android.sh'
+      - 'tools/android_cmake_patch.py'
       - 'tools/requirements-engine.txt'
       - 'tools/patches/**'
       - 'tools/pgo/**'

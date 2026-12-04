@@ -1,7 +1,7 @@
 engine     : Rapfi on-device (arm64-v8a)
 upstream   : 3c94c2a976f24a0dd1c5517623e9ab6fffe66bd7  (dhbloo/rapfi, 패치 전)
 patched    : 16aaad726ca91a87825328d3ae70b1db711e5946  (= 위 커밋 + 안드로이드 빌드 패치 + RAPFI_PATCHES. 이 저장소 밖에는 없다)
-source     : https://github.com/lowqen/rapfi 브랜치 android = 1362c3c — 위 upstream + 같은 패치를 커밋 하나씩, android/ 에 이 탑재본의 PGO 프로필 · 빌드 옵션(NDK r30). GPL 대응 소스(다음 릴리스 때 태그 zenyth-v<버전>)
+source     : https://github.com/lowqen/rapfi 브랜치 android = 1ab9c443576a6eb3317d7ca0b04593081b2b5812 — 위 upstream + Android CMake(tools/android_cmake_patch.py) + 같은 패치를 커밋 하나씩, android/ 에 이 탑재본의 PGO 프로필 · 빌드 옵션(NDK r30). GPL 대응 소스(다음 릴리스 때 태그 zenyth-v<버전>) — 같은지는 engine-source.yml 이 본다
 networks   : e32ad77a5364363b3e3a02b3f9e8610ade19ea98
 ndk        : r30 (Android (16134705, +pgo, +bolt, +lto, +mlgo, based on r574158c) clang version 21.0.0 (https://android.googlesource.com/toolchain/llvm-project 9f872551d3c681d06fd303b36f16ed5c274735eb))
 abi        : arm64-v8a / android-26 / c++_static / 16KB-page ready

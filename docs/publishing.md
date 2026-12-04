@@ -15,6 +15,9 @@ GPL 앱의 본래 서식지 둘로 간다. **누구의 허락도 필요 없다**
 0.16.0 = `e1c363e`). 이 저장소가 비공개이거나 커밋이 어긋나면 APK 배포는 **GPL
 위반**이다. 패치나 프로필을 바꿀 때마다 그 브랜치와 `ENGINE_VERSION.txt` 의
 `source` 를 같이 맞출 것.
+`engine-source.yml`(`tools/check_engine_source.sh`)이 패치 · 프로필 · 빌드 스크립트 · `ENGINE_VERSION.txt` 가
+바뀔 때마다, 그리고 매주, `source` 가 가리키는 커밋이 빌드가 컴파일하는 트리와 바이트까지 같은지 본다
+(2026-11-30 첫 실행에서 `CMakeLists.txt` 주석 두 줄의 어긋남을 찾았다).
 
 ---
 
