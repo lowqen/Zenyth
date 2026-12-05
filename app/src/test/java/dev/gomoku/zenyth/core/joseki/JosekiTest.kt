@@ -139,6 +139,24 @@ class JosekiTest {
     }
 
     @Test
+    fun `curriculum fields the app does not know are ignored`() {
+        // Zenyth Web adds optional course fields within schema 1 (kind, openings, side,
+        // order, updated) for its joseki home; the app must read such a file the same.
+        val lesson = """{"id":"l1","title":"t","summary":"s","quiz":{"side":"black"},
+            "root":{"move":null,"comment":"","children":[{"move":{"x":7,"y":7},"comment":"","children":[]}]}}"""
+        val plain = """{"format":"rapfiweb-curriculum","schema":1,"version":"v","courses":[
+            {"id":"c1","title":"T","level":"advanced","summary":"S","lessons":[$lesson]}]}"""
+        val extended = """{"format":"rapfiweb-curriculum","schema":1,"version":"v","extra":{"a":1},"courses":[
+            {"id":"c1","title":"T","level":"advanced","summary":"S","kind":"winning","openings":["D4","I2"],
+             "side":"white","order":3,"updated":"2026-12-05","future":[1,{"x":null}],"lessons":[$lesson]}]}"""
+        val a = CurriculumJson.parse(plain, AppLanguage.KOREAN)!!
+        val b = CurriculumJson.parse(extended, AppLanguage.KOREAN)!!
+        assertThat(b).isEqualTo(a)
+        assertThat(b.problems).isEmpty()
+        assertThat(b.courses.single().level).isEqualTo(CourseLevel.ADVANCED)
+    }
+
+    @Test
     fun `curriculum text picks the language, falling back to English then Korean`() {
         val both = kotlinx.serialization.json.Json.parseToJsonElement("""{"ko":"가","en":"a","zh":"甲"}""")
         val noZh = kotlinx.serialization.json.Json.parseToJsonElement("""{"ko":"가","en":"a"}""")
