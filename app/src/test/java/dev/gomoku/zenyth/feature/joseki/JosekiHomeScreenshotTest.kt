@@ -67,7 +67,7 @@ class JosekiHomeScreenshotTest(private val variant: Variant) {
 
     /** The atlas at D4 (Kagetsu) — the maps, then its courses by level. */
     @Test
-    fun atlas() = screen("joseki_home_atlas", 411.dp, 1700.dp) {
+    fun atlas() = screen("joseki_home_atlas", 411.dp, 2700.dp) {
         Home(ui(JosekiNav(homeView = CatalogView.OPENINGS, opening = "D4")))
     }
 
@@ -79,7 +79,7 @@ class JosekiHomeScreenshotTest(private val variant: Variant) {
 
     /** A started course: one lesson done, the next outlined, related courses, the info table under them. */
     @Test
-    fun course() = screen("joseki_course", 411.dp, 1700.dp) { Course(ui(JosekiNav(courseId = STARTED))) }
+    fun course() = screen("joseki_course", 411.dp, 2500.dp) { Course(ui(JosekiNav(courseId = STARTED))) }
 
     /** 840dp and wider: the info, progress and related courses beside the lessons. */
     @Test

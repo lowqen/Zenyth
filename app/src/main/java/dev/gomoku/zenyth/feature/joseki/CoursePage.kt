@@ -297,8 +297,9 @@ private fun CourseFacts(course: Course, finished: Int, progress: Boolean, onOpen
         Fact(tr("수준", "Level", "水平")) { FactText(course.level.label) }
         course.kind?.let { k -> Fact(tr("유형", "Type", "类型")) { FactText(k.label) } }
         if (ops.isNotEmpty()) {
-            Fact(tr("주형", "Openings", "开局")) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            // A pill keeps the 48dp touch target, so its label sits at its middle.
+            Fact(tr("주형", "Openings", "开局"), center = true) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     ops.forEach { o -> OpeningLink(o) { onOpening(o) } }
                 }
             }
@@ -320,13 +321,16 @@ private fun CourseFacts(course: Course, finished: Int, progress: Boolean, onOpen
 }
 
 @Composable
-private fun Fact(label: String, value: @Composable () -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+private fun Fact(label: String, center: Boolean = false, value: @Composable () -> Unit) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = if (center) Alignment.CenterVertically else Alignment.Top,
+    ) {
         Text(
             label,
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.widthIn(min = 72.dp, max = 112.dp).padding(top = 2.dp),
+            modifier = Modifier.widthIn(min = 72.dp, max = 112.dp).padding(top = if (center) 0.dp else 2.dp),
         )
         Box(Modifier.weight(1f)) { value() }
     }
