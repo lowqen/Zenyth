@@ -82,6 +82,8 @@ fun JosekiScreen(
                 onBack = { viewModel.onBack() },
                 onStart = { viewModel.onStartCourse(course) },
                 onLesson = { viewModel.onOpenLesson(it) },
+                onCourse = viewModel::onOpenCourse,
+                onOpening = viewModel::onShowOpening,
             )
             editing != null -> JosekiEditor(ui, editing, viewModel) {
                 exportPsq.launch("${editing.title.ifBlank { "joseki" }}.psq")

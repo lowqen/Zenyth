@@ -82,9 +82,9 @@ internal fun BoardThumb(moves: List<Move>, size: Dp, modifier: Modifier = Modifi
     MiniBoard(stones = moves, modifier = modifier.size(size).clip(TileShape), showNumbers = false)
 }
 
-/** The tag line — level badge · kind · openings. A missing kind or opening leaves no gap. */
+/** The tag line — level badge · kind · openings (· side). A missing kind or opening leaves no gap. */
 @Composable
-internal fun CourseTags(course: Course, max: Int = 2, side: Boolean = false) {
+internal fun CourseTags(course: Course, max: Int = 2, side: Boolean = false, maxLines: Int = 1) {
     val ops = CurriculumCatalog.courseOpenings(course)
     val rest = listOfNotNull(
         course.kind?.label,
@@ -100,7 +100,7 @@ internal fun CourseTags(course: Course, max: Int = 2, side: Boolean = false) {
                 rest.joinToString(" · "),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
+                maxLines = maxLines,
                 overflow = TextOverflow.Ellipsis,
             )
         }
