@@ -161,3 +161,32 @@ Mornye 의 처음 설정 · 둘러보기를 기준으로 했지만 11화면은 �
 웹에서 다듬은 디자인(«판이 주인공», 글자만의 값, 판 두 벌)과 기능(빠른 팩 파이프라인 `RifStreamParser` · `ZobristScanner` ·
 `RenjuPack`, 정석 탭 · 공식 커리큘럼 연동)을 앱으로 되돌렸다. **앱만 가진 기능**(원격 엔진 · 도구 · 스왑2 · 시계 · 규칙 선택 ·
 데스크톱 설정 전 항목)은 지우지 않고 접어 두거나 메뉴 뒤로 보냈다.
+
+---
+
+## §8. 정석 홈 — Zenyth Web 정석 확장 이식 (P5-1 ~ P5-4, 2026-12-06)
+
+계획 · 단계 기록은 `docs/정석-홈-P5-계획.md`, 웹 쪽은 Zenyth-web `docs/정석-확장-계획.md`(P1 ~ P4). 웹 P1 의 정석 홈 ·
+코스 페이지를 같은 구조로 옮겼다. 스튜디오 · 초안 검토 · 엔진 사실(P2 ~ P4)은 관리자 도구라 웹에만 둔다.
+
+- **코스 선택 필드.** `kind` · `openings` · `side` · `updated`(schema 1 의 선택 필드). 파서는 웹 `cleanCurriculum` 규칙 —
+  모르는 유형 · 모르거나 겹친 주형은 버리고 `problems` 에 까닭, 틀린 관점 · 날짜는 조용히 버림, 코스는 남는다. 그 밖의 모르는
+  열쇠는 여전히 무시(`JosekiTest`). 비면 레슨에서 미룬다 — 주형은 주 변화 첫 세 수의 `Opening26.classify`, 관점은 학습자
+  색의 다수.
+- **목록 계산은 웹 그대로.** `core/joseki/CurriculumCatalog.kt` = 웹 `core/curriculum/catalog.ts`. 예상 시간은
+  `ceil(2·레슨 + 도전/2)` 분. 다른 점 하나: 앱은 읽을 때 글을 한 언어로 접으므로 찾기도 앱 언어의 글에서만.
+- **웹과 교차 확인.** 웹 `scripts/fixtures/curriculum.json` 사본(`app/src/test/resources/joseki/catalog-sample.json`)에서 웹이
+  계산한 값을 `CurriculumCatalogTest` 에 적어 두었다. **웹 픽스처가 바뀌면 사본 · 기대값 · 스크린샷 골든을 같이 바꾼다.**
+- **홈은 한 목록.** 머리 · 이어서 학습 · 보기 세그먼트 · 보기의 줄이 모두 한 `LazyColumn` — 머리째 스크롤된다. 학습 경로의
+  세로선은 줄마다 `drawBehind` 로 목록 간격까지 그린다. 도감 타일은 Lazy 안이라 폭에 맞춘 고정 열(최소 68dp). 폰에서 주형을
+  고르면 그 코스 줄로 `animateScrollToItem`(줄임 움직임이면 바로), 840dp 이상은 도감만 1040dp 까지 넓혀 두 칸.
+- **상태.** `JosekiNav.homeView` · `opening` · `filter` — 코스의 ← 가 온 보기로 돌아온다. 찾기 글자만 화면에도
+  (`rememberSaveable`). 링크 `?view=openings&opening=D4` · `?view=all` 은 `LessonLink.parse` 가 읽는다.
+- **코스 페이지.** 머리(꼬리표 · 바닥 줄 · 시작/이어서/처음부터 + 진도 · 설명) → 레슨(번호 원 · ✓ · 최고 점수 · 다음 레슨
+  테두리) → 관련 코스(셋) → 코스 정보 표. 웹은 좁으면 표를 걷지만 **앱은 레슨 아래에 둔다**(사용자 결정 — 주형 → 도감 길).
+  840dp 이상은 본문 | 옆 칸 340dp. 관련 코스로 가면 `key(course.id)` 로 스크롤 · stagger 를 새로.
+- **APK 사본.** 2026-12-06 `2026.12.06.5`(코스 4)로 맞췄다. 릴리스 전 `tools/sync_curriculum.sh`.
+- **골든.** `JosekiHomeScreenshotTest` — 학습 경로 · 도감(D4) · 전체 코스(칩 하나) · 코스(밝게/어둡게 × 100/130%) + 넓은
+  코스 한 장. 줄임 움직임으로 찍는다(stagger 가 중간에 잡히지 않게).
+- **하지 않은 것.** 커리큘럼 글의 중국어(배포본에 `zh` 없음 — 영어로 물러남, 새 화면 글은 `tr(ko, en, zh)`), schema 2 ·
+  코스 상한(100), 관리자 «커리큘럼 편집».
