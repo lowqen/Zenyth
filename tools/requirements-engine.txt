@@ -2,5 +2,5 @@
 # any Linux the script runs on). Pinned: a CMake or Ninja that changes under the
 # script can change the engine's bytes, and engine-repro compares those bytes.
 # Dependabot (pip, /tools) opens a PR when a new version is out.
-cmake==4.4.5
+cmake==4.5.1
 ninja==1.13.2
