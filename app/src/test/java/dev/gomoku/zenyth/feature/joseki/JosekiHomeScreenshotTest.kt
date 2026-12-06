@@ -39,6 +39,8 @@ import org.robolectric.annotation.GraphicsMode
  * outline are all in the pictures.
  *
  * Motion is reduced: the cards' stagger would otherwise be caught mid-way.
+ * The capture stops at the window, so each test sets the window's height to
+ * its picture's.
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -63,22 +65,26 @@ class JosekiHomeScreenshotTest(private val variant: Variant) {
 
     /** The learning path, «continue learning» on top. */
     @Test
+    @Config(qualifiers = "+h1400dp")
     fun path() = screen("joseki_home_path", 411.dp, 1400.dp) { Home(ui()) }
 
     /** The atlas at D4 (Kagetsu) — the maps, then its courses by level. */
     @Test
+    @Config(qualifiers = "+h2700dp")
     fun atlas() = screen("joseki_home_atlas", 411.dp, 2700.dp) {
         Home(ui(JosekiNav(homeView = CatalogView.OPENINGS, opening = "D4")))
     }
 
     /** All courses with one chip on. */
     @Test
+    @Config(qualifiers = "+h1300dp")
     fun all() = screen("joseki_home_all", 411.dp, 1300.dp) {
         Home(ui(JosekiNav(homeView = CatalogView.ALL, filter = CourseFilter(level = CourseLevel.INTERMEDIATE))))
     }
 
     /** A started course: one lesson done, the next outlined, related courses, the info table under them. */
     @Test
+    @Config(qualifiers = "+h2500dp")
     fun course() = screen("joseki_course", 411.dp, 2500.dp) { Course(ui(JosekiNav(courseId = STARTED))) }
 
     /** 840dp and wider: the info, progress and related courses beside the lessons. */
