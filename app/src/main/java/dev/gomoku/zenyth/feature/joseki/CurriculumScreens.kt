@@ -1,14 +1,7 @@
 package dev.gomoku.zenyth.feature.joseki
 
-import dev.gomoku.zenyth.core.designsystem.component.TileShape
 import dev.gomoku.zenyth.core.designsystem.component.RoundBackButton
-import dev.gomoku.zenyth.core.designsystem.component.PillBadge
-import dev.gomoku.zenyth.core.designsystem.component.LabeledProgress
-import dev.gomoku.zenyth.core.designsystem.component.ItemCard
 import dev.gomoku.zenyth.core.designsystem.component.rememberCalmFling
-import androidx.compose.foundation.lazy.itemsIndexed
-import dev.gomoku.zenyth.core.designsystem.component.staggerIn
-import dev.gomoku.zenyth.core.designsystem.component.rememberStagger
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,9 +16,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -59,8 +49,6 @@ import dev.gomoku.zenyth.core.designsystem.component.BoardRender
 import dev.gomoku.zenyth.core.designsystem.component.CalmCard
 import dev.gomoku.zenyth.core.designsystem.component.GomokuBoard
 import dev.gomoku.zenyth.core.designsystem.component.Hint
-import dev.gomoku.zenyth.core.designsystem.component.MiniBoard
-import dev.gomoku.zenyth.core.designsystem.component.ReadingWidth
 import dev.gomoku.zenyth.core.designsystem.theme.ZenythTheme
 import dev.gomoku.zenyth.core.designsystem.theme.tabular
 import dev.gomoku.zenyth.core.i18n.tr
@@ -71,166 +59,10 @@ import dev.gomoku.zenyth.core.joseki.Quiz
 import dev.gomoku.zenyth.core.joseki.QuizFeedback
 import dev.gomoku.zenyth.core.joseki.QuizState
 import dev.gomoku.zenyth.core.model.Move
-import dev.gomoku.zenyth.data.joseki.CurriculumSource
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalClipboard
 import dev.gomoku.zenyth.core.common.plainTextClip
 import kotlinx.coroutines.launch
-
-// ---- course list --------------------------------------------------------------
-
-/**
- * The curriculum's front page: one line, then a card per course. Under the
- * title, quietly, where the curriculum came from — it is Zenyth Web's published
- * file, so «웹과 같음» is the normal state and the version says which one.
- */
-@Composable
-internal fun CourseList(ui: JosekiUiState, onOpen: (String) -> Unit, onRefresh: () -> Unit) {
-    val curriculum = ui.curriculum
-    // The courses rise in one after another the first time the list is seen (P5).
-    val stagger = rememberStagger()
-    LazyColumn(
-        Modifier.fillMaxSize().widthIn(max = ReadingWidth),
-        contentPadding = PaddingValues(ZenythTheme.tokens.screenPadding),
-        verticalArrangement = Arrangement.spacedBy(ZenythTheme.tokens.listGap),
-        flingBehavior = rememberCalmFling(),
-    ) {
-        item {
-            // The page title says «정석» and the segment above says «공식
-            // 커리큘럼»; the list itself opens on what it is for.
-            Column(Modifier.padding(horizontal = 4.dp, vertical = 4.dp)) {
-                Hint(tr("오프닝 정석을 따라 두며 배웁니다", "Learn the opening joseki by playing them", "通过跟着下来学习开局定式"))
-                SyncLine(ui, onRefresh)
-            }
-        }
-        if (curriculum == null) {
-            item { Hint(tr("불러오는 중", "Loading", "载入中")) }
-        } else {
-            itemsIndexed(curriculum.courses, key = { _, it -> it.id }) { i, course ->
-                Box(Modifier.staggerIn(stagger, i + 1)) {
-                    CourseCard(course, ui.progress.keys) { onOpen(course.id) }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun SyncLine(ui: JosekiUiState, onRefresh: () -> Unit) {
-    val version = ui.curriculum?.version?.takeIf { it.isNotBlank() }
-    val state = when {
-        ui.sync.checking -> tr("웹에서 확인하는 중", "Checking the web", "正在联网检查")
-        ui.sync.source == CurriculumSource.ONLINE -> tr("Zenyth Web 과 같음", "Same as Zenyth Web", "与 Zenyth Web 一致")
-        ui.sync.offline -> tr("오프라인 · 기기에 있는 것", "Offline · the copy on this phone", "离线 · 本机已有的版本")
-        else -> tr("기기에 있는 것", "The copy on this phone", "本机已有的版本")
-    }
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            listOfNotNull(version?.let { tr("버전 $it", "Version $it", "版本 $it") }, state).joinToString(" · "),
-            style = MaterialTheme.typography.labelMedium.tabular(),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f),
-        )
-        if (!ui.sync.checking && ui.sync.source != CurriculumSource.ONLINE) {
-            TextButton(onClick = onRefresh) { Text(tr("새로 고침", "Refresh", "刷新")) }
-        }
-    }
-}
-
-/**
- * A course as an item card (M4): the opening as the tile, the level as the
- * badge — «완료» in the accent once every lesson is done — two lines of what
- * it teaches, and how far the user is, in lessons.
- */
-@Composable
-private fun CourseCard(course: Course, done: Set<String>, onClick: () -> Unit) {
-    val finished = course.lessons.count { it.id in done }
-    val total = course.lessons.size
-    ItemCard(
-        title = course.title,
-        onClick = onClick,
-        leading = { Thumb(course.lessons.firstOrNull(), 72) },
-        badge = {
-            if (total > 0 && finished == total) {
-                PillBadge(tr("완료", "Done", "已完成"), accent = true)
-            } else {
-                PillBadge(tr(course.level.ko, course.level.en, course.level.zh))
-            }
-        },
-        description = dev.gomoku.zenyth.core.joseki.Markdown.plainText(course.summary),
-        footer = if (total > 0) {
-            { LabeledProgress(finished.toFloat() / total, label = "$finished/$total") }
-        } else {
-            null
-        },
-    )
-}
-
-@Composable
-private fun Thumb(lesson: Lesson?, sizeDp: Int) {
-    val stones = lesson?.let { JosekiOps.mainLine(it.root) }.orEmpty()
-    MiniBoard(stones = stones, modifier = Modifier.size(sizeDp.dp).clip(TileShape), showNumbers = false)
-}
-
-// ---- course -------------------------------------------------------------------
-
-@Composable
-internal fun CoursePage(
-    ui: JosekiUiState,
-    course: Course,
-    onBack: () -> Unit,
-    onStart: () -> Unit,
-    onLesson: (String) -> Unit,
-) {
-    val finished = course.lessons.count { it.id in ui.progress }
-    LazyColumn(
-        Modifier.fillMaxSize().widthIn(max = ReadingWidth),
-        contentPadding = PaddingValues(ZenythTheme.tokens.screenPadding),
-        verticalArrangement = Arrangement.spacedBy(ZenythTheme.tokens.listGap),
-        flingBehavior = rememberCalmFling(),
-    ) {
-        item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                RoundBackButton(onBack, Modifier.padding(end = 12.dp), label = tr("목록으로", "Back to courses", "返回课程列表"))
-                Text(tr("코스", "Course", "课程"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-        item {
-            CalmCard {
-                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Thumb(course.lessons.firstOrNull(), 120)
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(course.title, style = MaterialTheme.typography.titleLarge)
-                        Text(tr(course.level.ko, course.level.en, course.level.zh), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-                MarkdownText(course.summary)
-                Button(onClick = onStart, modifier = Modifier.fillMaxWidth(), enabled = course.lessons.isNotEmpty()) {
-                    Text(
-                        when {
-                            finished == 0 -> tr("시작", "Start", "开始")
-                            finished < course.lessons.size -> tr("이어서 배우기", "Continue", "继续学习")
-                            else -> tr("처음부터 다시", "Start over", "从头再来")
-                        },
-                    )
-                }
-            }
-        }
-        items(course.lessons.size) { i ->
-            val lesson = course.lessons[i]
-            val best = ui.progress[lesson.id]?.best
-            // A lesson as an item card (M4): its number on the title, the best
-            // score as the badge once there is one.
-            ItemCard(
-                title = "${i + 1}. ${lesson.title}",
-                onClick = { onLesson(lesson.id) },
-                leading = { Thumb(lesson, 56) },
-                badge = best?.let { { PillBadge(tr("${it}점", "$it pts", "$it 分"), accent = true) } },
-                description = dev.gomoku.zenyth.core.joseki.Markdown.plainText(lesson.summary),
-            )
-        }
-    }
-}
 
 // ---- lesson -------------------------------------------------------------------
 

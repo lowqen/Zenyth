@@ -6,7 +6,9 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.gomoku.zenyth.core.common.IncomingLinks
 import dev.gomoku.zenyth.core.i18n.tr
+import dev.gomoku.zenyth.core.joseki.CatalogView
 import dev.gomoku.zenyth.core.joseki.Course
+import dev.gomoku.zenyth.core.joseki.CurriculumCatalog
 import dev.gomoku.zenyth.core.joseki.Curriculum
 import dev.gomoku.zenyth.core.joseki.JosekiJson
 import dev.gomoku.zenyth.core.joseki.JosekiMark
@@ -43,6 +45,12 @@ import javax.inject.Inject
 /** Where the joseki screen is: a tab, a course, a lesson, or a joseki being edited. */
 data class JosekiNav(
     val tab: Int = 0,
+    /** The joseki home's view — kept while a course is open, so its ← comes back to it. */
+    val homeView: CatalogView = CatalogView.PATH,
+    /** The opening picked in the atlas. */
+    val opening: String? = null,
+    /** All courses: the search and the chips. */
+    val filter: CurriculumCatalog.CourseFilter = CurriculumCatalog.CourseFilter(),
     val courseId: String? = null,
     val lessonId: String? = null,
     val learn: Boolean = false,
@@ -120,15 +128,19 @@ class JosekiViewModel @Inject constructor(
     private suspend fun openLink(target: LessonTarget) {
         links.consumeLesson()
         var c = repo.curriculum.filterNotNull().first()
-        fun found(cur: Curriculum) =
-            target.lessonId?.let { cur.findLesson(it) != null } ?: cur.courses.any { it.id == target.courseId }
+        fun found(cur: Curriculum) = when {
+            target.lessonId != null -> cur.findLesson(target.lessonId) != null
+            target.courseId != null -> cur.courses.any { it.id == target.courseId }
+            else -> true // a view of the home
+        }
         if (!found(c)) {
             repo.refreshCurriculum(force = true)
             repo.sync.first { !it.checking }
             c = repo.curriculum.value ?: c
         }
-        nav.value = JosekiNav(tab = 0)
+        nav.value = JosekiNav(tab = 0, homeView = target.view ?: CatalogView.PATH, opening = target.opening)
         when {
+            target.lessonId == null && target.courseId == null -> Unit // a view of the home: there already
             target.lessonId != null && c.findLesson(target.lessonId) != null -> onOpenLesson(target.lessonId, target.learn)
             target.courseId != null && c.courses.any { it.id == target.courseId } -> onOpenCourse(target.courseId)
             else -> notice.value = tr(
@@ -170,6 +182,19 @@ class JosekiViewModel @Inject constructor(
     // ---- curriculum ------------------------------------------------------------
 
     fun onOpenCourse(id: String) = nav.update { it.copy(courseId = id, lessonId = null) }
+
+    // ---- the joseki home ----
+
+    fun onHomeView(view: CatalogView) = nav.update { it.copy(homeView = view) }
+
+    /** Picks an opening in the atlas (null clears it). */
+    fun onAtlasOpening(abbr: String?) = nav.update { it.copy(opening = abbr) }
+
+    /** From a course: the atlas, at that opening. */
+    fun onShowOpening(abbr: String) =
+        nav.update { it.copy(tab = 0, courseId = null, lessonId = null, homeView = CatalogView.OPENINGS, opening = abbr) }
+
+    fun onFilter(filter: CurriculumCatalog.CourseFilter) = nav.update { it.copy(filter = filter) }
 
     fun onOpenLesson(id: String, learn: Boolean = false) {
         val (course, lesson) = repo.curriculum.value?.findLesson(id) ?: return

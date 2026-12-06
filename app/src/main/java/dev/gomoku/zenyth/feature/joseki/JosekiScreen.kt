@@ -96,7 +96,14 @@ fun JosekiScreen(
                 )
                 QuietSwitch(nav.tab, Modifier.fillMaxSize()) { tab ->
                     if (tab == 0) {
-                        CourseList(ui, viewModel::onOpenCourse, viewModel::onRefreshCurriculum)
+                        CurriculumHome(
+                            ui = ui,
+                            onOpenCourse = viewModel::onOpenCourse,
+                            onRefresh = viewModel::onRefreshCurriculum,
+                            onView = viewModel::onHomeView,
+                            onOpening = viewModel::onAtlasOpening,
+                            onFilter = viewModel::onFilter,
+                        )
                     } else {
                         MyJosekiList(
                             ui = ui,

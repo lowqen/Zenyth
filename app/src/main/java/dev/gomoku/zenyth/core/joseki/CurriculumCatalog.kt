@@ -134,3 +134,18 @@ object CurriculumCatalog {
             .map { it.first }
     }
 }
+
+/**
+ * The joseki home's three views (Zenyth Web `?view=`): the learning path, the
+ * opening atlas, all courses.
+ */
+enum class CatalogView(val key: String) {
+    PATH("path"),
+    OPENINGS("openings"),
+    ALL("all"),
+    ;
+
+    companion object {
+        fun of(key: String?): CatalogView? = entries.firstOrNull { it.key == key }
+    }
+}

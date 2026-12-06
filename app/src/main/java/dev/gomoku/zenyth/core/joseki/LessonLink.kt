@@ -1,16 +1,29 @@
 package dev.gomoku.zenyth.core.joseki
 
+import dev.gomoku.zenyth.core.model.Opening26
 import java.net.URI
 import java.net.URLDecoder
 import java.net.URLEncoder
 
-/** Where a curriculum link points: a lesson (in browse or learn mode) or a course. */
-data class LessonTarget(val lessonId: String?, val courseId: String?, val learn: Boolean)
+/**
+ * Where a curriculum link points: a lesson (in browse or learn mode), a course,
+ * or a view of the joseki home ([view], with the atlas's [opening]). A course
+ * link may carry the view it was opened from, as the web's do, so its ← goes
+ * back there.
+ */
+data class LessonTarget(
+    val lessonId: String?,
+    val courseId: String?,
+    val learn: Boolean,
+    val view: CatalogView? = null,
+    val opening: String? = null,
+)
 
 /**
  * Zenyth Web's curriculum links (`core/curriculum/link.ts`):
  * `https://zenythweb.pages.dev/joseki?lesson=<id>` (`&mode=learn` to open in
- * learn mode) and `…/joseki?course=<id>`. The app writes the same addresses,
+ * learn mode), `…/joseki?course=<id>` and the home's views
+ * `…/joseki?view=openings&opening=D4` · `…/joseki?view=all`. The app writes the same addresses,
  * so a lesson shared from the phone opens on the web and the other way round,
  * and the published curriculum both read lives at the same site. The site was
  * `rapfiweb.pages.dev` until 2026-11-02; that host now redirects every path
@@ -42,8 +55,11 @@ object LessonLink {
         }
         val lesson = query["lesson"]?.takeIf { it.isNotBlank() }
         val course = query["course"]?.takeIf { it.isNotBlank() }
-        if (lesson == null && course == null) return null
-        return LessonTarget(lesson, course, learn = lesson != null && query["mode"] == "learn")
+        // A lesson link names no view: the web drops it when a lesson opens.
+        val view = if (lesson == null) CatalogView.of(query["view"]) else null
+        val opening = query["opening"]?.takeIf { view == CatalogView.OPENINGS && it in Opening26.abbr }
+        if (lesson == null && course == null && view == null) return null
+        return LessonTarget(lesson, course, learn = lesson != null && query["mode"] == "learn", view = view, opening = opening)
     }
 
     private fun decode(value: String): String? =

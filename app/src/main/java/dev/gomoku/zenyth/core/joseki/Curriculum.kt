@@ -44,12 +44,12 @@ data class Lesson(
  */
 enum class CourseKind(val key: String, val ko: String, val en: String, val zh: String) {
     GUIDE("guide", "초보 가이드", "Beginner guide", "新手指南"),
-    WINNING("winning", "필승 주형", "Winning opening", "必胜开局"),
-    BALANCED("balanced", "동등 주형", "Balanced opening", "均势开局"),
-    TRAP("trap", "함정·응징", "Traps & refutations", "陷阱与反击"),
-    DEFENSE("defense", "백 방어", "White's defence", "白方防守"),
+    WINNING("winning", "필승 주형", "Winning line", "必胜开局"),
+    BALANCED("balanced", "동등 주형", "Balanced line", "均势开局"),
+    TRAP("trap", "함정·응징", "Traps and punishment", "陷阱与反击"),
+    DEFENSE("defense", "백 방어", "White defense", "白方防守"),
     // «자유» alone is already freestyle's name.
-    FREE("free", "자유 주제", "Free topic", "自由主题"),
+    FREE("free", "자유 주제", "Other topics", "自由主题"),
     ;
 
     companion object {
