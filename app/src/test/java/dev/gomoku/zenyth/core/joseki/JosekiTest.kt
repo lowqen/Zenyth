@@ -140,20 +140,62 @@ class JosekiTest {
 
     @Test
     fun `curriculum fields the app does not know are ignored`() {
-        // Zenyth Web adds optional course fields within schema 1 (kind, openings, side,
-        // order, updated) for its joseki home; the app must read such a file the same.
-        val lesson = """{"id":"l1","title":"t","summary":"s","quiz":{"side":"black"},
-            "root":{"move":null,"comment":"","children":[{"move":{"x":7,"y":7},"comment":"","children":[]}]}}"""
-        val plain = """{"format":"rapfiweb-curriculum","schema":1,"version":"v","courses":[
-            {"id":"c1","title":"T","level":"advanced","summary":"S","lessons":[$lesson]}]}"""
-        val extended = """{"format":"rapfiweb-curriculum","schema":1,"version":"v","extra":{"a":1},"courses":[
-            {"id":"c1","title":"T","level":"advanced","summary":"S","kind":"winning","openings":["D4","I2"],
-             "side":"white","order":3,"updated":"2026-12-05","future":[1,{"x":null}],"lessons":[$lesson]}]}"""
+        // A later Zenyth Web may add more within schema 1; the app must read such
+        // a file the same as without them.
+        val plain = curriculumWith("")
+        val extended = curriculumWith(""","order":3,"future":[1,{"x":null}]""").replace("\"courses\"", "\"extra\":{\"a\":1},\"courses\"")
         val a = CurriculumJson.parse(plain, AppLanguage.KOREAN)!!
         val b = CurriculumJson.parse(extended, AppLanguage.KOREAN)!!
         assertThat(b).isEqualTo(a)
         assertThat(b.problems).isEmpty()
         assertThat(b.courses.single().level).isEqualTo(CourseLevel.ADVANCED)
+    }
+
+    private fun curriculumWith(courseFields: String): String {
+        val lesson = """{"id":"l1","title":"t","summary":"s","quiz":{"side":"black"},
+            "root":{"move":null,"comment":"","children":[{"move":{"x":7,"y":7},"comment":"","children":[]}]}}"""
+        return """{"format":"rapfiweb-curriculum","schema":1,"version":"v","courses":[
+            {"id":"c1","title":"T","level":"advanced","summary":"S"$courseFields,"lessons":[$lesson]}]}"""
+    }
+
+    @Test
+    fun `optional course fields are read, bad values dropped as the web does`() {
+        // Zenyth Web's joseki home (P1) added kind, openings, side and updated
+        // within schema 1; the app reads them by the web's rules (cleanCurriculum).
+        val ok = CurriculumJson.parse(
+            curriculumWith(""","kind":"balanced","openings":["I2","D4","D4"],"side":"white","updated":"2026-12-05""""),
+            AppLanguage.KOREAN,
+        )!!
+        val c = ok.courses.single()
+        assertThat(c.kind).isEqualTo(CourseKind.BALANCED)
+        assertThat(c.openings).containsExactly("D4", "I2").inOrder()
+        assertThat(c.side).isEqualTo(CourseSide.WHITE)
+        assertThat(c.updated).isEqualTo("2026-12-05")
+        // The repeated D4 is dropped with a reason, as on the web.
+        assertThat(ok.problems).hasSize(1)
+
+        val bad = CurriculumJson.parse(
+            curriculumWith(""","kind":"x","openings":["Z9"],"side":"red","updated":"어제""""),
+            AppLanguage.KOREAN,
+        )!!
+        val d = bad.courses.single()
+        assertThat(d.kind).isNull()
+        assertThat(d.openings).isEmpty()
+        assertThat(d.side).isNull()
+        assertThat(d.updated).isNull()
+        // Two reasons — the kind and the openings; a bad side or date is dropped quietly.
+        assertThat(bad.problems).hasSize(2)
+        // The course itself stays.
+        assertThat(d.lessons).hasSize(1)
+
+        val none = CurriculumJson.parse(curriculumWith(""), AppLanguage.KOREAN)!!.courses.single()
+        assertThat(listOf(none.kind, none.openings, none.side, none.updated)).containsExactly(null, null, null, null)
+        // Odd shapes never throw: a kind that is not a string, openings that are not a list.
+        val odd = CurriculumJson.parse(
+            curriculumWith(""","kind":null,"openings":"D4","side":1,"updated":20261205"""),
+            AppLanguage.KOREAN,
+        )!!.courses.single()
+        assertThat(listOf(odd.kind, odd.openings, odd.side, odd.updated)).containsExactly(null, null, null, null)
     }
 
     @Test

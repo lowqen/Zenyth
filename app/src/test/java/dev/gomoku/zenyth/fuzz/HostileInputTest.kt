@@ -1,6 +1,7 @@
 package dev.gomoku.zenyth.fuzz
 
 import com.google.common.truth.Truth.assertThat
+import dev.gomoku.zenyth.core.joseki.CurriculumCatalog
 import dev.gomoku.zenyth.core.joseki.CurriculumJson
 import dev.gomoku.zenyth.core.joseki.JosekiJson
 import dev.gomoku.zenyth.core.joseki.LessonLink
@@ -112,6 +113,8 @@ class HostileInputTest {
         "json" to listOf(
             "{\"format\":\"rapfiweb-joseki\",\"trees\":[{\"title\":\"a\",\"root\":{\"children\":[{\"move\":{\"x\":7,\"y\":7},\"comment\":\"**h8** [x](https://a.b)\",\"children\":[]}]}}]}",
             "{\"format\":\"rapfiweb-curriculum\",\"schema\":1,\"version\":\"1\",\"courses\":[{\"id\":\"c-1\",\"title\":{\"ko\":\"가\",\"en\":\"a\"},\"lessons\":[{\"id\":\"l-1\",\"root\":{\"children\":[{\"move\":{\"x\":7,\"y\":7},\"children\":[{\"move\":{\"x\":8,\"y\":6}}]}]}}]}]}",
+            // The optional course fields of the joseki home (P5).
+            "{\"format\":\"rapfiweb-curriculum\",\"schema\":1,\"courses\":[{\"id\":\"c-2\",\"level\":\"advanced\",\"kind\":\"trap\",\"openings\":[\"D4\",\"I2\",\"D4\"],\"side\":\"white\",\"updated\":\"2026-12-06\",\"lessons\":[{\"id\":\"l-2\",\"quiz\":{\"side\":\"white\"},\"root\":{\"children\":[{\"move\":{\"x\":7,\"y\":7},\"children\":[{\"move\":{\"x\":7,\"y\":6},\"children\":[{\"move\":{\"x\":6,\"y\":6}}]}]}]}}]}]}",
         ),
         "text" to listOf(
             "1\t; board size\n15\n0;x\n",
@@ -190,7 +193,17 @@ class HostileInputTest {
     fun `joseki and curriculum json never throw`() {
         for (s in inputs("json")) survives(s) {
             JosekiJson.import(s)
-            CurriculumJson.parse(s)
+            CurriculumJson.parse(s)?.courses?.let { cs ->
+                // The joseki home's lists run on whatever the parser let through.
+                CurriculumCatalog.openingCounts(cs)
+                CurriculumCatalog.continueCourse(cs, setOf("l-1", "l-2"))
+                CurriculumCatalog.filterCourses(cs, CurriculumCatalog.CourseFilter(query = "a", opening = "D4"))
+                for (c in cs) {
+                    CurriculumCatalog.courseStats(c)
+                    CurriculumCatalog.courseSide(c)
+                    CurriculumCatalog.relatedCourses(cs, c)
+                }
+            }
         }
     }
 

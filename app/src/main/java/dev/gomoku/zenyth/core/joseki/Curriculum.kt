@@ -5,6 +5,7 @@ import dev.gomoku.zenyth.core.i18n.appLanguage
 import dev.gomoku.zenyth.core.joseki.JosekiJson.obj
 import dev.gomoku.zenyth.core.joseki.JosekiJson.str
 import dev.gomoku.zenyth.core.model.Move
+import dev.gomoku.zenyth.core.model.Opening26
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -37,12 +38,53 @@ data class Lesson(
     val root: JosekiNode,
 )
 
+/**
+ * What kind of course it is — the joseki home's filter chips and tags (Zenyth
+ * Web `CourseKind`). Unknown values are dropped (no kind).
+ */
+enum class CourseKind(val key: String, val ko: String, val en: String, val zh: String) {
+    GUIDE("guide", "초보 가이드", "Beginner guide", "新手指南"),
+    WINNING("winning", "필승 주형", "Winning opening", "必胜开局"),
+    BALANCED("balanced", "동등 주형", "Balanced opening", "均势开局"),
+    TRAP("trap", "함정·응징", "Traps & refutations", "陷阱与反击"),
+    DEFENSE("defense", "백 방어", "White's defence", "白方防守"),
+    // «자유» alone is already freestyle's name.
+    FREE("free", "자유 주제", "Free topic", "自由主题"),
+    ;
+
+    companion object {
+        fun of(key: String): CourseKind? = entries.firstOrNull { it.key == key }
+    }
+}
+
+/** Whose point of view a course takes. */
+enum class CourseSide(val key: String, val ko: String, val en: String, val zh: String) {
+    BLACK("black", "흑 관점", "Black's view", "黑方视角"),
+    WHITE("white", "백 관점", "White's view", "白方视角"),
+    ;
+
+    companion object {
+        fun of(key: String): CourseSide? = entries.firstOrNull { it.key == key }
+    }
+}
+
 data class Course(
     val id: String,
     val title: String,
     val level: CourseLevel,
     val summary: String,
     val lessons: List<Lesson>,
+    /**
+     * The four below are **optional** fields Zenyth Web added within schema 1
+     * for its joseki home (P1). When missing, the screens derive them from the
+     * lessons ([CurriculumCatalog]).
+     */
+    val kind: CourseKind? = null,
+    /** 26-opening abbreviations (`"D4"`, `"I2"` …) in [Opening26] order. */
+    val openings: List<String>? = null,
+    val side: CourseSide? = null,
+    /** The day the content last changed, `YYYY-MM-DD`. */
+    val updated: String? = null,
 )
 
 data class Curriculum(val version: String, val courses: List<Course>, val problems: List<String> = emptyList()) {
@@ -58,6 +100,7 @@ object CurriculumJson {
     private const val MAX_TITLE = 200
     private const val MAX_SUMMARY = 4_000
     private val ID = Regex("^[a-z0-9][a-z0-9-]{0,63}$")
+    private val DATE = Regex("^\\d{4}-\\d{2}-\\d{2}$")
 
     /**
      * A text in the app's language. The file carries Korean and English, and may
@@ -135,7 +178,32 @@ object CurriculumJson {
                     ),
                 )
             }
-            courses.add(Course(id, text(c["title"], MAX_TITLE, lang), level, text(c["summary"], MAX_SUMMARY, lang), lessons))
+            // The optional course fields, by the web's rules (`cleanCurriculum`):
+            // an unknown kind and unknown or repeated openings are dropped with
+            // a reason; a bad side or date is dropped quietly.
+            val kind = c["kind"]?.let { e ->
+                CourseKind.of(e.str(20)).also { if (it == null) problems.add("course $id: unknown kind dropped") }
+            }
+            val openings = (c["openings"] as? JsonArray)?.let { arr ->
+                val known = arr.map { it.str(8) }.filter { it in Opening26.abbr }.distinct()
+                if (known.size < arr.size) problems.add("course $id: unknown or repeated openings dropped")
+                known.sortedBy { Opening26.abbr.indexOf(it) }
+            }
+            val side = CourseSide.of(c["side"].str(8))
+            val updated = c["updated"].str(20).takeIf { DATE.matches(it) }
+            courses.add(
+                Course(
+                    id = id,
+                    title = text(c["title"], MAX_TITLE, lang),
+                    level = level,
+                    summary = text(c["summary"], MAX_SUMMARY, lang),
+                    lessons = lessons,
+                    kind = kind,
+                    openings = openings,
+                    side = side,
+                    updated = updated,
+                ),
+            )
         }
         return Curriculum(raw["version"].str(40), courses, problems)
     }
