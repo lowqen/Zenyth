@@ -5,7 +5,8 @@
 # the same number of items in each (WhatsNewTest).
 # versionCode 22 = the release after 0.16.0.
 #
-# DRAFT: only the onboarding group so far (docs/engineering-notes.md §6, O4). At release,
+# DRAFT: the onboarding group (docs/engineering-notes.md §6, O4) and the small features
+# brought over from Zenyth Web. At release,
 # add the welcome sentence ("> ", WhatsNewTest asks for one in every language)
 # and the other changes since 0.16.0.
 
@@ -14,12 +15,39 @@
 - 설정 맨 아래의 «둘러보기»에서 보드 · 연구 · 정석 · 엔진을 네 쪽으로 훑어볼 수 있습니다.
 - 새로 설치하면 환영 화면이 먼저 나오고, 알림 권한은 왜 필요한지 설명한 뒤에 묻습니다.
 
+## 리뷰와 기록
+- 끝난 리뷰가 폰에 남습니다. 리뷰 화면의 «지난 리뷰»에서 다시 엽니다.
+- 도중에 멈춘 리뷰는 같은 설정이면 멈춘 국면부터 이어 갑니다.
+- 판, 정확도, 승률 곡선을 한 장에 담은 «공유 카드»를 이미지로 저장할 수 있습니다.
+
+## 연구와 정석
+- RenjuNet 자료가 없으면 두 보드의 판과 리뷰한 기보로 오프닝과 랭킹을 채웁니다.
+- 내 정석을 제목 · 분류 · 태그 · 메모로 찾고, 정석에 태그를 달 수 있습니다.
+
 [en]
 ## For new players
 - «Tour», at the bottom of Settings, walks through the board, research, joseki and the engine in four pages.
 - A fresh install opens on a welcome screen, and asks for notifications only after saying what they are for.
 
+## Reviews and records
+- Finished reviews stay on the phone; open them again from «Past reviews» on the review screen.
+- A review that was stopped goes on from the position it reached, as long as the settings are the same.
+- A «Share card» puts the board, the accuracy and the win-rate curve in one image to save.
+
+## Research and joseki
+- With no RenjuNet data, the openings and rankings are filled from your two boards and the games you reviewed.
+- Find your own joseki by title, class, tag or note, and give them tags.
+
 [zh]
 ## 写给新用户
 - 在设置最下方的「功能导览」中，用四页快速了解棋盘、研究、定式和引擎。
 - 新安装后会先显示欢迎页面，并在说明用途之后才请求通知权限。
+
+## 复盘与记录
+- 完成的复盘会保存在手机上，可在复盘页面的「历史复盘」中再次打开。
+- 中途停止的复盘，只要设置相同，就会从停下的局面继续。
+- 可以把棋盘、准确度和胜率曲线合成一张「分享卡片」图片保存。
+
+## 研究与定式
+- 没有 RenjuNet 数据时，会用两个棋盘和已复盘的棋谱来填充开局和排行。
+- 可按标题、分类、标签和注释查找自己的定式，并为定式添加标签。

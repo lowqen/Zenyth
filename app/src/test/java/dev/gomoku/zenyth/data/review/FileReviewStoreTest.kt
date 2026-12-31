@@ -36,21 +36,21 @@ class FileReviewStoreTest {
     private fun store() = FileReviewStore(folder.root, Dispatchers.Unconfined)
 
     @Test
-    fun `reviews come back whole, newest first`() = runBlocking {
+    fun `reviews come back whole, newest first`() = runBlocking<Unit> {
         store().save(report("a", 1))
         store().save(report("b", 2))
         assertThat(store().loadAll(GradingPreset.DEFAULT)).containsExactly(report("b", 2), report("a", 1)).inOrder()
     }
 
     @Test
-    fun `a damaged file costs only itself`() = runBlocking {
+    fun `a damaged file costs only itself`() = runBlocking<Unit> {
         store().save(report("a", 1))
         File(folder.root, "review-broken.json").writeText("{ not json")
         assertThat(store().loadAll(GradingPreset.DEFAULT).map { it.id }).containsExactly("a")
     }
 
     @Test
-    fun `delete removes one`() = runBlocking {
+    fun `delete removes one`() = runBlocking<Unit> {
         store().save(report("a", 1))
         store().save(report("b", 2))
         store().delete("a")
@@ -58,7 +58,7 @@ class FileReviewStoreTest {
     }
 
     @Test
-    fun `the checkpoint round-trips and is not listed as a review`() = runBlocking {
+    fun `the checkpoint round-trips and is not listed as a review`() = runBlocking<Unit> {
         val at = ReviewCheckpoint("g", 15, moves, records, 2, ReviewBudget(3), skipOpening = false, rule = 2)
         store().saveCheckpoint(at)
         assertThat(store().loadCheckpoint()).isEqualTo(at)

@@ -1,6 +1,7 @@
 package dev.gomoku.zenyth.core.joseki
 
 import com.google.common.truth.Truth.assertThat
+import dev.gomoku.zenyth.core.model.Move
 import org.junit.Test
 
 class JosekiFilterTest {
@@ -10,7 +11,7 @@ class JosekiFilterTest {
             title = "Flower opening",
             category = "화월",
             tags = listOf("공격", "연습"),
-            root = JosekiNode(children = listOf(JosekiNode(comment = "여기서 **VCF** 가 있다"))),
+            root = JosekiNode(children = listOf(JosekiNode(move = Move.fromLabel("H8"), comment = "여기서 **VCF** 가 있다"))),
         ),
     )
 
