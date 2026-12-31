@@ -1,0 +1,126 @@
+diff --git a/Rapfi/eval/mix9svqnnue.cpp b/Rapfi/eval/mix9svqnnue.cpp
+index e08a320..f5201a3 100644
+--- a/Rapfi/eval/mix9svqnnue.cpp
++++ b/Rapfi/eval/mix9svqnnue.cpp
+@@ -995,6 +995,72 @@ void Accumulator::evaluatePolicy(const Head &head, PolicyBuffer &policyBuffer)
+     }
+ }
+ 
++/// [A4] Policy result cache. Each cell's output depends only on the position (accumulator and
++/// global features), never on which other cells are flagged, so stored outputs of the same position
++/// are bit-exact. An entry is used only when every requested cell was computed before. One cache
++/// per evaluator (= per search thread), no locking.
++struct PolicyCache
++{
++    static constexpr size_t NumEntries = size_t(1) << 12;  // ~3.9 MB at 15x15
++
++    explicit PolicyCache(int size)
++        : size(size)
++        , keys(NumEntries, 0)
++        , plies(NumEntries, -1)
++        , rows(NumEntries * size, 0)
++        , values(NumEntries * size * size)
++    {}
++
++    /// Fill the requested cells of the buffer if all of them are stored for this position.
++    bool read(HashKey key, int ply, PolicyBuffer &buffer) const
++    {
++        const size_t e = key & (NumEntries - 1);
++        if (keys[e] != key || plies[e] != ply)
++            return false;
++
++        const uint32_t *r = &rows[e * size];
++        for (int y = 0; y < size; y++)
++            if (buffer.computeRow(y) & ~r[y])
++                return false;
++
++        const float *v = &values[e * size * size];
++        for (int y = 0; y < size; y++)
++            for (uint64_t bits = buffer.computeRow(y); bits;) {
++                const int i = y * size + pop_lsb(bits);
++                buffer(i)   = v[i];
++            }
++        return true;
++    }
++
++    /// Store the requested cells of a freshly computed buffer.
++    void write(HashKey key, int ply, const PolicyBuffer &buffer)
++    {
++        const size_t e = key & (NumEntries - 1);
++        uint32_t    *r = &rows[e * size];
++        if (keys[e] != key || plies[e] != ply) {
++            keys[e]  = key;
++            plies[e] = ply;
++            std::fill_n(r, size, 0u);
++        }
++
++        float *v = &values[e * size * size];
++        for (int y = 0; y < size; y++) {
++            r[y] |= buffer.computeRow(y);
++            for (uint64_t bits = buffer.computeRow(y); bits;) {
++                const int i = y * size + pop_lsb(bits);
++                v[i]        = buffer(i);
++            }
++        }
++    }
++
++private:
++    int                   size;
++    std::vector<HashKey>  keys;
++    std::vector<int>      plies;
++    std::vector<uint32_t> rows;
++    std::vector<float>    values;
++};
++
+ template <class Mapping>
+ MixEvaluator<Mapping>::MixEvaluator(int                          boardSize,
+                                     Rule                         rule,
+@@ -1018,6 +1084,7 @@ MixEvaluator<Mapping>::MixEvaluator(int                          boardSize,
+                            whiteWeightPath);
+ 
+     this->initializeAccumulators();
++    policyCache = std::make_unique<PolicyCache>(boardSize);
+ }
+ 
+ template <class Mapping>
+@@ -1039,10 +1106,16 @@ template <class Mapping>
+ void MixEvaluator<Mapping>::evaluatePolicy(const Board &board, PolicyBuffer &policyBuffer,
+                                           AccLevel level)
+ {
+-    Color self = board.sideToMove();
++    Color         self = board.sideToMove();
++    const HashKey key  = board.zobristKey();
++
++    // On a hit the queued board changes stay queued: the next evaluation that misses applies them.
++    if (policyCache->read(key, board.ply(), policyBuffer))
++        return;
+ 
+     this->flushMoveCache(self);
+     this->accumulator[self]->evaluatePolicy(this->weight[self]->head, policyBuffer);
++    policyCache->write(key, board.ply(), policyBuffer);
+ }
+ 
+ template class MixEvaluator<VQMapping>;
+diff --git a/Rapfi/eval/mix9svqnnue.h b/Rapfi/eval/mix9svqnnue.h
+index ed6a768..0d89060 100644
+--- a/Rapfi/eval/mix9svqnnue.h
++++ b/Rapfi/eval/mix9svqnnue.h
+@@ -32,6 +32,7 @@ struct VQMapping;
+ template <class Mapping>
+ struct Weight;
+ class Accumulator;
++struct PolicyCache;
+ 
+ template <class Mapping>
+ class MixEvaluator
+@@ -50,6 +51,10 @@ public:
+ 
+     ValueType evaluateValue(const Board &board, AccLevel level) override;
+     void      evaluatePolicy(const Board &board, PolicyBuffer &policyBuffer, AccLevel level) override;
++
++private:
++    /// Policy outputs already computed for recent positions (see mix9svqnnue.cpp).
++    std::unique_ptr<PolicyCache> policyCache;
+ };
+ 
+ extern template class MixEvaluator<VQMapping>;

@@ -21,8 +21,9 @@ SCRIPT="$ROOT/tools/build_engine_android.sh"
 pin () { sed -n "s/^$1=\"\(.*\)\".*/\1/p" "$SCRIPT" | head -1; }
 RAPFI_COMMIT="$(pin RAPFI_COMMIT)"
 RAPFI_PATCHES="$(pin RAPFI_PATCHES)"
+PATCH_SET="$(pin PATCH_SET)"
 SOURCE_SHA="$(sed -n 's/^source *: .*브랜치 android = \([0-9a-f]\{7,40\}\).*/\1/p' "$ROOT/app/src/main/jniLibs/ENGINE_VERSION.txt")"
-for v in RAPFI_COMMIT RAPFI_PATCHES SOURCE_SHA; do
+for v in RAPFI_COMMIT RAPFI_PATCHES PATCH_SET SOURCE_SHA; do
   [ -n "${!v}" ] || { echo "::error::$v not found (build script or ENGINE_VERSION.txt changed shape)"; exit 1; }
 done
 
@@ -38,7 +39,7 @@ git fetch -q --depth 1 https://github.com/dhbloo/rapfi.git "$RAPFI_COMMIT"
 git -c advice.detachedHead=false checkout -q FETCH_HEAD
 python3 "$ROOT/tools/android_cmake_patch.py" > /dev/null
 for p in $RAPFI_PATCHES; do
-  git apply "$ROOT/tools/patches/$p" || { echo "::error::$p does not apply"; exit 1; }
+  git apply "$ROOT/tools/patches/$PATCH_SET/$p" || { echo "::error::$p does not apply"; exit 1; }
 done
 git add -A
 built_tree="$(git write-tree)"

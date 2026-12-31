@@ -15,41 +15,44 @@
 set -euo pipefail
 
 # 소스 고정. upstream HEAD 를 받으면 같은 스크립트가 날마다 다른 엔진을 만들고, 탑재본의
-# BENCH 해시(e240ab16)와 Zenyth Web 의 패치 기준(3c94c2a9)이 말없이 어긋난다. 올릴 때는 이 두 줄을
-# 바꾸고 [6/7] · [7/7] 의 해시를 새로 확인한다(docs/engineering-notes.md §1).
-RAPFI_COMMIT="3c94c2a976f24a0dd1c5517623e9ab6fffe66bd7"     # dhbloo/rapfi
-NETWORKS_COMMIT="e32ad77a5364363b3e3a02b3f9e8610ade19ea98"  # dhbloo/rapfi-networks (Networks 서브모듈)
+# BENCH 해시(9557e5ec)와 Zenyth Web 분석 엔진의 패치 기준(6d448614)이 말없이 어긋난다. 올릴 때는 이 두 줄과
+# PATCH_DIR 을 바꾸고 [6/7] · [7/7] 의 해시를 새로 확인한다(docs/engineering-notes.md §1).
+RAPFI_COMMIT="6d44861478ba302fe65cdf78038dc813363e25f6"     # dhbloo/rapfi 0.45.3 (2026-12-30)
+NETWORKS_COMMIT="7eeb19b55219a48138756293f92211a1539bab4d"  # dhbloo/rapfi-networks (Networks 서브모듈)
 
-# 성능 패치 — tools/patches/ 아래, 적는 순서대로 [4/7] 의 안드로이드 패치 뒤에 git apply 한다.
-# 모두 결과 불변(BENCH e240ab16 유지)이어야 하고, 하나라도 안 맞으면 [4/7] 에서 멈춘다.
+# 패치 — tools/patches/6d448614/ 아래, 적는 순서대로 [4/7] 의 안드로이드 패치 뒤에 git apply 한다.
+# 모두 결과 불변(BENCH 해시 = 패치 없는 upstream)이어야 하고, 하나라도 안 맞으면 [4/7] 에서 멈춘다.
 #   k1-neon-vqdmulh.patch : 누산기 dwconv 의 mulhi(w, 4f) 를 NEON 에서 sqdmulh(w, 2f) 1명령으로 (비트 동일)
-#   k2-neon-starblock-multi.patch : 값 헤드 starBlock 의 가중치를 입력 4개에 재사용 (Zenyth Web A3 를 NEON DotProd 로, 비트 동일)
-#   k3-a4-policy-cache.patch : 같은 국면의 정책 출력을 스레드별 2^12 표로 재사용 (Zenyth Web A4 그대로, 결과 불변)
-#   r4-p2-2-keep-evaluators-on-rebuild.patch : 스레드 수를 바꿔도 평가기를 넘겨 가중치를 다시 읽지 않는다 (Zenyth Web P2-2, 결과 불변)
-#   r4-p4-1-periodic-node-stats.patch : 탐색 중 0.5초마다 INFO TOTALNODES · TOTALTIME · SPEED (Zenyth Web P4-1, 출력만)
-#   k7-codebook-prefetch-early.patch : 코드북 행을 인덱스가 정해지는 즉시 프리페치 (결과 불변)
-#   db1-atomic-nonblocking-save.patch : DB 저장을 <path>.tmp + rename 으로(도중에 죽어도 본 파일 무사) · 저장이 탐색을
-#                                       멈추거나 명령을 막지 않는다 (Zenyth Web DB1, 탐색 결과 불변)
-#   db2-usedatabase-guard.patch : INFO USEDATABASE 1 이 이미 붙은 DB 를 다시 읽지 않는다 (Zenyth Web DB2)
-#   db4-async-save.patch : YXSAVEDATABASE 를 백그라운드 스레드에서 — 곧바로 돌아오고 끝나면 'Saved database file' (Zenyth Web DB4)
-#   db5-compact-record-table.patch : yixindb 기록을 정렬된 20바이트 항목 표로 — 파일 · 답 그대로, 메모리 1/3 · 읽기 · 저장 2배 빠름 (Zenyth Web DB5)
-#   db6-differential-save-journal.patch : journal = true 면 저장이 바뀐 기록만 <db>.journal 에 덧붙인다 · YXCOMPACTDATABASE (Zenyth Web DB6)
-#   (db3 빠른 LZ4 는 뺐다 — 파일이 79→110MB 로 커진다. docs: gomoku-dev test-yixin/docs/개발_핸드북.md §13)
-# 같은 사슬이 lowqen/rapfi 의 android 브랜치에 커밋 하나씩 있다(GPL 대응 소스 — docs/publishing.md §0).
-RAPFI_PATCHES="k1-neon-vqdmulh.patch k2-neon-starblock-multi.patch k3-a4-policy-cache.patch r4-p2-2-keep-evaluators-on-rebuild.patch r4-p4-1-periodic-node-stats.patch k7-codebook-prefetch-early.patch db1-atomic-nonblocking-save.patch db2-usedatabase-guard.patch db4-async-save.patch db5-compact-record-table.patch db6-differential-save-journal.patch"
+#   k2-neon-starblock-multi.patch : 값 헤드 starBlock 의 가중치를 입력 4개에 재사용. upstream 의 AVX512-VNNI 판을 NEON DotProd 로 (비트 동일)
+#   a4-policy-cache.patch : 같은 국면의 정책 출력을 스레드별 2^12 표로 재사용 (결과 불변)
+#   p2-2-keep-evaluators-on-rebuild.patch : 스레드 수를 바꿔도 평가기를 넘겨 가중치를 다시 읽지 않는다 (결과 불변)
+#   p4-1-periodic-node-stats.patch : 탐색 중 0.5초마다 INFO TOTALNODES · TOTALTIME · SPEED (출력만)
+#   db-keep-1387d113.patch : DB 코드를 1387d113 + db1 · db2 · db4 · db5 · db6 그대로 둔다(원자적 저장 · 뒤에서 저장 · 압축 표 · 저널)
+#   zdb-storage.patch : ZDB 저장소. 이름이 *.zdb 인 파일만 새 형식이고 나머지는 yixindb 그대로 · YXEXPORTDATABASE
+# a4 부터 다섯은 lowqen/Zenyth-web tools/patches/6d448614/ 과 바이트까지 같다.
+# 옛 k7(코드북 프리페치)은 upstream 이 같은 자리에서 하므로 뺐다. tools/patches/ 바로 아래의 파일은 옛 바탕(3c94c2a9)의 것이다.
+RAPFI_PATCHES="k1-neon-vqdmulh.patch k2-neon-starblock-multi.patch a4-policy-cache.patch p2-2-keep-evaluators-on-rebuild.patch p4-1-periodic-node-stats.patch db-keep-1387d113.patch zdb-storage.patch"
+PATCH_SET="6d448614"
 TOOLS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PATCH_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/patches"
+PATCH_DIR="$TOOLS_DIR/patches/$PATCH_SET"
+
+# zstd — ZDB 저장소가 쓴다(BSD-3-Clause). 릴리스의 lib/ 만 해시를 맞춰 넣는다.
+ZSTD_VERSION="1.6.0"
+ZSTD_SHA256="2ba599ae2a257976278e7e71e998433a387bfd18aa7b78678229fd5d84f5e9b8"
 
 # K6 PGO — tools/pgo/rapfi-<변형>.profdata 는 위 커밋 + 위 패치로 만든 계측 빌드를 갤럭시 A16 에서
 # tools/pgo/train.sh 로 돌려 모은 프로필이다(BENCH 국면은 일부러 빼서 측정과 학습을 가른다). 결과 불변 —
-# 코드 배치 · 인라이닝만 바뀌므로 BENCH e240ab16 그대로, 폰에서 dotprod +3%.
+# 코드 배치 · 인라이닝만 바뀌므로 BENCH 해시는 그대로이고, 옛 바탕(3c94c2a9)에서 폰 dotprod +3%.
 #   PGO_MODE=use      (기본) 프로필로 최적화 빌드
 #   PGO_MODE=generate 계측 빌드 — 소스 · 패치 · NDK 를 올렸을 때 프로필을 새로 뜨는 용도. 탑재하지 말 것
 #   PGO_MODE=off      프로필 없이(이전 방식)
 # PGO_TARGETS 는 폰에서 이득을 확인한 변형만 적는다. neon 은 같은 방법으로 +0.2%(잡음)라 뺐다
 # (docs/engineering-notes.md §1 K6). generate 는 변형을 가리지 않는다.
 PGO_MODE="${PGO_MODE:-use}"
-PGO_TARGETS="dotprod"
+#
+# **지금은 비어 있다**: 0.45.3 으로 올린 뒤 폰에서 프로필을 다시 뜨지 않았다. tools/pgo/rapfi-dotprod.profdata 는
+# 3c94c2a9 의 것이라 이 소스에 쓰지 않는다. 다시 뜨면 "dotprod" 로 되돌린다.
+PGO_TARGETS=""
 PGO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/pgo"
 # PGO_RAW_DIR=<폴더> 면 [2/7] 뒤에 그 폴더의 *.profraw 를 이 NDK 의 llvm-profdata 로 합쳐
 # $PGO_DIR/rapfi-dotprod.profdata 를 새로 쓴다. 폰에서 모은 프로필을 그 NDK 의 도구로 합쳐야
@@ -112,6 +115,10 @@ for patch in $RAPFI_PATCHES; do
   git commit -aqm "perf: $patch"
   echo "OK: $patch"
 done
+
+curl -fsSL -o "$HOME/zstd.tar.gz" "https://github.com/facebook/zstd/releases/download/v$ZSTD_VERSION/zstd-$ZSTD_VERSION.tar.gz"
+echo "$ZSTD_SHA256  $HOME/zstd.tar.gz" | sha256sum -c - || { echo "zstd 아카이브의 SHA-256 이 다르다"; exit 1; }
+tar -xzf "$HOME/zstd.tar.gz" -C Rapfi/external/zstd --strip-components=1 "zstd-$ZSTD_VERSION/lib" "zstd-$ZSTD_VERSION/LICENSE"
 
 echo ">>> [5/7] 빌드 (NEON / DotProd)"
 cd "$HOME/rapfi/Rapfi"
@@ -233,8 +240,9 @@ binaries   : libengine.so (NEON, armv8-a+simd) / libengine_dotprod.so (armv8.2-a
 size       : $(stat -c%s "$OUT/jniLibs/arm64-v8a/libengine.so") / $(stat -c%s "$OUT/jniLibs/arm64-v8a/libengine_dotprod.so") bytes (stripped)
 built_at   : $(date -u +%Y-%m-%dT%H:%M:%SZ)
 bench(host): $HOST_HASH  <- 폰의 BENCH Hash 가 이 값과 같아야 한다
-patches    : ${RAPFI_PATCHES:-없음}  (tools/patches/)
-pgo        : ${PGO_MODE} · ${PGO_TARGETS}  (tools/pgo/rapfi-<변형>.profdata)
+patches    : ${RAPFI_PATCHES:-없음}  (tools/patches/$PATCH_SET/)
+zstd       : $ZSTD_VERSION
+pgo        : ${PGO_MODE} · ${PGO_TARGETS:-없음}  (tools/pgo/rapfi-<변형>.profdata)
 build_by   : Zenyth/tools/build_engine_android.sh
 EOF
 cat "$OUT/jniLibs/ENGINE_VERSION.txt"
