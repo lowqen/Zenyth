@@ -40,6 +40,7 @@ import javax.inject.Singleton
 @Singleton
 class ExplorerRepositoryImpl @Inject constructor(
     private val store: ExplorerPackStore,
+    private val mine: MyGames,
     private val game: GameRepository,
     private val review: ReviewRepository,
     // Lazy: prove takes ReviewRepository, review resolves prove — the explorer
@@ -71,8 +72,8 @@ class ExplorerRepositoryImpl @Inject constructor(
     init {
         // the opening tables are a third input: importing names or grades has
         // to redraw the current position, not wait for the next move
-        combine(game.position, store.packs, store.tables) { pos, packs, _ ->
-            pos to packs
+        combine(game.position, store.packs, mine.data, store.tables) { pos, packs, own, _ ->
+            pos to (packs ?: own?.packs)
         }
             .onEach { (pos, packs) -> sync(pos, packs) }
             .launchIn(scope)
@@ -80,7 +81,17 @@ class ExplorerRepositoryImpl @Inject constructor(
 
     override suspend fun restore() = store.restore()
 
-    override suspend fun clearPacks() = store.clear()
+    /** What is on show: the RenjuNet pack, else the user's own games. */
+    private val shown: ExplorerPackStore.Packs? get() = store.packs.value ?: mine.data.value?.packs
+
+    override suspend fun refreshOwnGames() {
+        if (store.packs.value == null) mine.refresh()
+    }
+
+    override suspend fun clearPacks() {
+        store.clear()
+        mine.refresh()
+    }
 
     private suspend fun sync(pos: Position, packs: ExplorerPackStore.Packs?) =
         withContext(io) {
@@ -110,21 +121,21 @@ class ExplorerRepositoryImpl @Inject constructor(
         }
 
     override suspend fun games(filter: String): ExplorerGames = withContext(io) {
-        val packs = store.packs.value ?: return@withContext ExplorerGames()
+        val packs = shown ?: return@withContext ExplorerGames()
         val pos = current ?: return@withContext ExplorerGames()
         ExplorerLookup.gameList(packs.pack, pos, filter)
     }
 
     override fun game(id: Int): RjGame? {
-        val packs = store.packs.value ?: return null
+        val packs = shown ?: return null
         val index = packs.byId[id] ?: return null
         return ExplorerLookup.gameOf(packs.pack, index)
     }
 
-    override fun ruleName(rule: Int): String? = store.packs.value?.pack?.rules?.getOrNull(rule)
+    override fun ruleName(rule: Int): String? = shown?.pack?.rules?.getOrNull(rule)
 
     override fun openingLabel(opening: Int): String? {
-        val abbr = store.packs.value?.pack?.openings?.getOrNull(opening) ?: return null
+        val abbr = shown?.pack?.openings?.getOrNull(opening) ?: return null
         val idx = ExplorerLookup.openingIndex(abbr)
         return if (idx != null) "${dev.gomoku.zenyth.core.model.Opening26.label(idx)} ($abbr)" else abbr
     }

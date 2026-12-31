@@ -31,6 +31,7 @@ import dev.gomoku.zenyth.core.model.PositionRecord
 import dev.gomoku.zenyth.core.model.ProveOverlay
 import dev.gomoku.zenyth.core.model.ProveProgress
 import dev.gomoku.zenyth.core.model.ReviewProgress
+import dev.gomoku.zenyth.core.model.ShareCard
 import dev.gomoku.zenyth.core.model.StoneColor
 import dev.gomoku.zenyth.core.model.Swap2Choice
 import dev.gomoku.zenyth.core.model.TapResult
@@ -543,9 +544,20 @@ class BoardViewModel @Inject constructor(
         }
     }
 
+    fun saveStamp(): String =
+        java.text.SimpleDateFormat("yyyyMMdd-HHmm", java.util.Locale.US).format(java.util.Date())
+
+    /** The board now as a [ShareCard], with the review it follows if there is one. */
+    fun shareCard(): ShareCard = ShareCard.of(
+        position = position.value,
+        name = game.gameName.value,
+        ruleName = ruleLabel(settings.value.rule),
+        date = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date()),
+        report = review.report.value,
+    )
+
     fun saveName(format: GameFileFormat): String {
-        val stamp = java.text.SimpleDateFormat("yyyyMMdd-HHmm", java.util.Locale.US).format(java.util.Date())
-        return "rapfi_${position.value.moves.size}_$stamp.${format.extension}"
+        return "rapfi_${position.value.moves.size}_${saveStamp()}.${format.extension}"
     }
 
     /** Balance search (`balance1` / `balance2`), played onto the board. */
@@ -657,7 +669,7 @@ class BoardViewModel @Inject constructor(
     fun onSaveImage(uri: Uri, bytes: ByteArray) {
         viewModelScope.launch {
             _notice.value = runCatching { imageIo.write(uri, bytes) }.fold(
-                onSuccess = { tr("보드 이미지를 저장했습니다", "Board image saved", "棋盘图片已保存") },
+                onSuccess = { tr("이미지를 저장했습니다", "Image saved", "图片已保存") },
                 onFailure = { e -> tr("이미지 저장 실패: ${e.message}", "Could not save the image: ${e.message}", "图片保存失败: ${e.message}") },
             )
         }

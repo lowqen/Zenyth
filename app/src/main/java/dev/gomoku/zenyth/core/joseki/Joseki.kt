@@ -74,7 +74,41 @@ data class JosekiTree(
 
 typealias Path = List<Int>
 
+/** Finding one's own joseki: words, class and tag together (Zenyth Web's list). */
+data class JosekiFilter(val query: String = "", val category: String? = null, val tag: String? = null) {
+    val active: Boolean get() = query.isNotBlank() || category != null || tag != null
+}
+
+/** One joseki with what the list searches and shows, derived once per edit. */
+class JosekiRow(val tree: JosekiTree) {
+    val cls = JosekiOps.classify(tree)
+    val count = JosekiOps.countNodes(tree.root)
+
+    /** Title, class, name chain, tags and every note, in lower case. */
+    private val text: String = buildList {
+        add(tree.title)
+        add(cls.category)
+        addAll(cls.chain)
+        addAll(tree.tags)
+        fun walk(n: JosekiNode) {
+            if (n.comment.isNotBlank()) add(n.comment)
+            n.children.forEach { walk(it) }
+        }
+        walk(tree.root)
+    }.joinToString("\n").lowercase()
+
+    /** Every word of the query has to be there, in any order. */
+    fun matches(f: JosekiFilter): Boolean =
+        (f.category == null || cls.category == f.category) &&
+            (f.tag == null || f.tag in tree.tags) &&
+            f.query.lowercase().split(' ').all { it in text }
+}
+
 object JosekiOps {
+
+    /** The tags typed as `a, b #c` — split on commas, no `#`, no repeats, at the file format's limits. */
+    fun parseTags(text: String): List<String> =
+        text.split(',').map { it.trim().removePrefix("#").trim().take(40) }.filter { it.isNotEmpty() }.distinct().take(32)
 
     /** A document this large is worth a warning before saving gets heavy. */
     const val NODE_WARN = 2000

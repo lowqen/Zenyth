@@ -31,6 +31,7 @@ import dev.gomoku.zenyth.core.model.ProveOverlay
 import dev.gomoku.zenyth.core.model.ProveProgress
 import dev.gomoku.zenyth.core.model.QueueEntry
 import dev.gomoku.zenyth.core.model.ReviewBudget
+import dev.gomoku.zenyth.core.model.ReviewCheckpoint
 import dev.gomoku.zenyth.core.model.ReviewProgress
 import dev.gomoku.zenyth.core.model.SettingsFile
 import dev.gomoku.zenyth.core.model.Swap2Choice
@@ -245,6 +246,11 @@ internal class FakeReview : ReviewRepository {
     override suspend fun loadGame(content: GameFileContent) = Unit
     override fun setPreset(preset: GradingPreset) = Unit
     override fun clearReport() = Unit
+    override val reports: StateFlow<List<GameReport>> = MutableStateFlow(emptyList())
+    override val checkpoint: StateFlow<ReviewCheckpoint?> = MutableStateFlow(null)
+    override fun selectReport(id: String) = Unit
+    override suspend fun deleteReport(id: String) = Unit
+    override suspend fun discardCheckpoint() = Unit
 }
 
 internal class FakeProve : ProveRepository {

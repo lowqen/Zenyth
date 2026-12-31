@@ -20,6 +20,8 @@ data class FreqBundle(
     val rules: List<String>,
     val shapes: List<ShapeRef>,
     val games: List<IntArray>,
+    /** Counted from the user's own games, not a RenjuNet file. */
+    val own: Boolean = false,
 ) {
     val gameCount: Int get() = games.size
 

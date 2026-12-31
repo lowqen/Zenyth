@@ -5,6 +5,7 @@ import androidx.compose.ui.draw.clip
 import dev.gomoku.zenyth.core.designsystem.component.TileShape
 import dev.gomoku.zenyth.core.designsystem.component.RoundBackButton
 import dev.gomoku.zenyth.core.designsystem.component.PillBadge
+import dev.gomoku.zenyth.core.designsystem.component.ChipRow
 import dev.gomoku.zenyth.core.designsystem.component.ItemCard
 import dev.gomoku.zenyth.core.designsystem.component.ZenythFilterChip
 import dev.gomoku.zenyth.core.designsystem.component.rememberCalmFling
@@ -61,9 +62,11 @@ import dev.gomoku.zenyth.core.designsystem.component.Hint
 import dev.gomoku.zenyth.core.designsystem.component.MiniBoard
 import dev.gomoku.zenyth.core.designsystem.component.ReadingWidth
 import dev.gomoku.zenyth.core.i18n.tr
+import dev.gomoku.zenyth.core.joseki.JosekiFilter
 import dev.gomoku.zenyth.core.joseki.JosekiMark
 import dev.gomoku.zenyth.core.joseki.JosekiOps
 import dev.gomoku.zenyth.core.joseki.JosekiRole
+import dev.gomoku.zenyth.core.joseki.JosekiRow
 import dev.gomoku.zenyth.core.joseki.JosekiTree
 
 // ---- list ---------------------------------------------------------------------
@@ -80,6 +83,13 @@ internal fun MyJosekiList(
     onExport: () -> Unit,
 ) {
     var confirmDelete by remember { mutableStateOf<JosekiTree?>(null) }
+    var filter by remember { mutableStateOf(JosekiFilter()) }
+    val rows = remember(ui.trees) { ui.trees.map(::JosekiRow) }
+    val categories = remember(rows) { rows.map { it.cls.category }.distinct().sorted() }
+    val tags = remember(rows) { rows.flatMap { it.tree.tags }.distinct().sorted() }
+    // A class or tag that went with an edit or a delete stops filtering: its chip is gone too.
+    val live = filter.copy(category = filter.category?.takeIf { it in categories }, tag = filter.tag?.takeIf { it in tags })
+    val shown = remember(rows, live) { rows.filter { it.matches(live) } }
     LazyColumn(
         Modifier.fillMaxSize().widthIn(max = ReadingWidth),
         contentPadding = PaddingValues(12.dp),
@@ -110,8 +120,17 @@ internal fun MyJosekiList(
         if (ui.trees.isEmpty()) {
             item { Hint(tr("아직 정석이 없습니다", "No joseki yet", "还没有定式")) }
         }
-        items(ui.trees, key = { it.id }) { tree ->
-            val cls = JosekiOps.classify(tree)
+        if (rows.size > 1) {
+            item(key = "find") {
+                JosekiFindTools(live, categories, tags) { filter = it }
+            }
+            if (shown.isEmpty()) {
+                item(key = "find-empty") { Hint(tr("맞는 정석이 없습니다", "No joseki match", "没有匹配的定式")) }
+            }
+        }
+        items(shown, key = { it.tree.id }) { row ->
+            val tree = row.tree
+            val cls = row.cls
             // An item card (M4): the line as the tile, the move count as the
             // badge, the kind under the name; the grade and «삭제» below.
             ItemCard(
@@ -120,8 +139,8 @@ internal fun MyJosekiList(
                 leading = {
                     MiniBoard(stones = JosekiOps.mainLine(tree.root), modifier = Modifier.size(64.dp).clip(TileShape), showNumbers = false)
                 },
-                badge = { PillBadge(tr("${JosekiOps.countNodes(tree.root)}수", "${JosekiOps.countNodes(tree.root)} moves", "${JosekiOps.countNodes(tree.root)} 手")) },
-                description = cls.category,
+                badge = { PillBadge(tr("${row.count}수", "${row.count} moves", "${row.count} 手")) },
+                description = cls.category + tree.tags.joinToString("") { " #$it" },
                 footer = {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         cls.grade?.let { GradeMark(it, withName = false) }
@@ -158,6 +177,37 @@ internal fun MyJosekiList(
 
 // ---- editor -------------------------------------------------------------------
 
+/** The search box, then one line of chips each for the classes and the tags there are. */
+@Composable
+internal fun JosekiFindTools(
+    filter: JosekiFilter,
+    categories: List<String>,
+    tags: List<String>,
+    onFilter: (JosekiFilter) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        SearchField(
+            filter.query,
+            { onFilter(filter.copy(query = it)) },
+            tr("제목 · 분류 · 태그 · 메모에서 찾기", "Search titles, classes, tags and notes", "在标题、分类、标签、注释中搜索"),
+        )
+        if (categories.size > 1) {
+            ChipRow {
+                categories.forEach { c ->
+                    ZenythFilterChip(filter.category == c, { onFilter(filter.copy(category = if (filter.category == c) null else c)) }, { Text(c) })
+                }
+            }
+        }
+        if (tags.isNotEmpty()) {
+            ChipRow {
+                tags.forEach { t ->
+                    ZenythFilterChip(filter.tag == t, { onFilter(filter.copy(tag = if (filter.tag == t) null else t)) }, { Text("#$t") })
+                }
+            }
+        }
+    }
+}
+
 /**
  * Editing one joseki: tap the board or type `h8 i9 j10` to add moves (an
  * existing move is followed), give the current move a symbol, a role and a
@@ -173,6 +223,7 @@ internal fun JosekiEditor(ui: JosekiUiState, tree: JosekiTree, vm: JosekiViewMod
     var lineText by remember { mutableStateOf("") }
     var comment by remember(tree.id, path) { mutableStateOf(node.comment) }
     var title by remember(tree.id) { mutableStateOf(tree.title) }
+    var tagText by remember(tree.id) { mutableStateOf(tree.tags.joinToString(", ")) }
     var confirmDelete by remember { mutableStateOf(false) }
     val cls = JosekiOps.classify(tree)
 
@@ -256,6 +307,16 @@ internal fun JosekiEditor(ui: JosekiUiState, tree: JosekiTree, vm: JosekiViewMod
                 }
             }
         } else {
+            OutlinedTextField(
+                value = tagText,
+                onValueChange = {
+                    tagText = it
+                    vm.onTags(it)
+                },
+                singleLine = true,
+                label = { Text(tr("태그 (쉼표로 나눔)", "Tags (separated by commas)", "标签 (用逗号分隔)")) },
+                modifier = Modifier.fillMaxWidth(),
+            )
             OutlinedTextField(
                 value = comment,
                 onValueChange = {

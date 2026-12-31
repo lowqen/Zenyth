@@ -26,6 +26,7 @@ import dev.gomoku.zenyth.core.model.ProveOptions
 import dev.gomoku.zenyth.core.model.ProvePhase
 import dev.gomoku.zenyth.core.model.QueueEntry
 import dev.gomoku.zenyth.core.model.ReviewBudget
+import dev.gomoku.zenyth.core.model.ReviewCheckpoint
 import dev.gomoku.zenyth.core.model.ReviewProgress
 import dev.gomoku.zenyth.core.model.SettingsFile
 import dev.gomoku.zenyth.core.model.StoneColor
@@ -171,6 +172,11 @@ class ProveRepositoryTest {
         override suspend fun loadGame(content: GameFileContent) = Unit
         override fun setPreset(preset: GradingPreset) = Unit
         override fun clearReport() = Unit
+        override val reports: StateFlow<List<GameReport>> = MutableStateFlow(emptyList())
+        override val checkpoint: StateFlow<ReviewCheckpoint?> = MutableStateFlow(null)
+        override fun selectReport(id: String) = Unit
+        override suspend fun deleteReport(id: String) = Unit
+        override suspend fun discardCheckpoint() = Unit
     }
 
     /** `saves` counts the run's database saves; they go through DatabaseSaver

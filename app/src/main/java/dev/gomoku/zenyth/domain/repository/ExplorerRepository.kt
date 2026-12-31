@@ -31,6 +31,12 @@ interface ExplorerRepository {
     /** Re-map previously imported packs (call once at startup). */
     suspend fun restore()
 
+    /**
+     * Count the user's own games again (the boards and the reviews). They stand
+     * in while no RenjuNet data is loaded; with it this does nothing.
+     */
+    suspend fun refreshOwnGames()
+
     suspend fun clearPacks()
 
     /** Games through the current position, narrowed by a player-name filter

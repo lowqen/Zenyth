@@ -84,6 +84,8 @@ fun OpeningExplorerSection(
     val snackbar = LocalSnackbarHostState.current
     var confirmLoad by remember { mutableStateOf<Int?>(null) }
 
+    LaunchedEffect(viewModel) { viewModel.onShown() }
+
     LaunchedEffect(ui.notice) {
         ui.notice?.let {
             snackbar.showSnackbar(it)
@@ -145,7 +147,8 @@ fun OpeningExplorerSection(
         }
 
         if (ui.status == ExplorerStatus.OK) {
-            item {
+            // Own games are «흑 · 백» with no names to search.
+            if (ui.packs?.own != true) item {
                 OutlinedTextField(
                     value = ui.filter,
                     onValueChange = viewModel::onFilterChange,
@@ -169,7 +172,7 @@ fun OpeningExplorerSection(
                 )
             }
             ui.selected?.let { g ->
-                item { GameDetail(g, ui.selectedRule, ui.selectedOpening) }
+                item { GameDetail(g, ui.selectedRule, ui.selectedOpening, own = ui.packs?.own == true) }
             }
         }
 
@@ -177,7 +180,7 @@ fun OpeningExplorerSection(
             item {
                 dev.gomoku.zenyth.core.designsystem.component.DisclosureCard(
                     id = "explorer-data",
-                    title = tr("RenjuNet 자료", "RenjuNet data", "RenjuNet 数据"),
+                    title = if (packs.own) tr("내 기보", "My games", "我的棋谱") else tr("RenjuNet 자료", "RenjuNet data", "RenjuNet 数据"),
                     summary = tr("${packs.totalGames}판", "${packs.totalGames} games", "${packs.totalGames} 盘"),
                 ) {
                     Text(
@@ -189,7 +192,11 @@ fun OpeningExplorerSection(
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    OutlinedButton(onClick = viewModel::onClearPacks) { Text(tr("자료 지우기", "Clear the data", "清除数据")) }
+                    if (packs.own) Text(
+                        tr("두 보드의 판과 리뷰한 기보로 센 것입니다. RenjuNet 파일을 넣으면 세계 대국으로 바뀝니다.", "Counted from your two boards and the games you reviewed. Adding a RenjuNet file switches to the world's games.", "根据两个棋盘和已复盘的棋谱统计。添加 RenjuNet 文件后会切换为世界对局。"),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    ) else OutlinedButton(onClick = viewModel::onClearPacks) { Text(tr("자료 지우기", "Clear the data", "清除数据")) }
                 }
             }
         }
@@ -567,7 +574,7 @@ private fun GameRow(
  *  opening (main.c `rjexp_detail_set`). Blank and "-----" fields carry no
  *  information and are dropped, like `rjexp_dseg` does. */
 @Composable
-private fun GameDetail(g: RjGame, rule: String?, opening: String?) {
+private fun GameDetail(g: RjGame, rule: String?, opening: String?, own: Boolean) {
     fun useful(v: String) = v.isNotBlank() && v != "?" && v.any { it != '-' }
 
     Card(Modifier.fillMaxWidth()) {
@@ -601,7 +608,7 @@ private fun GameDetail(g: RjGame, rule: String?, opening: String?) {
                 Text(tour.joinToString("  ·  "), style = MaterialTheme.typography.labelSmall)
             }
             opening?.let { Text(tr("주형: $it", "Opening: $it", "开局: $it"), style = MaterialTheme.typography.bodySmall) }
-            Text(
+            if (!own) Text(
                 tr("renju.net 기보 번호 #${g.id}", "renju.net game #${g.id}", "renju.net 棋谱编号 #${g.id}"),
                 style = MaterialTheme.typography.labelSmall,
             )
@@ -610,6 +617,7 @@ private fun GameDetail(g: RjGame, rule: String?, opening: String?) {
 }
 
 private fun mark(result: Int, side: Int) = when {
+    result !in 0..2 -> "·"
     result == 1 -> "½"
     result == side -> "✔"
     else -> "✘"
