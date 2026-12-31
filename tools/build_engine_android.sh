@@ -16,8 +16,9 @@ set -euo pipefail
 
 # 소스 고정. upstream HEAD 를 받으면 같은 스크립트가 날마다 다른 엔진을 만들고, 탑재본의
 # BENCH 해시(9557e5ec)와 Zenyth Web 분석 엔진의 패치 기준(6d448614)이 말없이 어긋난다. 올릴 때는 이 두 줄과
-# PATCH_DIR 을 바꾸고 [6/7] · [7/7] 의 해시를 새로 확인한다(docs/engineering-notes.md §1).
-RAPFI_COMMIT="6d44861478ba302fe65cdf78038dc813363e25f6"     # dhbloo/rapfi 0.45.3 (2026-12-30)
+# PATCH_SET 을 바꾸고 [6/7] · [7/7] 의 해시를 새로 확인한다(docs/engineering-notes.md §1).
+# upstream 이 0.45.3 릴리스 커밋을 다시 만들어 6d448614 는 이제 어느 브랜치에도 없다. 3e4856ad 는 트리 해시까지 같은 커밋이다.
+RAPFI_COMMIT="3e4856ad2b1cc0db83ebcff4e0c29fe971b232f8"     # dhbloo/rapfi 0.45.3 (2026-12-30)
 NETWORKS_COMMIT="7eeb19b55219a48138756293f92211a1539bab4d"  # dhbloo/rapfi-networks (Networks 서브모듈)
 
 # 패치 — tools/patches/6d448614/ 아래, 적는 순서대로 [4/7] 의 안드로이드 패치 뒤에 git apply 한다.
@@ -112,7 +113,7 @@ git commit -aqm "build: Android(arm64-v8a) 크로스 컴파일 지원
 for patch in $RAPFI_PATCHES; do
   git apply --check "$PATCH_DIR/$patch" || { echo "PATCH FAILED: $patch"; exit 1; }
   git apply "$PATCH_DIR/$patch"
-  git commit -aqm "perf: $patch"
+  git add -A && git commit -qm "perf: $patch"
   echo "OK: $patch"
 done
 
