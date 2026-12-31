@@ -66,9 +66,9 @@ data class StagingMark(
 class AttachedDbStore(
     val app: AppDirSource,
     private val engineDir: File,
-    private val clock: () -> Long = System::currentTimeMillis,
     /** Before the engine opens an app-storage entry: into ZDB when it can be. */
     private val upgrade: suspend (LibraryEntry) -> LibraryEntry = { it },
+    private val clock: () -> Long = System::currentTimeMillis,
 ) {
     @Inject constructor(sources: LibrarySources, installer: LocalEngineInstaller, zdb: ZdbStore) : this(
         sources.app, installer.engineDir,

@@ -246,7 +246,7 @@ PIE 실행 파일로 빌드되고, 데스크톱과 같은 piskvork 프로토콜�
 <br>
 
 Rapfi 의 탐색 결과는 컴파일한 명령어 집합과 무관합니다(upstream 이 `-ffp-contract=off` 로
-빌드). 그래서 `BENCH` 명령은 폰에서도 x86 호스트와 같은 해시 `e240ab16` 을 내야 합니다.
+빌드). 그래서 `BENCH` 명령은 폰에서도 x86 호스트와 같은 해시 `9557e5ec` 을 내야 합니다.
 [빌드 스크립트](tools/build_engine_android.sh)는 aarch64 가 아니거나, `libc++_shared` 에
 기대거나, 그 플래그를 잃은 바이너리를 내지 않습니다. CI 는 엔진을 소스에서 다시 빌드해
 커밋된 바이너리와 대조합니다.
@@ -394,8 +394,8 @@ Zenyth 자체 소스는 **BSD-2-Clause** 입니다. 배포되는 APK 에는 **GP
 들어 있으므로, 패키지 전체는 GPL-3.0-or-later 로 배포됩니다.
 
 각 릴리스에 든 엔진의 대응 소스는 **[lowqen/rapfi](https://github.com/lowqen/rapfi)** 의 `android`
-브랜치, 태그 `zenyth-v<버전>` 입니다: upstream `3c94c2a9` 위에 안드로이드 빌드용
-`Rapfi/CMakeLists.txt` 블록 둘과 결과가 바뀌지 않는 속도 패치들, 각각 커밋 하나씩. 제3자 고지 전체는
+브랜치, 태그 `zenyth-v<버전>` 입니다: upstream `3e4856ad`(0.45.3) 위에 안드로이드 빌드용
+`Rapfi/CMakeLists.txt` 블록 둘, 결과가 바뀌지 않는 속도 패치들, ZDB 저장소, 각각 커밋 하나씩. 제3자 고지 전체는
 [LICENSES.md](LICENSES.md) 에 있고, GPL-3.0 · BSD-2-Clause 전문은 앱의 설정 ▸ 오픈소스 라이선스에
 들어 있습니다.
 

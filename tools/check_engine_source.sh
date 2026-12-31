@@ -5,7 +5,8 @@
 # tools/build_engine_android.sh builds upstream dhbloo/rapfi at RAPFI_COMMIT with the Android CMake
 # changes (tools/android_cmake_patch.py) and RAPFI_PATCHES applied in order. The corresponding source
 # we publish (docs/publishing.md §0) is the commit named in ENGINE_VERSION.txt's `source` line
-# (`브랜치 android = <sha>`): the same chain, one commit per patch, plus android/ with the PGO profile
+# (`브랜치 android = <sha>`): the same chain, one commit per patch, zstd in
+# Rapfi/external/zstd, plus android/ with the PGO profile
 # and the build options. This rebuilds the patched tree the same way — no NDK, no compiler, a minute —
 # and fails when
 #   - the published tree differs from it anywhere outside android/, or
@@ -22,8 +23,10 @@ pin () { sed -n "s/^$1=\"\(.*\)\".*/\1/p" "$SCRIPT" | head -1; }
 RAPFI_COMMIT="$(pin RAPFI_COMMIT)"
 RAPFI_PATCHES="$(pin RAPFI_PATCHES)"
 PATCH_SET="$(pin PATCH_SET)"
+ZSTD_VERSION="$(pin ZSTD_VERSION)"
+ZSTD_SHA256="$(pin ZSTD_SHA256)"
 SOURCE_SHA="$(sed -n 's/^source *: .*브랜치 android = \([0-9a-f]\{7,40\}\).*/\1/p' "$ROOT/app/src/main/jniLibs/ENGINE_VERSION.txt")"
-for v in RAPFI_COMMIT RAPFI_PATCHES PATCH_SET SOURCE_SHA; do
+for v in RAPFI_COMMIT RAPFI_PATCHES PATCH_SET ZSTD_VERSION ZSTD_SHA256 SOURCE_SHA; do
   [ -n "${!v}" ] || { echo "::error::$v not found (build script or ENGINE_VERSION.txt changed shape)"; exit 1; }
 done
 
@@ -41,7 +44,12 @@ python3 "$ROOT/tools/android_cmake_patch.py" > /dev/null
 for p in $RAPFI_PATCHES; do
   git apply "$ROOT/tools/patches/$PATCH_SET/$p" || { echo "::error::$p does not apply"; exit 1; }
 done
+# zstd is linked in, so it belongs to the corresponding source too. -f: an ignore rule must not hide a file.
+curl -fsSL -o "$WORK/zstd.tar.gz" "https://github.com/facebook/zstd/releases/download/v$ZSTD_VERSION/zstd-$ZSTD_VERSION.tar.gz"
+echo "$ZSTD_SHA256  $WORK/zstd.tar.gz" | sha256sum -c --quiet -
+tar -xzf "$WORK/zstd.tar.gz" -C Rapfi/external/zstd --strip-components=1 "zstd-$ZSTD_VERSION/lib" "zstd-$ZSTD_VERSION/LICENSE"
 git add -A
+git add -f Rapfi/external/zstd
 built_tree="$(git write-tree)"
 
 git fetch -q https://github.com/lowqen/rapfi.git android
