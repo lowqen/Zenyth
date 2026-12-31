@@ -178,6 +178,9 @@ dependencies {
 
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
+    // Hilt 2.61 brings kotlin-metadata-jvm 2.3.21, which cannot read Kotlin 2.5 classes. Keep it at
+    // the compiler's version; build time only, nothing of it goes into the APK.
+    ksp(libs.kotlin.metadata.jvm)
     implementation(libs.androidx.hilt.navigation.compose)
 
     implementation(libs.kotlinx.coroutines.android)
