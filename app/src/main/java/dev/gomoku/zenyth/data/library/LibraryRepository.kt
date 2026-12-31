@@ -140,6 +140,7 @@ class LibraryRepository @Inject constructor(
     opRunner: JobOpRunner,
     private val database: DatabaseRepository,
     private val settings: SettingsRepository,
+    private val zdb: ZdbStore,
     private val endpoints: EndpointStore,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -160,7 +161,7 @@ class LibraryRepository @Inject constructor(
     private val forced = HashSet<String>()
 
     /** Merge · split (L5-7) — the attached entry folds first, its folder copy goes home. */
-    private val ops = LibraryOps(opRunner, attach::foldForJob)
+    private val ops = LibraryOps(opRunner, attach::foldForJob, unpack = zdb::unpack)
 
     /** User ops running now: the background count waits for them ([nextToScan]). */
     private val opsRunning = AtomicInteger(0)
@@ -194,6 +195,7 @@ class LibraryRepository @Inject constructor(
                 saving = st.saving
             }
         }
+        scope.launch { zdb.upgraded.collect { runCatching { reread(AppDirSource.ID) } } }
         scope.launch {
             jobs.active.collect { a ->
                 val p = a?.progress ?: return@collect
@@ -294,7 +296,7 @@ class LibraryRepository @Inject constructor(
         return try {
             val made = LibraryEntries.newEntry(clean, "", LibraryCover.ECLIPSE)
             val file = when (src.kind) {
-                SourceKind.APP -> AppDirSource.fileNameOf(made.id)
+                SourceKind.APP -> AppDirSource.newFileNameOf(made.id)
                 SourceKind.SAF -> LibraryFileNames.fileNameFor(clean, takenNames(src, null))
             }
             val entry = made.copy(file = file)
@@ -618,7 +620,12 @@ class LibraryRepository @Inject constructor(
                 }
                 if (move) dropStagingOf(id)
                 val entry = item(id)?.entry ?: return@gated null
-                val r = LibraryTransfer.transfer(entry, from, to, entriesOf(to.id), move, copier = copier)
+                val unpacked = zdb.unpack(from, entry.file)
+                val r = try {
+                    LibraryTransfer.transfer(entry, from, to, entriesOf(to.id), move, copier = copier, unpacked = unpacked)
+                } finally {
+                    unpacked?.close()
+                }
                 edit(to) { it + r.entry }
                 r.sourceEntry?.let { se -> edit(from) { l -> l.map { if (it.id == id) se else it } } }
                 null
@@ -746,15 +753,18 @@ class LibraryRepository @Inject constructor(
         val it0 = item(id) ?: return null
         val src = sourceOf(it0.sourceId) ?: return noFolder()
         return try {
-            val journal = src.stat(it0.entry.file + ".journal")
+            val unpacked = zdb.unpack(src, it0.entry.file)
+            val journal = if (unpacked == null) src.stat(it0.entry.file + ".journal") else null
             if (journal != null && journal.size > JOURNAL_HEADER) {
                 return tr("저널에 접히지 않은 변경이 있습니다. DB 를 붙인 뒤 내보내세요", "The journal holds changes not folded in — attach the DB, then export", "日志中有尚未合并的更改，请连接数据库后再导出")
             }
             withContext(Dispatchers.IO) {
-                val input = src.openRead(it0.entry.file) ?: throw FileNotFoundException(it0.entry.file)
-                input.use { i ->
-                    val out = context.contentResolver.openOutputStream(target, "wt") ?: throw FileNotFoundException(target.toString())
-                    out.use { o -> i.copyTo(o, 256 * 1024) }
+                unpacked.use { u ->
+                    val input = (u?.source ?: src).openRead(u?.name ?: it0.entry.file) ?: throw FileNotFoundException(it0.entry.file)
+                    input.use { i ->
+                        val out = context.contentResolver.openOutputStream(target, "wt") ?: throw FileNotFoundException(target.toString())
+                        out.use { o -> i.copyTo(o, 256 * 1024) }
+                    }
                 }
             }
             null
@@ -800,11 +810,16 @@ class LibraryRepository @Inject constructor(
         val fp = runCatching { src.fingerprint(file) }.getOrNull()
         if (fp == null || fp.size == 0L) return note(item.id, ScanNote.ERROR)
         _state.update { it.copy(scan = LibraryScan(item.id)) }
+        var unpacked: Unpacked? = null
         val out = try {
+            unpacked = zdb.unpack(src, file)
+            val read = unpacked?.source ?: src
+            val name = unpacked?.name ?: file
+            val seen = if (unpacked != null) read.fingerprint(name) ?: throw FileNotFoundException(name) else fp
             jobs.scan(
-                fp.size,
-                open = { runBlocking { src.openFd(file, "r") } ?: throw FileNotFoundException(file) },
-                expect = ExpectedFile(fp.size, fp.tail),
+                seen.size,
+                open = { runBlocking { read.openFd(name, "r") } ?: throw FileNotFoundException(name) },
+                expect = ExpectedFile(seen.size, seen.tail),
                 priority = JobPriority.BACKGROUND,
                 onStats = { early -> _state.update { s -> s.copy(scan = s.scan?.takeIf { it.entryId == item.id }?.copy(early = early)) } },
             )
@@ -813,6 +828,8 @@ class LibraryRepository @Inject constructor(
         } catch (t: Throwable) {
             Log.w(TAG, "scan of ${item.id} failed", t)
             JobOutcome.Failed(t.message ?: t::class.java.simpleName)
+        } finally {
+            unpacked?.close()
         }
         _state.update { it.copy(scan = null) }
         when (out) {

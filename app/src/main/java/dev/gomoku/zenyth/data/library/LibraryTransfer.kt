@@ -47,9 +47,13 @@ object LibraryTransfer {
         move: Boolean,
         now: Long = System.currentTimeMillis(),
         copier: LibraryCopier = StreamCopier,
+        /** The entry unpacked from ZDB ([ZdbStore.unpack]): these bytes go instead of its file and journal. */
+        unpacked: Unpacked? = null,
     ): Result {
         require(from.id != to.id) { "same source" }
-        val want = from.fingerprint(entry.file) ?: throw FileNotFoundException(entry.file)
+        val data: LibrarySource = unpacked?.source ?: from
+        val file = unpacked?.name ?: entry.file
+        val want = data.fingerprint(file) ?: throw FileNotFoundException(file)
         val id = if (move) entry.id else LibraryEntries.newId()
         val name = when (to.kind) {
             SourceKind.APP -> AppDirSource.fileNameOf(id)
@@ -59,10 +63,10 @@ object LibraryTransfer {
             )
         }
         val journal = entry.file + ".journal"
-        val journalStat = from.stat(journal)
+        val journalStat = if (unpacked == null) from.stat(journal) else null
 
         val placed = to.writeAtomic(name) { staged ->
-            val tail = copier.copy(want.size, from.copyFrom(entry.file), staged.copyTo())
+            val tail = copier.copy(want.size, data.copyFrom(file), staged.copyTo())
             val got = withContext(Dispatchers.IO) { staged.openInput().use { Fingerprint.read(it, want.size, 0) } }
             if (tail != want.tail || !got.sameFile(want)) throw IOException("copy of ${entry.file} does not match")
         }

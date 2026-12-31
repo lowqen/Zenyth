@@ -12,6 +12,7 @@ import dev.gomoku.zenyth.domain.library.LibraryCover
 import dev.gomoku.zenyth.domain.library.LibraryEntries
 import dev.gomoku.zenyth.domain.library.LibraryEntry
 import dev.gomoku.zenyth.domain.library.LibraryFileNames
+import dev.gomoku.zenyth.domain.library.ZdbFiles
 import dev.gomoku.zenyth.domain.library.yxdb.MergePolicy
 import dev.gomoku.zenyth.domain.library.yxdb.SplitBase
 import dev.gomoku.zenyth.domain.library.yxdb.SplitPlan
@@ -93,6 +94,8 @@ class LibraryOps(
     /** Before reading an entry: fold it if attached, send its staging copy home. Null or why not. */
     private val fold: suspend (entryId: String) -> String?,
     private val clock: () -> Long = System::currentTimeMillis,
+    /** An app-storage ZDB as the yixindb the jobs read; null when it is one already ([ZdbStore.unpack]). */
+    private val unpack: suspend (LibrarySource, String) -> Unpacked? = { _, _ -> null },
 ) {
 
     // ── merge ──────────────────────────────────────────────────────────
@@ -101,8 +104,11 @@ class LibraryOps(
     suspend fun previewMerge(inputs: List<OpInput>, policy: MergePolicy, joinComments: Boolean): OpResult<MergePrepared> = guard {
         require(inputs.size >= 2) { "merge: ${inputs.size} inputs" }
         val seen = inputs.map { resting(it) }
-        val job = LibraryJob.MergeCount(seen.map { it.size }, inputs.indices.toList(), policy, joinComments)
-        when (val out = runner.run(job, files(inputs, seen), emptyList())) {
+        val counted = opened(inputs, seen) { files ->
+            val job = LibraryJob.MergeCount(files.map { it.size }, inputs.indices.toList(), policy, joinComments)
+            runner.run(job, files, emptyList())
+        }
+        when (val out = counted) {
             is JobOutcome.Done -> {
                 val r = out.result as? JobResult.Merged ?: return@guard failed("merge: ${out.result}")
                 OpResult.Done(MergePrepared(inputs, policy, joinComments, r, seen))
@@ -127,8 +133,8 @@ class LibraryOps(
         if (now.zip(prep.seen).any { (a, b) -> !a.sameFile(b) }) return@guard changed()
         val made = LibraryEntries.newEntry(title, "", cover.mode, clock()).copy(cover = cover)
         val name = names(target, listOf(made.id to title), taken).single()
-        val job = LibraryJob.MergeWrite(
-            sizes = now.map { it.size },
+        fun jobOf(files: List<OpFile>) = LibraryJob.MergeWrite(
+            sizes = files.map { it.size },
             ranks = prep.inputs.indices.toList(),
             count = prep.summary.records,
             unsorted = prep.summary.unsorted,
@@ -137,7 +143,7 @@ class LibraryOps(
         )
         var failure: OpResult<Nothing>? = null
         val placed = placeAll(target, listOf(name)) { staged ->
-            when (val out = runner.run(job, files(prep.inputs, now), staged)) {
+            when (val out = opened(prep.inputs, now) { runner.run(jobOf(it), it, staged) }) {
                 is JobOutcome.Done -> Unit
                 else -> {
                     failure = outcome(out)
@@ -154,8 +160,11 @@ class LibraryOps(
     /** ① 기준 — every criterion's counts at once (openings need the index: [maxIndexBytes]). */
     suspend fun previewSplit(input: OpInput, base: SplitBase?, maxIndexBytes: Long): OpResult<SplitPrepared> = guard {
         val seen = resting(input)
-        val job = LibraryJob.SplitCount(seen.size, base?.let(BaseSpec::of), withOpenings = true, maxIndexBytes = maxIndexBytes)
-        when (val out = runner.run(job, files(listOf(input), listOf(seen)), emptyList())) {
+        val counted = opened(listOf(input), listOf(seen)) { files ->
+            val job = LibraryJob.SplitCount(files.single().size, base?.let(BaseSpec::of), withOpenings = true, maxIndexBytes = maxIndexBytes)
+            runner.run(job, files, emptyList())
+        }
+        when (val out = counted) {
             is JobOutcome.Done -> {
                 val r = out.result as? JobResult.SplitCounted ?: return@guard failed("split: ${out.result}")
                 OpResult.Done(SplitPrepared(input, r, base, seen))
@@ -196,8 +205,8 @@ class LibraryOps(
         // name only once the original is in the trash (a name being written cannot be trashed).
         val all = names(src, made.map { it.id to it.title } + (if (move) listOf(restId to restTitle) else emptyList()), taken)
         val resultNames = all.take(made.size)
-        val job = LibraryJob.SplitWrite(
-            size = now.size,
+        fun jobOf(files: List<OpFile>) = LibraryJob.SplitWrite(
+            size = files.single().size,
             criterion = plan.criterion,
             results = results.map { it.out },
             rest = plan.rest,
@@ -209,7 +218,7 @@ class LibraryOps(
         var failure: OpResult<Nothing>? = null
         // Job slots: results first, then the rest — the order of [all].
         val placed = placeAll(src, all) { staged ->
-            when (val out = runner.run(job, files(listOf(prep.input), listOf(now)), staged)) {
+            when (val out = opened(listOf(prep.input), listOf(now)) { runner.run(jobOf(it), it, staged) }) {
                 is JobOutcome.Done -> Unit
                 else -> {
                     failure = outcome(out)
@@ -222,10 +231,12 @@ class LibraryOps(
         var backup: LibraryEntry? = null
         if (move) {
             val restName = all.last()
+            // The rest is a yixindb: under a ZDB's name the engine would take it for one.
+            val restFile = if (src.kind == SourceKind.APP && ZdbFiles.isZdb(e.file)) ZdbFiles.twinOf(e.file)!! else e.file
             val token = try {
                 val t = src.trash(e.file)
                 try {
-                    src.rename(restName, e.file)
+                    src.rename(restName, restFile)
                 } catch (x: Throwable) {
                     withContext(NonCancellable) { runCatching { src.restore(t, e.file) } }
                     throw x
@@ -235,15 +246,19 @@ class LibraryOps(
                 withContext(NonCancellable + Dispatchers.IO) { for (n in all) runCatching { src.delete(n) } }
                 throw x
             }
-            val fp = src.fingerprint(e.file) ?: throw IllegalStateException("rest ${e.file} is gone")
-            val mtime = src.stat(e.file)?.mtime ?: stats.getValue(restName).mtime
-            replaced = e.copy(fingerprint = fp.copy(mtime = mtime), updatedAt = mtime).withStats(null)
+            val fp = src.fingerprint(restFile) ?: throw IllegalStateException("rest $restFile is gone")
+            val mtime = src.stat(restFile)?.mtime ?: stats.getValue(restName).mtime
+            replaced = e.copy(file = restFile, fingerprint = fp.copy(mtime = mtime), updatedAt = mtime).withStats(null)
             val bid = LibraryEntries.newId()
             backup = e.copy(
                 id = bid,
                 title = tr("${e.title} (나누기 전)", "${e.title} (before split)", "${e.title} (拆分前)"),
                 // App storage names files by id: the backup comes back under its own.
-                file = if (src.kind == SourceKind.APP) AppDirSource.fileNameOf(bid) else e.file,
+                file = when {
+                    src.kind != SourceKind.APP -> e.file
+                    ZdbFiles.isZdb(e.file) -> AppDirSource.newFileNameOf(bid)
+                    else -> AppDirSource.fileNameOf(bid)
+                },
                 createdAt = stamp,
                 updatedAt = stamp,
                 lastOpenedAt = null,
@@ -273,15 +288,27 @@ class LibraryOps(
         if (fp == null || fp.size == 0L) {
             throw Refusal(tr("«${e.title}» 은(는) 아직 저장된 파일이 없습니다", "«${e.title}» has no saved file yet", "«${e.title}»还没有已保存的文件"))
         }
-        val journal = input.source.stat(e.file + JOURNAL)
+        // A ZDB is unpacked by the engine, which reads its journal too.
+        val journal = if (ZdbFiles.isZdb(e.file)) null else input.source.stat(e.file + JOURNAL)
         if (journal != null && journal.size > LibraryRepository.JOURNAL_HEADER) {
             throw Refusal(tr("«${e.title}» 의 저널에 접히지 않은 변경이 있습니다. 엔진을 켜고 DB 를 붙인 뒤 다시 하세요", "«${e.title}»'s journal holds changes not folded in — start the engine, attach the DB, then try again", "«${e.title}»的日志中有尚未合并的更改，请启动引擎并连接数据库后重试"))
         }
         return fp
     }
 
-    private fun files(inputs: List<OpInput>, seen: List<Fingerprint>) =
-        inputs.zip(seen).map { (i, fp) -> OpFile(i.source, i.entry.file, fp.size) }
+    /** The inputs as files a job can read — a ZDB unpacked for as long as [body] runs. */
+    private suspend fun <T> opened(inputs: List<OpInput>, seen: List<Fingerprint>, body: suspend (List<OpFile>) -> T): T {
+        val held = ArrayList<Unpacked>()
+        try {
+            val files = inputs.zip(seen).map { (i, fp) ->
+                val u = unpack(i.source, i.entry.file)?.also { held += it }
+                if (u != null) OpFile(u.source, u.name, u.size) else OpFile(i.source, i.entry.file, fp.size)
+            }
+            return body(files)
+        } finally {
+            withContext(NonCancellable + Dispatchers.IO) { held.forEach { it.close() } }
+        }
+    }
 
     /** File names for new entries: app storage `<id>.db`, a folder the title past the names taken. */
     private suspend fun names(src: LibrarySource, made: List<Pair<String, String>>, taken: List<LibraryEntry>): List<String> {

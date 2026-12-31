@@ -17,6 +17,7 @@ import dev.gomoku.zenyth.domain.library.Fingerprint
 import dev.gomoku.zenyth.domain.library.LibraryEntries
 import dev.gomoku.zenyth.domain.library.LibraryEntry
 import dev.gomoku.zenyth.domain.library.LibraryFileNames
+import dev.gomoku.zenyth.domain.library.ZdbFiles
 import dev.gomoku.zenyth.domain.repository.DatabaseRepository
 import dev.gomoku.zenyth.domain.repository.EngineRepository
 import kotlinx.coroutines.CancellationException
@@ -106,6 +107,8 @@ class LibraryAttachController(
     private val clock: () -> Long = System::currentTimeMillis,
     /** After the engine went away: its close-time save finishes before the copy (the reaper allows 3 s). */
     private val stoppedGraceMs: Long = 3_500,
+    /** An app-storage entry about to be attached: into ZDB when it can be ([ZdbStore.upgrade]). */
+    private val upgrade: suspend (LibraryEntry) -> LibraryEntry = { it },
 ) {
     @Inject constructor(
         engine: EngineRepository,
@@ -114,11 +117,13 @@ class LibraryAttachController(
         sources: LibrarySources,
         copier: JobCopier,
         keepAlive: EngineKeepAlive,
+        zdb: ZdbStore,
     ) : this(
         engine, database, store,
         { id -> sources.sourceOf(id) ?: sources.load().firstOrNull { it.id == id } },
         copier, keepAlive,
         CoroutineScope(SupervisorJob() + Dispatchers.IO),
+        upgrade = { zdb.upgrade(it) },
     )
 
     /** One switch or write-back at a time. */
@@ -209,16 +214,16 @@ class LibraryAttachController(
         val live = engine.isLocal && engine.state.value.isLive && engine.holdsDatabase
         if (live) {
             engine.awaitIdle()
-            val size = current?.path?.let { File(it).length() } ?: 0L
+            val size = current?.path?.let { sizeHintOf(File(it)) } ?: 0L
             val folded = fold(size)
             if (folded is Fold.Failed) {
                 return@withLock AttachOutcome.Failed(tr("지금 DB 저장 실패 — 바꾸지 않았습니다: ", "Saving the current DB failed — nothing switched: ", "当前数据库保存失败，未切换: ") + folded.reason)
             }
             current?.let { noteSavedNow(it) }
             engine.send(EngineCommand.Info("usedatabase", "0"))
-            if (!loadLive(target.path, File(target.path).length())) {
+            if (!loadLive(target.path, sizeHintOf(File(target.path)))) {
                 // Put the old one back rather than leave the engine with nothing.
-                current?.let { loadLive(it.path, File(it.path).length()) }
+                current?.let { loadLive(it.path, sizeHintOf(File(it.path))) }
                 return@withLock AttachOutcome.Failed(tr("엔진이 새 DB 를 열지 못했습니다", "The engine could not open the new DB", "引擎无法打开新数据库"))
             }
             runCatching { database.refresh() }
@@ -247,7 +252,7 @@ class LibraryAttachController(
         val a = store.attached()?.takeIf { it.entryId == entryId }
         if (a != null && engine.isLocal && engine.state.value.isLive && engine.holdsDatabase) {
             engine.awaitIdle()
-            val folded = fold(File(a.path).length())
+            val folded = fold(sizeHintOf(File(a.path)))
             if (folded is Fold.Failed) return@withLock folded.reason
             noteSavedNow(a)
         }
@@ -260,7 +265,7 @@ class LibraryAttachController(
     }
 
     private suspend fun targetOf(source: LibrarySource, entry: LibraryEntry): AttachedDb = when (source) {
-        is AppDirSource -> AttachedDb(entry.id, source.id, source.fileOf(entry.file).absolutePath)
+        is AppDirSource -> AttachedDb(entry.id, source.id, source.fileOf(upgrade(entry).file).absolutePath)
         else -> {
             val m = stage(source, entry)
             AttachedDb(entry.id, source.id, store.stagingFile(m.key).absolutePath)
@@ -553,6 +558,9 @@ class LibraryAttachController(
 
         /** 30 s plus 1 s per 2 MB — a full save of the 79 MB sample is ~8 s on a PC. */
         fun timeoutFor(size: Long): Long = 30_000L + size / 2_000
+
+        /** Its size as a yixindb, which [timeoutFor] was measured on: a ZDB is about a ninth. */
+        private fun sizeHintOf(f: File): Long = if (ZdbFiles.isZdb(f.name)) f.length() * 9 else f.length()
 
         fun isSaveEnd(r: EngineResponse): Boolean = when (r) {
             is EngineResponse.DbFileEvent -> r.saving && !r.started

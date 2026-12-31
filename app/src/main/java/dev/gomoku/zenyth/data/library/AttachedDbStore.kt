@@ -2,9 +2,11 @@ package dev.gomoku.zenyth.data.library
 
 import dev.gomoku.zenyth.core.i18n.tr
 import dev.gomoku.zenyth.data.engine.LocalEngineInstaller
+import dev.gomoku.zenyth.data.engine.LocalEngineProcesses
 import dev.gomoku.zenyth.domain.library.Fingerprint
 import dev.gomoku.zenyth.domain.library.LibraryCover
 import dev.gomoku.zenyth.domain.library.LibraryEntries
+import dev.gomoku.zenyth.domain.library.LibraryEntry
 import dev.gomoku.zenyth.domain.library.LibraryFileNames
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -65,9 +67,13 @@ class AttachedDbStore(
     val app: AppDirSource,
     private val engineDir: File,
     private val clock: () -> Long = System::currentTimeMillis,
+    /** Before the engine opens an app-storage entry: into ZDB when it can be. */
+    private val upgrade: suspend (LibraryEntry) -> LibraryEntry = { it },
 ) {
-    @Inject constructor(sources: LibrarySources, installer: LocalEngineInstaller) :
-        this(sources.app, installer.engineDir)
+    @Inject constructor(sources: LibrarySources, installer: LocalEngineInstaller, zdb: ZdbStore) : this(
+        sources.app, installer.engineDir,
+        upgrade = { e -> if (LocalEngineProcesses.awaitExit(4_000)) zdb.upgrade(e, quietMs = 10_000) else e },
+    )
 
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private val lock = Any()
@@ -212,15 +218,32 @@ class AttachedDbStore(
                 a = runCatching { newAppEntry(title) }.getOrNull() ?: return@withContext null
                 setAttached(a)
             }
+            if (a.sourceId == AppDirSource.ID) a = currentFileOf(a)
             runCatching { sweepBackups() }
             a.path
         }
     }
 
+    /**
+     * The file the sidecar gives [a]'s entry, converted first when it still is a
+     * yixindb. The sidecar and not the stored path: a conversion cut between the
+     * two would otherwise boot the file it replaced.
+     */
+    private suspend fun currentFileOf(a: AttachedDb): AttachedDb {
+        val entry = runCatching {
+            ManifestLocks.with(app.id) {
+                app.settle()
+                app.readManifest().entries.firstOrNull { it.id == a.entryId }
+            }
+        }.getOrNull() ?: return a
+        val path = app.fileOf(upgrade(entry).file).absolutePath
+        return if (path == a.path) a else a.copy(path = path).also { setAttached(it) }
+    }
+
     /** A new «내 DB» in app storage — an entry with no file yet. */
     suspend fun newAppEntry(title: String): AttachedDb {
         val made = LibraryEntries.newEntry(title, "", LibraryCover.ECLIPSE, clock())
-        val entry = made.copy(file = AppDirSource.fileNameOf(made.id))
+        val entry = made.copy(file = AppDirSource.newFileNameOf(made.id))
         ManifestLocks.with(app.id) {
             val manifest = app.readManifest()
             app.writeManifest(manifest.copy(entries = manifest.entries + entry))
