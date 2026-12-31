@@ -31,6 +31,9 @@ trap 'rm -rf "$WORK"' EXIT
 git init -q "$WORK/src"
 cd "$WORK/src"
 git config core.autocrlf false
+# git fetch starts a detached maintenance run that can still be writing packs when the trap removes $WORK.
+git config maintenance.auto false
+git config gc.auto 0
 git fetch -q --depth 1 https://github.com/dhbloo/rapfi.git "$RAPFI_COMMIT"
 git -c advice.detachedHead=false checkout -q FETCH_HEAD
 python3 "$ROOT/tools/android_cmake_patch.py" > /dev/null
