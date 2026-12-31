@@ -22,7 +22,7 @@ data class RjNext(
 data class RjGame(
     val id: Int,
     val year: Int,
-    /** 0 = black won, 1 = draw, 2 = white won. */
+    /** 0 = black won, 1 = draw, 2 = white won; anything else, not known. */
     val result: Int,
     val rule: Int,
     val opening: Int,
@@ -45,7 +45,8 @@ data class RjGame(
     val resultText: String get() = when (result) {
         0 -> "1-0"
         1 -> "½-½"
-        else -> "0-1"
+        2 -> "0-1"
+        else -> "–"
     }
 
     fun moves(size: Int = Move.DEFAULT_SIZE): List<Move> =
@@ -111,6 +112,8 @@ data class PackInfo(
     val date: Int,
     val positions: Int,
     val gameRecords: Int,
+    /** Counted from the user's own games, not a RenjuNet file. */
+    val own: Boolean = false,
 ) {
     val dateText: String
         get() = if (date < 10000101) "?" else

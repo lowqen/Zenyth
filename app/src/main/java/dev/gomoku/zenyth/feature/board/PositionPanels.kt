@@ -61,6 +61,7 @@ internal class GameFileActions(
     val copyLink: () -> Unit,
     val positionString: () -> Unit,
     val saveImage: () -> Unit,
+    val saveShareCard: () -> Unit,
 )
 /**
  * The position card: the opening name chain with its 흑 5수 grade; the last
@@ -192,6 +193,7 @@ private fun GameFileKeys(ui: PositionCardUi, files: GameFileActions) {
             menu = listOf(
                 FileChoice(tr("링크 복사", "Copy link", "复制链接"), enabled = ui.moveCount > 0, action = files.copyLink),
                 FileChoice(tr("국면 문자열", "Position string", "局面代码"), action = files.positionString),
+                FileChoice(tr("공유 카드 (이미지)", "Share card (image)", "分享卡片 (图片)"), enabled = ui.moveCount > 0, action = files.saveShareCard),
             ),
         )
         FileKey(Icons.Outlined.Image, tr("이미지", "Image", "图片"), Modifier.weight(1f), onClick = files.saveImage)

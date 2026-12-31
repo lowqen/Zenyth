@@ -13,7 +13,9 @@ import dev.gomoku.zenyth.core.model.GameFileFormat
 import dev.gomoku.zenyth.core.model.GameReport
 import dev.gomoku.zenyth.core.model.GradingPreset
 import dev.gomoku.zenyth.core.model.QueueEntry
+import dev.gomoku.zenyth.core.model.Move
 import dev.gomoku.zenyth.core.model.ReviewBudget
+import dev.gomoku.zenyth.core.model.ReviewCheckpoint
 import dev.gomoku.zenyth.data.game.GameFileIo
 import dev.gomoku.zenyth.domain.repository.EngineRepository
 import dev.gomoku.zenyth.domain.repository.GameRepository
@@ -45,6 +47,7 @@ class ReviewViewModel @Inject constructor(
 
     private val budget = MutableStateFlow(ReviewBudget())
     private val notice = MutableStateFlow<String?>(null)
+    private val confirmJump = MutableStateFlow<Int?>(null)
 
     private data class Panel(
         val queue: List<QueueEntry>,
@@ -54,20 +57,28 @@ class ReviewViewModel @Inject constructor(
         val notice: String?,
     )
 
+    private data class Saved(val reports: List<GameReport>, val checkpoint: ReviewCheckpoint?, val confirmJump: Int?)
+
+    private data class Board(val line: List<Move>, val size: Int, val live: Boolean)
+
     private val panel = combine(
         review.queue, review.log, review.queueReports, budget, notice,
     ) { queue, log, reports, budget, notice ->
         Panel(queue, log, reports, budget, notice)
     }
 
-    private val board = combine(game.position, game.future) { position, future ->
-        position.moves.size + future.size
+    private val board = combine(game.position, game.future, engine.state) { position, future, state ->
+        Board(position.moves + future, position.size, state.isLive)
+    }
+
+    private val saved = combine(review.reports, review.checkpoint, confirmJump) { reports, checkpoint, jump ->
+        Saved(reports, checkpoint, jump)
     }
 
     val uiState: StateFlow<ReviewUiState> = combine(
         review.progress, review.report, panel, settingsRepository.settings,
-        combine(board, engine.state) { length, state -> length to state.isLive },
-    ) { progress, report, panel, settings, boardState ->
+        combine(board, saved) { board, saved -> board to saved },
+    ) { progress, report, panel, settings, (board, saved) ->
         ReviewUiState(
             progress = progress,
             budget = panel.budget,
@@ -78,8 +89,13 @@ class ReviewViewModel @Inject constructor(
             preset = GradingPreset.of(settings.mqPreset),
             skipOpening = settings.skipOpening,
             showBadges = settings.showMoveBadge,
-            lineLength = boardState.first,
-            connected = boardState.second,
+            lineLength = board.line.size,
+            connected = board.live,
+            reports = saved.reports,
+            resume = saved.checkpoint?.takeIf {
+                it.continues(board.line, board.size, panel.budget, settings.skipOpening, settings.engineRule)
+            },
+            confirmJump = saved.confirmJump,
             notice = panel.notice,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ReviewUiState())
@@ -108,6 +124,12 @@ class ReviewViewModel @Inject constructor(
     }
 
     fun onStartReview() = launchStart { review.start(budget.value) }
+
+    /** Leave the stopped review behind and begin at the first move. */
+    fun onStartOver() = launchStart {
+        review.discardCheckpoint()
+        review.start(budget.value)
+    }
 
     fun onStartQueue() = launchStart { review.startQueue(budget.value) }
 
@@ -141,9 +163,49 @@ class ReviewViewModel @Inject constructor(
         viewModelScope.launch { settingsRepository.set("showMoveBadge", if (next) "1" else "0") }
     }
 
-    /** A row of the report jumps the board there (`game_report_row`). */
+    fun onSelectReport(id: String) = review.selectReport(id)
+
+    fun onDeleteReport(id: String) {
+        viewModelScope.launch { review.deleteReport(id) }
+    }
+
+    /**
+     * A row of the report jumps the board there (`game_report_row`). A saved
+     * report may be about another game than the one on the board: an empty board
+     * takes it, a board with stones on it is asked about first.
+     */
     fun onJumpTo(index: Int) {
-        viewModelScope.launch { game.jumpTo(index) }
+        val report = review.report.value ?: return
+        val position = game.position.value
+        val line = position.moves + game.future.value
+        when {
+            line == report.data.moves -> viewModelScope.launch { game.jumpTo(index) }
+            position.size != report.size -> notice.value = tr(
+                "${report.size}×${report.size} 판의 리뷰입니다 — 판 크기를 먼저 바꾸세요",
+                "This review is of a ${report.size}×${report.size} board — change the board size first",
+                "这是 ${report.size}×${report.size} 棋盘的复盘，请先更改棋盘大小",
+            )
+            line.isEmpty() -> openReport(report, index)
+            else -> confirmJump.value = index
+        }
+    }
+
+    fun onConfirmJump() {
+        val index = confirmJump.value ?: return
+        confirmJump.value = null
+        review.report.value?.let { openReport(it, index) }
+    }
+
+    fun onCancelJump() {
+        confirmJump.value = null
+    }
+
+    private fun openReport(report: GameReport, index: Int) {
+        viewModelScope.launch {
+            game.loadLine(report.data.moves, report.title)
+            game.jumpTo(index)
+            notice.value = tr("리뷰한 기보를 보드에 올렸습니다 (${index}수)", "The reviewed game is on the board (move ${index})", "已将复盘的棋谱放到棋盘上 (第 ${index} 手)")
+        }
     }
 
     // ---- files -------------------------------------------------------------

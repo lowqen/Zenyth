@@ -393,7 +393,7 @@ private fun FilterTools(courses: List<Course>, f: CourseFilter, onQuery: (String
     val counts = CurriculumCatalog.openingCounts(courses)
     val ops = Opening26.abbr.filterIndexed { i, _ -> counts[i] > 0 }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        CatalogSearch(f.query, onQuery)
+        SearchField(f.query, onQuery, tr("코스 · 레슨 제목에서 찾기", "Search course and lesson titles", "在课程和课的标题中搜索"))
         FilterRow(tr("수준", "Level", "水平")) {
             CourseLevel.entries.forEach { lv ->
                 ZenythFilterChip(f.level == lv, { onFilter(f.copy(level = if (f.level == lv) null else lv)) }, { Text(lv.label) })
@@ -439,12 +439,12 @@ private fun FilterRow(label: String, chips: @Composable () -> Unit) {
 
 /** The search, as the settings' — a filled pill with no outline. */
 @Composable
-private fun CatalogSearch(query: String, onQuery: (String) -> Unit) {
+internal fun SearchField(query: String, onQuery: (String) -> Unit, placeholder: String) {
     val face = MaterialTheme.colorScheme.surfaceContainerHigh
     TextField(
         value = query,
         onValueChange = onQuery,
-        placeholder = { Text(tr("코스 · 레슨 제목에서 찾기", "Search course and lesson titles", "在课程和课的标题中搜索"), maxLines = 1) },
+        placeholder = { Text(placeholder, maxLines = 1) },
         leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
         trailingIcon = if (query.isNotEmpty()) {
             {

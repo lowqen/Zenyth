@@ -48,6 +48,8 @@ data class RankingsUiState(
     val freqLoaded: Boolean = false,
     val freqGenerated: String? = null,
     val freqGameCount: Int = 0,
+    /** The numbers are the user's own games, not a RenjuNet file. */
+    val freqOwn: Boolean = false,
     val error: String? = null,
 
     // shared filter

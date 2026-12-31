@@ -21,9 +21,12 @@ import dev.gomoku.zenyth.core.model.ProveOptions
 import dev.gomoku.zenyth.core.model.ProveOutcome
 import dev.gomoku.zenyth.core.model.ProveOverlay
 import dev.gomoku.zenyth.core.model.ProveProgress
+import dev.gomoku.zenyth.core.model.GameReport
+import dev.gomoku.zenyth.core.model.GradingPreset
 import dev.gomoku.zenyth.core.model.QueueEntry
 import dev.gomoku.zenyth.core.model.QueueStatus
 import dev.gomoku.zenyth.core.model.ReviewBudget
+import dev.gomoku.zenyth.core.model.ReviewCheckpoint
 import dev.gomoku.zenyth.core.model.SettingsFile
 import dev.gomoku.zenyth.core.model.Swap2Choice
 import dev.gomoku.zenyth.core.model.TapResult
@@ -208,6 +211,7 @@ class ReviewRepositoryTest {
 
     private fun reviewTest(
         settings: AppSettings = AppSettings(skipOpening = false, rule = 0),
+        store: ReviewStore = ReviewStore.NONE,
         body: suspend TestScope.(Harness) -> Unit,
     ) = runTest {
         val engine = FakeEngine()
@@ -216,7 +220,7 @@ class ReviewRepositoryTest {
         val prove = FakeProve()
         val repository = ReviewRepositoryImpl(
             engine, game, FakeSettings(settings), files, Provider { prove }, EngineBusy(),
-            StandardTestDispatcher(testScheduler),
+            StandardTestDispatcher(testScheduler), store,
         )
         val h = Harness(engine, game, files, prove, repository)
         try {
@@ -414,6 +418,119 @@ class ReviewRepositoryTest {
         h.answer("7,7", winRate = 0.5)      // the real one
         runCurrent()
         assertThat(h.review.progress.value.index).isEqualTo(1)
+    }
+
+    // ---- saved and unfinished ------------------------------------------------
+
+    /** A store in memory: what a second start of the app would find on disk. */
+    private class MemoryStore : ReviewStore {
+        val saved = mutableListOf<GameReport>()
+        var unfinished: ReviewCheckpoint? = null
+        override suspend fun loadAll(preset: GradingPreset) = saved.sortedByDescending { it.createdAt }
+        override suspend fun save(report: GameReport) {
+            saved += report
+        }
+
+        override suspend fun delete(id: String) {
+            saved.removeAll { it.id == id }
+        }
+
+        override suspend fun loadCheckpoint() = unfinished
+        override suspend fun saveCheckpoint(checkpoint: ReviewCheckpoint?) {
+            unfinished = checkpoint
+        }
+    }
+
+    @Test
+    fun `a finished review is saved and comes back after a restart`() {
+        val store = MemoryStore()
+        reviewTest(store = store) { h ->
+            h.game.replaceLine(listOf(h8))
+            h.review.start(ReviewBudget(seconds = 1))
+            runCurrent()
+            h.answer("7,7", winRate = 0.55)
+            runCurrent()
+            h.answer("6,8", winRate = 0.45)
+            runCurrent()
+            assertThat(h.review.reports.value).hasSize(1)
+        }
+        assertThat(store.saved).hasSize(1)
+        assertThat(store.unfinished).isNull()
+
+        reviewTest(store = store) { h ->
+            val report = h.review.reports.value.single()
+            assertThat(h.review.report.value).isEqualTo(report)
+            assertThat(report.data.moves).containsExactly(h8)
+
+            h.review.deleteReport(report.id)
+            assertThat(h.review.reports.value).isEmpty()
+            assertThat(h.review.report.value).isNull()
+        }
+        assertThat(store.saved).isEmpty()
+    }
+
+    @Test
+    fun `a review cut off by a restart goes on from the next position`() {
+        val store = MemoryStore()
+        reviewTest(store = store) { h ->
+            h.game.replaceLine(listOf(h8, i9))
+            h.review.start(ReviewBudget(seconds = 1))
+            runCurrent()
+            h.answer("7,7", winRate = 0.55)
+            runCurrent()
+        }
+        assertThat(store.unfinished!!.index).isEqualTo(1)
+
+        reviewTest(store = store) { h ->
+            h.game.replaceLine(listOf(h8, i9))
+            h.review.start(ReviewBudget(seconds = 1))
+            runCurrent()
+            assertThat(h.review.progress.value.index).isEqualTo(1)
+            h.answer("6,8", winRate = 0.60)
+            runCurrent()
+            h.answer("8,6", winRate = 0.52)
+            runCurrent()
+
+            val data = h.review.report.value!!.data
+            assertThat(data.record(0).blackWinRate).isWithin(1e-6).of(0.55)   // from before the restart
+            assertThat(data.record(1).blackWinRate).isWithin(1e-6).of(0.40)
+            assertThat(h.review.checkpoint.value).isNull()
+        }
+    }
+
+    @Test
+    fun `another budget or another game starts at the first move`() = reviewTest { h ->
+        h.game.replaceLine(listOf(h8, i9))
+        h.review.start(ReviewBudget(seconds = 1))
+        runCurrent()
+        h.answer("7,7", winRate = 0.55)
+        runCurrent()
+        h.review.cancel()
+        assertThat(h.review.checkpoint.value!!.index).isEqualTo(1)
+
+        h.review.start(ReviewBudget(seconds = 5))
+        runCurrent()
+        assertThat(h.review.progress.value.index).isEqualTo(0)
+        h.review.cancel()
+
+        h.game.replaceLine(listOf(h8, g7))
+        h.review.start(ReviewBudget(seconds = 1))
+        runCurrent()
+        assertThat(h.review.progress.value.index).isEqualTo(0)
+    }
+
+    @Test
+    fun `a discarded checkpoint is not resumed`() = reviewTest { h ->
+        h.game.replaceLine(listOf(h8, i9))
+        h.review.start(ReviewBudget(seconds = 1))
+        runCurrent()
+        h.answer("7,7", winRate = 0.55)
+        runCurrent()
+        h.review.cancel()
+        h.review.discardCheckpoint()
+        h.review.start(ReviewBudget(seconds = 1))
+        runCurrent()
+        assertThat(h.review.progress.value.index).isEqualTo(0)
     }
 
     // ---- queue --------------------------------------------------------------

@@ -23,9 +23,18 @@ class RankingsViewModel @Inject constructor(
     private val _state = MutableStateFlow(RankingsUiState())
     val uiState: StateFlow<RankingsUiState> = _state.asStateFlow()
 
+    private val restored = viewModelScope.launch { repo.restoreFreq() }
+
+    /** The tab came on screen: with no RenjuNet data, the user's own games are counted as they are now. */
+    fun onShown() {
+        viewModelScope.launch {
+            restored.join()
+            repo.refreshOwnGames()
+        }
+    }
+
     init {
         _state.update { it.copy(openingCards = baseCards()) }
-        viewModelScope.launch { repo.restoreFreq() }
         viewModelScope.launch {
             repo.freq.collect { bundle ->
                 _state.update {
@@ -33,6 +42,7 @@ class RankingsViewModel @Inject constructor(
                         freqLoaded = bundle != null,
                         freqGenerated = bundle?.generated,
                         freqGameCount = bundle?.gameCount ?: 0,
+                        freqOwn = bundle?.own == true,
                         ruleOptions = bundle?.rules?.mapIndexed { i, n -> i to n } ?: emptyList(),
                     ).withValidSort()
                 }

@@ -5,6 +5,7 @@ import dev.gomoku.zenyth.core.model.GameReport
 import dev.gomoku.zenyth.core.model.GradingPreset
 import dev.gomoku.zenyth.core.model.QueueEntry
 import dev.gomoku.zenyth.core.model.ReviewBudget
+import dev.gomoku.zenyth.core.model.ReviewCheckpoint
 import dev.gomoku.zenyth.core.model.ReviewProgress
 import kotlinx.coroutines.flow.StateFlow
 
@@ -25,8 +26,14 @@ sealed interface ReviewStart {
 interface ReviewRepository {
     val progress: StateFlow<ReviewProgress>
 
-    /** The last finished review, re-graded whenever the preset changes. */
+    /** The review on show: the last finished one, or one picked from [reports]. */
     val report: StateFlow<GameReport?>
+
+    /** Every saved review, newest first. They survive a restart. */
+    val reports: StateFlow<List<GameReport>>
+
+    /** The review that was stopped or cut off, if any. [start] goes on from it. */
+    val checkpoint: StateFlow<ReviewCheckpoint?>
 
     /** Reports of every game a queue run has finished, newest last. */
     val queueReports: StateFlow<List<GameReport>>
@@ -36,7 +43,10 @@ interface ReviewRepository {
     /** Status lines, the desktop's `printf_log` output for these runs. */
     val log: StateFlow<List<String>>
 
-    /** Review the line on the board. */
+    /**
+     * Review the line on the board — from where [checkpoint] stopped when that
+     * was the same game under the same settings.
+     */
     suspend fun start(budget: ReviewBudget): ReviewStart
 
     /** Review every queued game in turn, unattended. */
@@ -56,6 +66,14 @@ interface ReviewRepository {
     fun setPreset(preset: GradingPreset)
 
     fun clearReport()
+
+    /** Show a saved review. */
+    fun selectReport(id: String)
+
+    suspend fun deleteReport(id: String)
+
+    /** Forget the unfinished review, so the next [start] begins at the first move. */
+    suspend fun discardCheckpoint()
 }
 
 /** Reads a queued game file; SAF in the app, a map in tests. */

@@ -664,5 +664,5 @@ class DesignSystemScreenshotTest(private val variant: Variant) {
         mode = BoardMode.GAME,
     )
 
-    private val noFiles = GameFileActions(open = {}, save = {}, copyLink = {}, positionString = {}, saveImage = {})
+    private val noFiles = GameFileActions(open = {}, save = {}, copyLink = {}, positionString = {}, saveImage = {}, saveShareCard = {})
 }

@@ -85,8 +85,17 @@ class OpeningExplorerViewModel @Inject constructor(
 
     private val filter = MutableStateFlow("")
 
+    private val restored = viewModelScope.launch { repository.restore() }
+
+    /** The tab came on screen: with no RenjuNet data, the user's own games are counted as they are now. */
+    fun onShown() {
+        viewModelScope.launch {
+            restored.join()
+            repository.refreshOwnGames()
+        }
+    }
+
     init {
-        viewModelScope.launch { repository.restore() }
         combine(repository.status, repository.packs, repository.position) { s, p, pos ->
             Triple(s, p, pos)
         }.onEach { (s, p, pos) ->

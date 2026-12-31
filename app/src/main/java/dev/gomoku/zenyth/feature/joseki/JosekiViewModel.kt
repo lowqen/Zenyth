@@ -309,6 +309,7 @@ class JosekiViewModel @Inject constructor(
     }
 
     fun onTitle(title: String) = edit { it.copy(title = title.take(200)) }
+    fun onTags(text: String) = edit { it.copy(tags = JosekiOps.parseTags(text)) }
     fun onCategory(category: String) = edit { it.copy(category = category.take(200)) }
     fun onComment(comment: String) = edit { it.copy(root = JosekiOps.setComment(it.root, editPath.value, comment.take(20_000))) }
     fun onMark(mark: JosekiMark?) = edit { it.copy(root = JosekiOps.setMark(it.root, editPath.value, mark)) }

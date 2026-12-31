@@ -41,6 +41,7 @@ import dev.gomoku.zenyth.feature.connection.EngineLogPane
 import kotlinx.coroutines.flow.MutableStateFlow
 import dev.gomoku.zenyth.core.designsystem.component.rememberZenythHaptics
 import dev.gomoku.zenyth.core.designsystem.component.renderBoardPng
+import dev.gomoku.zenyth.core.designsystem.component.renderShareCardPng
 import dev.gomoku.zenyth.core.designsystem.theme.ZenythTheme
 import dev.gomoku.zenyth.core.i18n.tr
 import dev.gomoku.zenyth.core.model.GameFileFormat
@@ -133,6 +134,15 @@ fun BoardScreen(
             }
         }
     }
+    val saveShareCard = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { uri ->
+        if (uri != null) {
+            val card = viewModel.shareCard()
+            scope.launch {
+                val bytes = withContext(Dispatchers.Default) { renderShareCardPng(card, currentRender, currentSkin) }
+                viewModel.onSaveImage(uri, bytes)
+            }
+        }
+    }
     val openFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) viewModel.onOpenFile(uri)
     }
@@ -143,7 +153,7 @@ fun BoardScreen(
     val clipboard = LocalClipboard.current
     // Built once: a new set every composition made the position card compose
     // again with every engine line. The actions read the state when they run.
-    val files = remember(viewModel, clipboard, scope, openFile, saveFile, saveImage) {
+    val files = remember(viewModel, clipboard, scope, openFile, saveFile, saveImage, saveShareCard) {
         GameFileActions(
             open = { openFile.launch(arrayOf("*/*")) },
             save = { format ->
@@ -159,6 +169,7 @@ fun BoardScreen(
             },
             positionString = { showPosition = true },
             saveImage = { saveImage.launch(imageFileName(ui.moveCount)) },
+            saveShareCard = { saveShareCard.launch("zenyth_share_" + viewModel.saveStamp() + ".png") },
         )
     }
 

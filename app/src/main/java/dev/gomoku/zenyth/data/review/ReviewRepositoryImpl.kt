@@ -20,6 +20,7 @@ import dev.gomoku.zenyth.core.model.QueueProgress
 import dev.gomoku.zenyth.core.model.QueueStatus
 import dev.gomoku.zenyth.core.model.Referee
 import dev.gomoku.zenyth.core.model.ReviewBudget
+import dev.gomoku.zenyth.core.model.ReviewCheckpoint
 import dev.gomoku.zenyth.core.model.ReviewData
 import dev.gomoku.zenyth.core.model.ReviewProgress
 import dev.gomoku.zenyth.core.model.StoneColor
@@ -42,10 +43,12 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Provider
 import javax.inject.Singleton
@@ -80,6 +83,7 @@ class ReviewRepositoryImpl @Inject constructor(
     private val prove: Provider<ProveRepository>,
     private val busy: EngineBusy,
     @IoDispatcher io: CoroutineDispatcher,
+    private val store: ReviewStore = ReviewStore.NONE,
 ) : ReviewRepository {
 
     private val scope = CoroutineScope(SupervisorJob() + io)
@@ -89,6 +93,12 @@ class ReviewRepositoryImpl @Inject constructor(
 
     private val _report = MutableStateFlow<GameReport?>(null)
     override val report: StateFlow<GameReport?> = _report.asStateFlow()
+
+    private val _reports = MutableStateFlow<List<GameReport>>(emptyList())
+    override val reports: StateFlow<List<GameReport>> = _reports.asStateFlow()
+
+    private val _checkpoint = MutableStateFlow<ReviewCheckpoint?>(null)
+    override val checkpoint: StateFlow<ReviewCheckpoint?> = _checkpoint.asStateFlow()
 
     private val _queueReports = MutableStateFlow<List<GameReport>>(emptyList())
     override val queueReports: StateFlow<List<GameReport>> = _queueReports.asStateFlow()
@@ -130,11 +140,25 @@ class ReviewRepositoryImpl @Inject constructor(
 
     init {
         scope.launch { engine.responses.collect { onResponse(it) } }
+        if (store !== ReviewStore.NONE) scope.launch { restore() }
     }
 
     /** Tests only; the app keeps the singleton for the process's lifetime. */
     fun shutdown() {
         scope.cancel()
+    }
+
+    /** What earlier runs of the app left; a review finished meanwhile stays on top. */
+    private suspend fun restore() {
+        settingsRepository.loaded.first { it }
+        val saved = store.loadAll(preset())
+        val unfinished = store.loadCheckpoint()
+        lock.withLock {
+            val known = _reports.value.map { it.id }.toHashSet()
+            _reports.update { it + saved.filter { r -> r.id !in known } }
+            _report.update { it ?: _reports.value.firstOrNull() }
+            if (!_progress.value.running) _checkpoint.update { it ?: unfinished }
+        }
     }
 
     // ---- starting -----------------------------------------------------------
@@ -177,19 +201,24 @@ class ReviewRepositoryImpl @Inject constructor(
         line = whole
         size = boardSize
         total = whole.size
-        index = 0
-        records = MutableList(total + 1) { PositionRecord() }
+        val resumed = _checkpoint.value?.takeIf {
+            it.continues(whole, boardSize, budget, settings.skipOpening, settings.engineRule)
+        }
+        index = resumed?.index ?: 0
+        records = resumed?.records?.toMutableList() ?: MutableList(total + 1) { PositionRecord() }
         this.budget = budget
         this.title = title
         omit = 0
         _progress.value = ReviewProgress(
-            running = true, index = 0, total = total, budget = budget,
+            running = true, index = index, total = total, budget = budget,
             queue = queueProgress(), line = whole, size = boardSize,
         )
         // The engine is ours until finish(): a database save now would rewrite
         // the file out from under a search that is still adding to it.
         busy.acquire(EngineBusy.REVIEW)
-        note(tr("게임 리뷰 시작: ${total + 1}개 국면, 수당 ${budget.label}", "Game review started: ${total + 1} positions, ${budget.label} per move", "对局复盘开始: ${total + 1} 个局面，每手 ${budget.label}"))
+        if (resumed != null) {
+            note(tr("이어서 리뷰: ${index}/${total + 1} 국면부터", "Review resumed at position ${index}/${total + 1}", "继续复盘: 从第 ${index}/${total + 1} 个局面开始"))
+        } else note(tr("게임 리뷰 시작: ${total + 1}개 국면, 수당 ${budget.label}", "Game review started: ${total + 1} positions, ${budget.label} per move", "对局复盘开始: ${total + 1} 个局面，每手 ${budget.label}"))
         sendBudget()
         analyzeCurrent()
     }
@@ -351,7 +380,28 @@ class ReviewRepositoryImpl @Inject constructor(
         )
         index++
         _progress.update { it.copy(index = index) }
+        if (index <= total) saveCheckpoint()
         if (index <= total) analyzeCurrent() else finish(cancelled = false)
+    }
+
+    private suspend fun saveCheckpoint() {
+        val at = ReviewCheckpoint(
+            title = title, size = size, moves = line, records = records.toList(), index = index,
+            budget = budget, skipOpening = settings.skipOpening, rule = settings.engineRule,
+        )
+        _checkpoint.value = at
+        // A full disk costs the resume after a restart, not the review.
+        runCatching { store.saveCheckpoint(at) }
+    }
+
+    override suspend fun discardCheckpoint() = lock.withLock {
+        if (_progress.value.running) return@withLock
+        forgetCheckpoint()
+    }
+
+    private suspend fun forgetCheckpoint() {
+        _checkpoint.value = null
+        runCatching { store.saveCheckpoint(null) }
     }
 
     private fun pvWinRate(pv: PvSnapshot): Double? = when {
@@ -379,6 +429,11 @@ class ReviewRepositoryImpl @Inject constructor(
         } else {
             val report = buildReport()
             _report.value = report
+            _reports.update { listOf(report) + it }
+            runCatching { store.save(report) }.onFailure {
+                note(tr("리뷰를 저장하지 못했습니다 — 앱을 닫으면 사라집니다", "The review could not be saved — it goes when the app closes", "无法保存复盘，关闭应用后会消失"))
+            }
+            forgetCheckpoint()
             note(tr("게임 리뷰 완료: ${total + 1}개 국면", "Game review done: ${total + 1} positions", "对局复盘完成: ${total + 1} 个局面"))
             if (queueRunning) {
                 _queueReports.update { it + report }
@@ -404,11 +459,14 @@ class ReviewRepositoryImpl @Inject constructor(
         title = title,
         data = ReviewData(moves = line, size = size, records = records.toList()),
         budget = budget,
-        preset = GradingPreset.of(settings.mqPreset),
+        preset = preset(),
         skipOpening = settings.skipOpening,
         createdAt = System.currentTimeMillis(),
         ruleName = GameReport.ruleNameOf(settings),
+        id = UUID.randomUUID().toString(),
     )
+
+    private fun preset() = GradingPreset.of(settings.mqPreset)
 
     override suspend fun cancel() = lock.withLock {
         if (!_progress.value.running) return@withLock
@@ -489,22 +547,20 @@ class ReviewRepositoryImpl @Inject constructor(
     }
 
     override fun setPreset(preset: GradingPreset) {
-        _report.update { current ->
-            current?.let {
-                GameReport.of(
-                    title = it.title, data = it.data, budget = it.budget, preset = preset,
-                    skipOpening = it.skipOpening, createdAt = it.createdAt, ruleName = it.ruleName,
-                )
-            }
-        }
-        _queueReports.update { list ->
-            list.map {
-                GameReport.of(
-                    title = it.title, data = it.data, budget = it.budget, preset = preset,
-                    skipOpening = it.skipOpening, createdAt = it.createdAt, ruleName = it.ruleName,
-                )
-            }
-        }
+        _report.update { it?.regraded(preset) }
+        _queueReports.update { list -> list.map { it.regraded(preset) } }
+    }
+
+    // The list keeps the grades it was built with and only shows accuracies,
+    // which no preset changes; a review is graded afresh when it is opened.
+    override fun selectReport(id: String) {
+        _reports.value.firstOrNull { it.id == id }?.let { _report.value = it.regraded(preset()) }
+    }
+
+    override suspend fun deleteReport(id: String) {
+        _reports.update { list -> list.filterNot { it.id == id } }
+        _report.update { it?.takeIf { r -> r.id != id } }
+        runCatching { store.delete(id) }
     }
 
     override fun clearReport() {

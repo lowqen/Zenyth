@@ -84,6 +84,7 @@ fun RankingsScreen(
     // In the list rather than above the tabs, so it scrolls away with it
     // instead of pinning half the screen.
     val dataForm = gameDataForm()
+    LaunchedEffect(viewModel) { viewModel.onShown() }
 
     // Everything above the list scrolls away with it: the header, the 3/5-move
     // switch and each tab's filters are the grid's first full-width items, not
@@ -146,7 +147,7 @@ private fun Header(ui: RankingsUiState, onFilter: () -> Unit) {
             // No title of its own: the tab above already says 랭킹, and a screen
             // that repeats its own tab label spends a line saying nothing.
             val sub = if (ui.freqLoaded) {
-                tr("실전 %,d판", "%,d games", "实战 %,d 盘").format(ui.freqGameCount)
+                (if (ui.freqOwn) tr("내 기보 %,d판", "My games: %,d", "我的棋谱 %,d 盘") else tr("실전 %,d판", "%,d games", "实战 %,d 盘")).format(ui.freqGameCount)
             } else {
                 tr("실전 데이터 없음", "No game data", "无实战数据")
             }
@@ -479,7 +480,7 @@ private fun FilterSheet(ui: RankingsUiState, vm: RankingsViewModel) {
 
             // dataset
             if (ui.freqLoaded) {
-                Text(tr("실전 데이터: %,d판 (%s)", "Game data: %,d games (%s)", "实战数据: %,d 盘 (%s)").format(ui.freqGameCount, ui.freqGenerated ?: "-"),
+                Text((if (ui.freqOwn) tr("내 기보: %,d판 (%s)", "My games: %,d (%s)", "我的棋谱: %,d 盘 (%s)") else tr("실전 데이터: %,d판 (%s)", "Game data: %,d games (%s)", "实战数据: %,d 盘 (%s)")).format(ui.freqGameCount, ui.freqGenerated ?: "-"),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
@@ -488,7 +489,7 @@ private fun FilterSheet(ui: RankingsUiState, vm: RankingsViewModel) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (ui.freqLoaded) {
+                if (ui.freqLoaded && !ui.freqOwn) {
                     AssistChip(onClick = vm::onClearFreq, label = { Text(tr("데이터 지우기", "Clear the data", "清除数据")) })
                 }
             }

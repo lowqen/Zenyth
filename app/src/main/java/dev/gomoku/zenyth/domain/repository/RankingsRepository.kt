@@ -23,6 +23,12 @@ interface RankingsRepository {
     suspend fun restoreFreq()
     suspend fun clearFreq()
 
+    /**
+     * Count the user's own games again (the boards and the reviews). They stand
+     * in while no RenjuNet data is loaded; with it this does nothing.
+     */
+    suspend fun refreshOwnGames()
+
     suspend fun matchPlayers(query: String): List<PlayerRef>
     suspend fun matchRules(query: String): List<Int>
     fun ruleName(index: Int): String?

@@ -27,7 +27,9 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.TextButton
 import dev.gomoku.zenyth.core.designsystem.component.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -100,6 +102,31 @@ fun ReviewScreen(
         }
     }
 
+    var confirmDelete by remember { mutableStateOf<GameReport?>(null) }
+    confirmDelete?.let { report ->
+        AlertDialog(
+            onDismissRequest = { confirmDelete = null },
+            title = { Text(tr("이 리뷰를 지울까요?", "Delete this review?", "要删除此复盘吗?")) },
+            text = { Text("${report.title} · ${reviewDate(report.createdAt)}") },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.onDeleteReport(report.id)
+                    confirmDelete = null
+                }) { Text(tr("삭제", "Delete", "删除")) }
+            },
+            dismissButton = { TextButton(onClick = { confirmDelete = null }) { Text(tr("취소", "Cancel", "取消")) } },
+        )
+    }
+    if (ui.confirmJump != null) {
+        AlertDialog(
+            onDismissRequest = viewModel::onCancelJump,
+            title = { Text(tr("리뷰한 기보를 보드에 올릴까요?", "Put the reviewed game on the board?", "要把复盘的棋谱放到棋盘上吗?")) },
+            text = { Text(tr("지금 보드의 대국은 이 기보로 바뀝니다.", "The game on the board is replaced by this one.", "棋盘上的对局会被此棋谱替换。")) },
+            confirmButton = { TextButton(onClick = viewModel::onConfirmJump) { Text(tr("올리기", "Put it on", "放上")) } },
+            dismissButton = { TextButton(onClick = viewModel::onCancelJump) { Text(tr("취소", "Cancel", "取消")) } },
+        )
+    }
+
     // Two columns on anything wider than a phone. This screen is a stack of
     // self-contained cards, so on a tablet a single column left two thirds of
     // the screen empty and pushed the report below the fold. The move table is
@@ -116,6 +143,7 @@ fun ReviewScreen(
                 ui = ui,
                 onBudget = viewModel::onBudgetChange,
                 onStart = viewModel::onStartReview,
+                onStartOver = viewModel::onStartOver,
                 onCancel = viewModel::onCancel,
                 onSkipOpening = viewModel::onToggleSkipOpening,
                 onBadges = viewModel::onToggleBadges,
@@ -141,6 +169,11 @@ fun ReviewScreen(
                 span = { GridItemSpan(maxLineSpan) },
             ) { move ->
                 MoveRow(move, report.size) { viewModel.onJumpTo(move.index) }
+            }
+        }
+        if (ui.reports.isNotEmpty()) {
+            item {
+                SavedReviewsCard(ui.reports, ui.report?.id, onSelect = viewModel::onSelectReport, onDelete = { confirmDelete = it })
             }
         }
         item {
@@ -172,6 +205,7 @@ private fun RunCard(
     ui: ReviewUiState,
     onBudget: (ReviewBudget) -> Unit,
     onStart: () -> Unit,
+    onStartOver: () -> Unit,
     onCancel: () -> Unit,
     onSkipOpening: () -> Unit,
     onBadges: () -> Unit,
@@ -200,8 +234,18 @@ private fun RunCard(
             )
             OutlinedButton(onClick = onCancel) { Text(tr("중지", "Stop", "停止")) }
         } else {
+            val resume = ui.resume
             Button(onClick = onStart, enabled = ui.canReview, modifier = Modifier.fillMaxWidth()) {
-                Text(tr("지금 판 리뷰 (${ui.lineLength}수)", "Review this game (${ui.lineLength} moves)", "复盘当前对局 (${ui.lineLength} 手)"))
+                Text(
+                    if (resume != null) {
+                        tr("이어서 리뷰 (${resume.index}/${resume.moves.size + 1})", "Go on with the review (${resume.index}/${resume.moves.size + 1})", "继续复盘 (${resume.index}/${resume.moves.size + 1})")
+                    } else {
+                        tr("지금 판 리뷰 (${ui.lineLength}수)", "Review this game (${ui.lineLength} moves)", "复盘当前对局 (${ui.lineLength} 手)")
+                    },
+                )
+            }
+            if (resume != null) {
+                TextButton(onClick = onStartOver, enabled = ui.canReview) { Text(tr("처음부터 다시", "Start over", "从头开始")) }
             }
             if (!ui.connected) Hint(tr("엔진이 켜져야 합니다", "The engine has to be on", "需要开启引擎"), color = MaterialTheme.colorScheme.error)
         }
@@ -425,6 +469,63 @@ private fun MoveRow(move: GradedMove, size: Int, onClick: () -> Unit) {
             )
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+    }
+}
+
+// ---- saved reviews ---------------------------------------------------------
+
+/** How many saved reviews show before «더 보기». */
+private const val SAVED_PAGE = 10
+
+private fun reviewDate(at: Long): String =
+    java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.US).format(java.util.Date(at))
+
+/** Every review kept on the phone; a tap puts its report above. */
+@Composable
+internal fun SavedReviewsCard(
+    reports: List<GameReport>,
+    shownId: String?,
+    onSelect: (String) -> Unit,
+    onDelete: (GameReport) -> Unit,
+    defaultOpen: Boolean = false,
+) {
+    var limit by remember { mutableStateOf(SAVED_PAGE) }
+    DisclosureCard(
+        id = "review-saved",
+        title = tr("지난 리뷰", "Past reviews", "历史复盘"),
+        summary = tr("${reports.size}판", "${reports.size} games", "${reports.size} 盘"),
+        defaultOpen = defaultOpen,
+    ) {
+        reports.take(limit).forEach { report ->
+            Row(
+                Modifier.fillMaxWidth().clickable { onSelect(report.id) }.padding(vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        report.title,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = if (report.id == shownId) FontWeight.Bold else FontWeight.Normal,
+                    )
+                    val accuracy = { v: Double? -> if (v == null) "-" else "%.1f%%".format(v) }
+                    val black = accuracy(report.tally.blackAccuracy)
+                    val white = accuracy(report.tally.whiteAccuracy)
+                    Text(
+                        "${reviewDate(report.createdAt)} · " +
+                            tr("${report.data.moves.size}수 · 흑 $black · 백 $white", "${report.data.moves.size} moves · Black $black · White $white", "${report.data.moves.size} 手 · 黑 $black · 白 $white"),
+                        style = MaterialTheme.typography.labelSmall.tabular(),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                TextButton(onClick = { onDelete(report) }) { Text(tr("삭제", "Delete", "删除")) }
+            }
+        }
+        if (reports.size > limit) {
+            TextButton(onClick = { limit += SAVED_PAGE }) {
+                Text(tr("더 보기 (${reports.size - limit})", "Show more (${reports.size - limit})", "显示更多 (${reports.size - limit})"))
+            }
+        }
     }
 }
 

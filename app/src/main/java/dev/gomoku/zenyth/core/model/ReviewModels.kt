@@ -47,6 +47,35 @@ data class ReviewProgress(
     val fraction: Float get() = if (total <= 0) 0f else (index.toFloat() / (total + 1)).coerceIn(0f, 1f)
 }
 
+/**
+ * An unfinished review: enough to go on from [index] rather than from the first
+ * move. Written after every position, so stopping it — or losing the process —
+ * costs one position at most.
+ */
+data class ReviewCheckpoint(
+    val title: String,
+    val size: Int,
+    val moves: List<Move>,
+    /** One per position, `moves.size + 1`; those from [index] on are empty. */
+    val records: List<PositionRecord>,
+    /** The next position to search. */
+    val index: Int,
+    val budget: ReviewBudget,
+    val skipOpening: Boolean,
+    /** [AppSettings.engineRule] the records were read under. */
+    val rule: Int,
+) {
+    /**
+     * Whether a review started now would only repeat this one. A different
+     * budget, rule or opening skip makes different records, and half of each is
+     * neither review.
+     */
+    fun continues(line: List<Move>, boardSize: Int, budget: ReviewBudget, skipOpening: Boolean, rule: Int): Boolean =
+        moves == line && size == boardSize && this.skipOpening == skipOpening && this.rule == rule &&
+            this.budget.byDepth == budget.byDepth &&
+            (if (budget.byDepth) this.budget.depth == budget.depth else this.budget.seconds == budget.seconds)
+}
+
 data class QueueProgress(val index: Int, val total: Int, val name: String)
 
 /** One game waiting in the analysis queue. */
@@ -79,8 +108,14 @@ data class GameReport(
     val ruleName: String = "Freestyle Gomoku",
     /** Millis since the epoch, for the report header. */
     val createdAt: Long = 0,
+    /** Names the saved review; empty for one that was never saved. */
+    val id: String = "",
 ) {
     val moveCount: Int get() = moves.size
+
+    /** The same review graded by another preset. */
+    fun regraded(preset: GradingPreset): GameReport =
+        if (preset == this.preset) this else of(title, data, budget, preset, skipOpening, createdAt, ruleName, id)
 
     companion object {
         fun of(
@@ -91,6 +126,7 @@ data class GameReport(
             skipOpening: Boolean,
             createdAt: Long,
             ruleName: String = "Freestyle Gomoku",
+            id: String = "",
         ): GameReport {
             val graded = MoveGrader.grade(data, preset, skipOpening)
             return GameReport(
@@ -105,6 +141,7 @@ data class GameReport(
                 worst = MoveGrader.worst(graded),
                 ruleName = ruleName,
                 createdAt = createdAt,
+                id = id,
             )
         }
 

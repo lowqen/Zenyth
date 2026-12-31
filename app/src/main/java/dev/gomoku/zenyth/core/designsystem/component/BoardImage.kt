@@ -19,7 +19,7 @@ const val BOARD_PNG_SIZE_PX = 1440
 
 /**
  * Draw one board frame off-screen and encode it as PNG — the app's stand-in for
- * the desktop's "share image" card, minus the review text.
+ * the desktop's plain board image ([renderShareCardPng] is its share card).
  *
  * Safe to call off the main thread: [drawBoard] only reads the [BoardRender]
  * value it is given, and needs no composition or real density (all of its
@@ -29,7 +29,13 @@ fun renderBoardPng(
     render: BoardRender,
     skin: BoardSkin = BoardSkin.Light,
     sizePx: Int = BOARD_PNG_SIZE_PX,
-): ByteArray {
+): ByteArray = ByteArrayOutputStream().use { out ->
+    renderBoardBitmap(render, skin, sizePx).compress(Bitmap.CompressFormat.PNG, 100, out)
+    out.toByteArray()
+}
+
+/** The frame [renderBoardPng] encodes, for a picture that has more than the board in it. */
+internal fun renderBoardBitmap(render: BoardRender, skin: BoardSkin, sizePx: Int): Bitmap {
     val side = sizePx.coerceIn(320, 4096)
     val bitmap = ImageBitmap(side, side)
     CanvasDrawScope().draw(
@@ -40,8 +46,5 @@ fun renderBoardPng(
     ) {
         drawBoard(render, skin)
     }
-    return ByteArrayOutputStream().use { out ->
-        bitmap.asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, out)
-        out.toByteArray()
-    }
+    return bitmap.asAndroidBitmap()
 }
