@@ -89,7 +89,7 @@
       </p>
       <p>
         최선수 · 승률 · 평가 · 깊이, 평가 바, 합법 착점 전부의 값 오버레이, 끌어서 수를
-        옮기는 형세 그래프. 분석과 대국은 판이 따로라 분석에서 늘어놓은 수가 기보에
+        옮기는 형세 그래프. 분석과 봇 대국은 판이 따로라 분석에서 늘어놓은 수가 기보에
         섞이지 않습니다.
       </p>
     </td>
@@ -101,11 +101,11 @@
           <source media="(prefers-color-scheme: dark)" srcset="docs/readme/features/play-dark.svg">
           <img src="docs/readme/features/play-light.svg" width="56" height="56" alt="">
         </picture>
-        <br><b>봇 · 엔진과 대국</b>
+        <br><b>봇과 대국</b>
       </p>
       <p>
         개성 있는 봇 36종과 엔진 25단계. 힌트와 블라인드, 내 렌주 레이팅 추정이
-        있습니다. 룰 · 시간 · 타라구치-10 같은 오프닝 규칙을 정해 최강 엔진과도 둡니다.
+        있습니다. 자유 렌주, 첫 수 이후 교환, 타라구치-10 으로 둡니다.
       </p>
     </td>
     <td width="50%" valign="top">

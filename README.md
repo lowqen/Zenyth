@@ -103,13 +103,12 @@
           <source media="(prefers-color-scheme: dark)" srcset="docs/readme/features/play-dark.svg">
           <img src="docs/readme/features/play-light.svg" width="56" height="56" alt="">
         </picture>
-        <br><b>Play bots or the engine</b>
+        <br><b>Play bots</b>
       </p>
       <p>
         36 bots with characters of their own and 25 engine levels, with hints,
-        blindfold games and an estimate of your Renju rating. Or play the full
-        engine with your own rules, time control and openings, Taraguchi-10
-        included.
+        blindfold games and an estimate of your Renju rating. Play free Renju,
+        swap after the first move, or Taraguchi-10.
       </p>
     </td>
     <td width="50%" valign="top">

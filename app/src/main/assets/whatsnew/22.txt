@@ -12,7 +12,7 @@
 - 봇과 대국을 더했습니다. 캐릭터 31종, 내 실력에 맞춰 세기가 바뀌는 적응형 5종, 엔진 25단계 중에서 고르고, 도전 · 친선 · 도움 모두로 둡니다. 둔 판은 기록에 남습니다.
 - 봇은 두면서 한마디씩 하고, 타라구치-10 으로도 둡니다. 최근 몇 수만 보이는 «블라인드»도 있습니다.
 - 봇과 둔 판으로 «내 렌주 레이팅»을 추정합니다. 95% 범위와 그래프, 다음에 둘 만한 봇을 보여 주고, 기록을 파일로 옮길 수 있습니다.
-- 오프닝 규칙에 타라구치-10 을 더했습니다. 엔진과도, 한 폰에서 둘이서도 둘 수 있습니다.
+- «대국»이 아래 탭이 되고 봇과의 대국만 남았습니다. 보드에서 최강 엔진과 두던 모드는 없어졌고, 두던 판은 보드의 «두던 판으로 돌아가기»로 열 수 있습니다.
 
 ## 라이브러리
 - 새 «라이브러리» 탭에서 여러 데이터베이스를 표지와 통계로 보고, 골라 열고, 합치고 나눕니다. 쓰던 DB 는 자동으로 옮겨집니다.
@@ -29,7 +29,7 @@
 - 정석 첫 화면이 학습 경로 · 주형 도감 · 전체 코스로 바뀌었습니다.
 - 내 정석을 제목 · 분류 · 태그 · 메모로 찾고, 정석에 태그를 달 수 있습니다.
 - 정석의 분류를 직접 쓰고, 하나만 파일로 저장하고, 같은 돌에 이르는 다른 수순을 바로 볼 수 있습니다.
-- RenjuNet 자료가 없으면 두 보드의 판과 리뷰한 기보로 오프닝과 랭킹을 채웁니다.
+- RenjuNet 자료가 없으면 보드의 판과 리뷰한 기보로 오프닝과 랭킹을 채웁니다.
 
 ## 엔진
 - 엔진을 Rapfi 0.45.3 으로 올렸습니다. 갤럭시 A16 에서 초당 읽는 국면이 약 1/3 늘었습니다.
@@ -37,6 +37,8 @@
 - 엔진 콘솔을 메시지만 보거나 낱말로 거르고, 파일로 저장할 수 있습니다. 리뷰 리포트에는 국면마다의 엔진 로그가 들어갑니다.
 
 ## 둘러보기와 고친 점
+- 설정은 오른쪽 위 톱니바퀴로 옮겼습니다. 밝은 · 어두운 테마는 설정 ▸ 디자인에서 바꿉니다.
+- 보드 둘레의 누런 배경을 없앴습니다.
 - 설정 맨 아래의 «둘러보기»에서 앱의 기능을 네 쪽으로 훑어볼 수 있습니다.
 - 화면 읽기(TalkBack)가 판의 칸과 돌을 읽고 그 자리에 둘 수 있습니다. 키보드로는 방향키와 Enter 로 둡니다.
 - 렌주에서 흑의 금수 자리가 판에 표시되지 않고 둘 수도 있던 문제를 고쳤습니다.
@@ -48,7 +50,7 @@
 - Play a bot: 31 characters, 5 that adapt to your strength and 25 engine levels, with no help, a little or all of it. Every game is kept.
 - Bots comment as they play, and know Taraguchi-10. «Blindfold» shows only the latest stones.
 - «My Renju rating» is estimated from your bot games, with its 95% range, a chart and bots to play next. The records can be moved as a file.
-- Taraguchi-10 joins the opening rules, against the engine or for two people on one phone.
+- «Play» is now a tab of its own, for games against bots. The board's mode for playing the full engine is gone; a game you had there can be opened with «Back to my board».
 
 ## Library
 - The new «Library» tab shows your databases with covers and stats; open, merge and split them there. The database you had moves in by itself.
@@ -65,7 +67,7 @@
 - Joseki opens on a new home with a learning path, an opening atlas and all courses.
 - Find your own joseki by title, class, tag or note, and give them tags.
 - Name a joseki's class yourself, save one joseki to a file, and go straight to the other move orders that reach it.
-- With no RenjuNet data, the openings and rankings are filled from your two boards and the games you reviewed.
+- With no RenjuNet data, the openings and rankings are filled from your board and the games you reviewed.
 
 ## Engine
 - The engine is now Rapfi 0.45.3. On a Galaxy A16 it reads about a third more positions a second.
@@ -73,6 +75,8 @@
 - The engine console can show messages only, be filtered by a word and be saved to a file. Review reports include the engine's log for each position.
 
 ## Tour and fixes
+- Settings moved to the gear at the top right. Change the light or dark theme in Settings ▸ Design.
+- The yellow tint around the board is gone.
 - «Tour», at the bottom of Settings, walks through the app in four pages.
 - TalkBack reads each point of the board and can play there. On a keyboard, use the arrow keys and Enter.
 - In Renju, Black's forbidden points were not marked on the board and could be played. Both are fixed.
@@ -84,7 +88,7 @@
 - 新增与机器人对局：可选 31 个角色、5 个会随你的水平调整强度的机器人和 25 个引擎等级，并可选择挑战、友谊或全部辅助。对局会保存记录。
 - 机器人会在对局中说话，也能下塔拉山口-10。还有只显示最近几手的「盲棋」。
 - 根据与机器人的对局估算「我的连珠等级分」，显示 95% 区间、曲线和推荐机器人，记录可导出为文件转移。
-- 开局规则新增塔拉山口-10，可与引擎对局，也可两人共用一部手机对局。
+- 「对局」成为单独的标签，只保留与机器人的对局。棋盘上与最强引擎对局的模式已取消，未下完的棋可用「回到原来的棋盘」打开。
 
 ## 资料库
 - 在新的「资料库」标签中，以封面和统计查看多个数据库，并可打开、合并和拆分。原有的数据库会自动移入。
@@ -101,7 +105,7 @@
 - 定式首页改为学习路线、开局图鉴和全部课程。
 - 可按标题、分类、标签和注释查找自己的定式，并为定式添加标签。
 - 可自行填写定式的分类，将单个定式保存为文件，并直接查看到达同一局面的其他手顺。
-- 没有 RenjuNet 数据时，会用两个棋盘和已复盘的棋谱来填充开局和排行。
+- 没有 RenjuNet 数据时，会用棋盘和已复盘的棋谱来填充开局和排行。
 
 ## 引擎
 - 引擎升级到 Rapfi 0.45.3。在 Galaxy A16 上，每秒读取的局面增加约三分之一。
@@ -109,6 +113,8 @@
 - 引擎控制台可只显示消息、按文字筛选，并保存为文件。复盘报告会附上每个局面的引擎日志。
 
 ## 功能导览与修复
+- 设置移到右上角的齿轮。浅色与深色主题在设置 ▸ 外观中更改。
+- 去掉了棋盘周围的黄色背景。
 - 在设置最下方的「功能导览」中，用四页快速了解应用。
 - TalkBack 可朗读棋盘上的每个点并在该处落子。使用键盘时，用方向键和 Enter 落子。
 - 修复了连珠规则下棋盘不显示黑方禁手点、且仍可落子的问题。

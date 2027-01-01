@@ -629,6 +629,25 @@ class GameRepositoryTest {
     }
 
     @Test
+    fun `the parked game is taken out once and for good`() {
+        val cell = 7 * 15 + 7
+        val store = FakeStore(
+            BoardSessions(
+                mode = BoardMode.ANALYSIS.name,
+                game = SavedBoard(15, listOf(cell)),
+                analysis = SavedBoard(15, emptyList()),
+            ),
+        )
+        gameTest(store = store) { h ->
+            assertEquals(listOf(cell), h.game.takeParkedGame()?.moves)
+            assertNull(h.game.takeParkedGame())
+            advanceTimeBy(1_000)
+            runCurrent()
+        }
+        assertTrue(store.saved!!.game.moves.isEmpty())
+    }
+
+    @Test
     fun `a saved board without analysis opens as the game`() {
         val size = 15
         val store = FakeStore(

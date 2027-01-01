@@ -15,8 +15,13 @@ release brings over most of what Zenyth Web had and the app did not.
 * **My Renju rating.** An estimate from your bot games with its 95 % range, a
   chart, what it rests on and who to play next. It is not an official rating.
   Game records can be exported and imported, in the form Zenyth Web uses.
-* **Taraguchi-10**, against the engine, a bot, or another person on the same
-  phone: the swaps, the limited areas and the ten offered fifth moves.
+* **Taraguchi-10** against a bot: the swaps, the limited areas and the ten
+  offered fifth moves.
+* **A tab of its own.** Play is now one of the five tabs, and it is the bots'.
+  The board's own mode for playing the full engine, with its opening rules and
+  clock, is gone. A game left there is offered on the board with *Back to my
+  board*. Settings moved to the gear at the top right, which took the place of
+  the light and dark switch; the theme is under Settings ▸ Design.
 
 ### Library
 

@@ -212,7 +212,7 @@ object DesktopSettings {
         )
         bool(
             "showWarning", "show warning (0: no, 1: yes)", tr("실행 취소 경고", "Undo warning", "悔棋警告"),
-            SettingCategory.DISPLAY, note = tr("판 초기화처럼 되돌릴 수 없는 동작에 확인창", "Confirms actions that cannot be undone, like clearing the board", "清空棋盘等无法撤销的操作前先确认"),
+            SettingCategory.DISPLAY, note = tr("데스크톱 전용 — 값만 보관합니다", "Desktop only — the value is kept, nothing more", "仅桌面版使用，只保存此值"),
             get = { it.showWarning }, set = { s, v -> s.copy(showWarning = v) },
         )
         int(
@@ -278,7 +278,7 @@ object DesktopSettings {
         )
         bool(
             "showClock", "show clock (0: no, 1: yes)", tr("시계", "Clock", "棋钟"), SettingCategory.GAME,
-            note = tr("보드 화면 대국 패널에 반영됩니다", "Shown in the game panel on the board screen", "显示在棋盘界面的对局面板中"),
+            note = tr("데스크톱 전용 — 값만 보관합니다", "Desktop only — the value is kept, nothing more", "仅桌面版使用，只保存此值"),
             get = { it.showClock }, set = { s, v -> s.copy(showClock = v) },
         )
         int(
@@ -294,7 +294,7 @@ object DesktopSettings {
         )
         bool(
             "checkTimeout", "check timeout", tr("시간 초과 확인", "Timeout warning", "超时警告"), SettingCategory.GAME,
-            note = tr("보드 화면 대국 패널에 반영됩니다", "Shown in the game panel on the board screen", "显示在棋盘界面的对局面板中"),
+            note = tr("데스크톱 전용 — 값만 보관합니다", "Desktop only — the value is kept, nothing more", "仅桌面版使用，只保存此值"),
             get = { it.checkTimeout }, set = { s, v -> s.copy(checkTimeout = v) },
         )
         bool(

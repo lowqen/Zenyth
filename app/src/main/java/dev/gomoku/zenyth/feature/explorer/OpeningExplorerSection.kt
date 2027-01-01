@@ -193,7 +193,7 @@ fun OpeningExplorerSection(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     if (packs.own) Text(
-                        tr("두 보드의 판과 리뷰한 기보로 센 것입니다. RenjuNet 파일을 넣으면 세계 대국으로 바뀝니다.", "Counted from your two boards and the games you reviewed. Adding a RenjuNet file switches to the world's games.", "根据两个棋盘和已复盘的棋谱统计。添加 RenjuNet 文件后会切换为世界对局。"),
+                        tr("보드의 판과 리뷰한 기보로 센 것입니다. RenjuNet 파일을 넣으면 세계 대국으로 바뀝니다.", "Counted from your board and the games you reviewed. Adding a RenjuNet file switches to the world's games.", "根据棋盘和已复盘的棋谱统计。添加 RenjuNet 文件后会切换为世界对局。"),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     ) else OutlinedButton(onClick = viewModel::onClearPacks) { Text(tr("자료 지우기", "Clear the data", "清除数据")) }

@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.google.common.truth.Truth.assertThat
 import dev.gomoku.zenyth.core.model.AppSettings
 import dev.gomoku.zenyth.core.model.BoardMode
+import dev.gomoku.zenyth.core.model.SavedBoard
 import dev.gomoku.zenyth.core.model.BoardTransform
 import dev.gomoku.zenyth.core.model.DbPositionValue
 import dev.gomoku.zenyth.core.model.DbState
@@ -109,9 +110,10 @@ class BoardViewModelTest {
 
     private fun boardTest(
         settings: AppSettings = AppSettings(),
+        game: FakeGame = FakeGame(),
         body: suspend TestScope.(Harness) -> Unit,
     ) = runTest(main) {
-        val rig = boardRig(settings, io = StandardTestDispatcher(testScheduler))
+        val rig = boardRig(settings, io = StandardTestDispatcher(testScheduler), game = game)
         backgroundScope.launch { rig.vm.uiState.collect {} }
         runCurrent()
         try {
@@ -179,6 +181,19 @@ class BoardViewModelTest {
         assertThat(h.ui.moveCount).isEqualTo(2)
         assertThat(h.ui.analyzing).isFalse()
         assertThat(h.ui.shown).isNull()
+    }
+
+    @Test
+    fun `the old play board's game is offered once, and opens as the board if it was showing`() {
+        val old = SavedBoard(15, listOf(7 * 15 + 7))
+        boardTest(game = FakeGame().apply { oldGame = old; modeFlow.value = BoardMode.GAME }) { h ->
+            h.scope.runCurrent()
+            assertThat(h.game.modeFlow.value).isEqualTo(BoardMode.ANALYSIS)
+            assertThat(h.game.oldGame).isNull()
+            assertThat(h.ui.linkBackup).isTrue()
+            h.act { onRestoreLinkBackup() }
+            assertThat(h.game.positionFlow.value.moves).containsExactly(h8)
+        }
     }
 
     @Test

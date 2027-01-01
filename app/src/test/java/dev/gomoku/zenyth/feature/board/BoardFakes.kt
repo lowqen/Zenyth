@@ -299,10 +299,9 @@ internal class BoardRig(
 )
 
 /** [io] runs the file helpers, which no test here reaches. */
-internal fun boardRig(settings: AppSettings, io: CoroutineDispatcher): BoardRig {
+internal fun boardRig(settings: AppSettings, io: CoroutineDispatcher, game: FakeGame = FakeGame()): BoardRig {
     val context = RuntimeEnvironment.getApplication()
     val engine = FakeEngine()
-    val game = FakeGame()
     val fakeSettings = FakeSettings(settings)
     val database = FakeDatabase()
     val review = FakeReview()
