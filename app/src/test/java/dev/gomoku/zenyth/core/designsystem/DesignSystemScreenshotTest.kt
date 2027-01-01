@@ -361,7 +361,6 @@ class DesignSystemScreenshotTest(private val variant: Variant) {
         CompositionLocalProvider(
             LocalShellChrome provides ShellChrome(
                 connection = ConnectionState.Ready,
-                dark = variant.dark,
                 onStartEngine = {},
                 onSettings = {},
             ),
