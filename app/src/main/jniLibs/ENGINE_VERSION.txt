@@ -1,17 +1,17 @@
 engine     : Rapfi on-device (arm64-v8a)
 upstream   : 3e4856ad2b1cc0db83ebcff4e0c29fe971b232f8  (dhbloo/rapfi, 패치 전)
-patched    : 3294cceb6570b76f530f9529b11d447f8b2e3ceb  (= 위 커밋 + 안드로이드 빌드 패치 + RAPFI_PATCHES. 이 저장소 밖에는 없다)
+patched    : 9205c45ccfb23820973c91053a04c8343038e107  (= 위 커밋 + 안드로이드 빌드 패치 + RAPFI_PATCHES. 이 저장소 밖에는 없다)
 source     : https://github.com/lowqen/rapfi 브랜치 android = 1ab9c443576a6eb3317d7ca0b04593081b2b5812 — **이 엔진의 것이 아니다**(옛 3c94c2a9 탑재본). 0.45.3 의 GPL 대응 소스를 올리고 이 줄을 그 커밋으로 바꾸기 전에는 릴리스하지 않는다 — engine-source.yml 의 gpl 이 그때까지 실패한다
 networks   : 7eeb19b55219a48138756293f92211a1539bab4d
 ndk        : r30 (Android (16134705, +pgo, +bolt, +lto, +mlgo, based on r574158c) clang version 21.0.0 (https://android.googlesource.com/toolchain/llvm-project 9f872551d3c681d06fd303b36f16ed5c274735eb))
 abi        : arm64-v8a / android-26 / c++_static / 16KB-page ready
 cmake opts : -DUSE_NEON=ON -DUSE_NEON_DOTPROD=OFF|ON -DNO_COMMAND_MODULES=ON -DENABLE_LTO=ON -DCMAKE_BUILD_TYPE=Release
 binaries   : libengine.so (NEON, armv8-a+simd) / libengine_dotprod.so (armv8.2-a+dotprod)
-size       : 2453104 / 2451456 bytes (stripped)
-built_at   : 2026-12-31T13:23:02Z — GitHub Actions engine-build run 52971835060, 스크립트 그대로
+size       : 2453104 / 2372848 bytes (stripped)
+built_at   : 2027-01-01T03:57:17Z — GitHub Actions engine-build run 53084906310 (폰의 .profraw 를 합친 PGO 빌드). libengine.so 는 run 52971835060 의 것과 바이트까지 같다
 bench(host): Hash: 9557e5ec  <- 폰의 BENCH Hash 가 이 값과 같아야 한다
-bench(phone): 아직 재지 않음 — 폰의 해시 · 속도 확인 필요
+bench(phone): Galaxy A16 (MT6789) cpu7 A76, 1 스레드, 2027-01-01 — 둘 다 9557e5ec. libengine_dotprod.so 83,600 n/s(PGO 전 82,100, 번갈음 8쌍 평균 +1.9% ±1.1) · libengine.so 50,300 n/s(배터리 39℃ 에서 잰 값)
 patches    : k1-neon-vqdmulh.patch k2-neon-starblock-multi.patch a4-policy-cache.patch p2-2-keep-evaluators-on-rebuild.patch p4-1-periodic-node-stats.patch db-keep-1387d113.patch zdb-storage.patch  (tools/patches/6d448614/)
 zstd       : 1.6.0
-pgo        : 없음 — tools/pgo/rapfi-dotprod.profdata 는 옛 소스(3c94c2a9)의 것이라 쓰지 않았다. 폰에서 다시 학습하면 넣는다
+pgo        : dotprod 만 — tools/pgo/rapfi-dotprod.profdata (-fprofile-use, 갤럭시 A16 에서 run 52971838118 의 계측 빌드와 tools/pgo/train.sh 로 학습). NEON 은 PGO 없음
 build_by   : Zenyth/tools/build_engine_android.sh

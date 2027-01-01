@@ -43,7 +43,7 @@ ZSTD_SHA256="2ba599ae2a257976278e7e71e998433a387bfd18aa7b78678229fd5d84f5e9b8"
 
 # K6 PGO — tools/pgo/rapfi-<변형>.profdata 는 위 커밋 + 위 패치로 만든 계측 빌드를 갤럭시 A16 에서
 # tools/pgo/train.sh 로 돌려 모은 프로필이다(BENCH 국면은 일부러 빼서 측정과 학습을 가른다). 결과 불변 —
-# 코드 배치 · 인라이닝만 바뀌므로 BENCH 해시는 그대로이고, 옛 바탕(3c94c2a9)에서 폰 dotprod +3%.
+# 코드 배치 · 인라이닝만 바뀌므로 BENCH 해시는 그대로이고, 폰 dotprod +1.9%(옛 바탕 3c94c2a9 에서는 +3%).
 #   PGO_MODE=use      (기본) 프로필로 최적화 빌드
 #   PGO_MODE=generate 계측 빌드 — 소스 · 패치 · NDK 를 올렸을 때 프로필을 새로 뜨는 용도. 탑재하지 말 것
 #   PGO_MODE=off      프로필 없이(이전 방식)
@@ -51,9 +51,9 @@ ZSTD_SHA256="2ba599ae2a257976278e7e71e998433a387bfd18aa7b78678229fd5d84f5e9b8"
 # (docs/engineering-notes.md §1 K6). generate 는 변형을 가리지 않는다.
 PGO_MODE="${PGO_MODE:-use}"
 #
-# **지금은 비어 있다**: 0.45.3 으로 올린 뒤 폰에서 프로필을 다시 뜨지 않았다. tools/pgo/rapfi-dotprod.profdata 는
-# 3c94c2a9 의 것이라 이 소스에 쓰지 않는다. 다시 뜨면 "dotprod" 로 되돌린다.
-PGO_TARGETS=""
+# 소스 · 패치 · NDK 를 올리면 프로필이 맞지 않는다: 비워 두고("") 빌드한 뒤, 폰에서 다시 뜨면 "dotprod" 로 되돌린다.
+# 비어 있으면 PGO_RAW_DIR 를 줘도 프로필만 합쳐지고 엔진은 PGO 없이 나온다(실패하지 않는다).
+PGO_TARGETS="dotprod"
 PGO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/pgo"
 # PGO_RAW_DIR=<폴더> 면 [2/7] 뒤에 그 폴더의 *.profraw 를 이 NDK 의 llvm-profdata 로 합쳐
 # $PGO_DIR/rapfi-dotprod.profdata 를 새로 쓴다. 폰에서 모은 프로필을 그 NDK 의 도구로 합쳐야
