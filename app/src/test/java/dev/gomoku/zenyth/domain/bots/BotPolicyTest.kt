@@ -7,6 +7,7 @@ import dev.gomoku.zenyth.core.model.Placement
 import java.io.File
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
@@ -29,6 +30,8 @@ class BotPolicyTest {
     private val catalog = BotCatalog.parse(
         File(assets, "bots/roster.json").readText(),
         File(assets, "bots/engine-levels.json").readText(),
+        File(assets, "bots/zh.json").readText(),
+        File(assets, "bots/adaptive.json").readText(),
     )
     private val fifthMoves = File(assets, "opening_evals.txt").readLines()
         .map { it.split('\t') }
@@ -106,6 +109,64 @@ class BotPolicyTest {
         assertWithMessage(at).that(got.thinkMs).isEqualTo(row.getValue("ms").jsonPrimitive.int)
         assertWithMessage(at).that(got.state).isEqualTo(state(row["next"]))
         assertWithMessage("$at: questions not asked").that(engine.left).isEmpty()
+    }
+
+    /**
+     * `bots/negotiations.jsonl`, the same for what the web's bots decide in the opening,
+     * when they speak and how the adaptive ones move. Its engine answers are made up.
+     */
+    @Test
+    fun `negotiates, speaks and adapts as the web's bots do`() = runTest {
+        val rows = javaClass.getResourceAsStream("/bots/negotiations.jsonl")!!.bufferedReader().readLines()
+            .map { Json.parseToJsonElement(it).jsonObject }
+        for (row in rows) {
+            val kind = row["t"].text()!!
+            val id = row["bot"].text()!!
+            if (kind == "adapt") {
+                adapts(catalog.adaptive(id)!!, row)
+                continue
+            }
+            val bot = catalog.adaptive(id)?.let { catalog.at(it, it.range.first) } ?: catalog[id]!!
+            val moves = row["moves"].ints().map(::cell)
+            val engine = Recorded(row["io"] ?: JsonArray(emptyList()))
+            val negotiator = BotNegotiator(openings, engine)
+            val rng = BotRng(row["seed"]?.jsonPrimitive?.int ?: 0)
+            val got = when (kind) {
+                "swap" -> negotiator.wantsSwap(bot, moves, rng)
+                "ten" -> negotiator.offersTen(bot, rng)
+                "zone" -> index(negotiator.zoneMove(bot, moves, rng))
+                "offer" -> negotiator.offers(bot, moves, rng).map(::index).joinToString(",", "[", "]")
+                "pick" -> index(negotiator.pick(bot, moves, row["offers"].ints().map(::cell), rng))
+                else -> {
+                    val reason = BotReason.valueOf(row["reason"].text()!!.uppercase())
+                    val decision = BotDecision(cell(row["move"]!!.jsonPrimitive.int), reason, null, row["value"].double(), 0, BotGameState())
+                    lineEvent(bot, moves, decision, row["prev"].double())?.key
+                }
+            }
+            val want = row.getValue("r").let { if (it is JsonArray) it.toString() else it.text().toString() }
+            assertWithMessage("$kind $row").that(got.toString()).isEqualTo(want)
+            assertWithMessage("$kind $row: questions not asked").that(engine.left).isEmpty()
+        }
+    }
+
+    private fun adapts(bot: AdaptiveBot, row: JsonObject) {
+        var state = AdaptState(bot.startLevel(row["rem"].double()?.toInt()))
+        assertThat(state.level).isEqualTo(row["lv"]!!.jsonPrimitive.int)
+        for ((ply, value, level, shift) in row["steps"]!!.jsonArray.map { it.jsonArray }) {
+            state = state.step(bot, ply.jsonPrimitive.int, value.double())
+            assertWithMessage("$row").that(listOf(state.level, state.lastShift)).isEqualTo(listOf(level, shift).map { it.jsonPrimitive.int })
+        }
+        assertThat(state.path).isEqualTo(row["path"].ints())
+        assertThat(bot.nextLevel(state, row["s"].double()!!)).isEqualTo(row["next"]!!.jsonPrimitive.int)
+    }
+
+    @Test
+    fun `every line is written in Chinese too`() {
+        val spoken = catalog.characters.map { it.id to it.lines } + catalog.adaptive.map { it.id to it.lines }
+        for ((id, lines) in spoken) {
+            assertWithMessage(id).that(lines.keys).isEqualTo(BotLineEvent.entries.map { it.key }.toSet())
+            assertWithMessage(id).that(lines.values.flatten().filter { it.zh.isNullOrBlank() }).isEmpty()
+        }
     }
 
     @Test

@@ -31,10 +31,12 @@ import dev.gomoku.zenyth.core.designsystem.component.FieldRow
 import dev.gomoku.zenyth.core.designsystem.component.Hint
 import dev.gomoku.zenyth.core.designsystem.theme.tabular
 import dev.gomoku.zenyth.core.i18n.tr
+import dev.gomoku.zenyth.domain.bots.AdaptiveBot
 import dev.gomoku.zenyth.domain.bots.BotCatalog
 import dev.gomoku.zenyth.domain.bots.BotDefinition
 import dev.gomoku.zenyth.domain.play.ColorChoice
 import dev.gomoku.zenyth.domain.play.PLAY_CATEGORIES
+import dev.gomoku.zenyth.domain.play.PlayBlind
 import dev.gomoku.zenyth.domain.play.PlayMode
 import dev.gomoku.zenyth.domain.play.PlayOpening
 import dev.gomoku.zenyth.domain.play.PlaySetup
@@ -55,6 +57,7 @@ private fun categoryLabel(category: String) = when (category) {
     "beginner" -> tr("초심자", "Beginner", "初学")
     "intermediate" -> tr("중급", "Intermediate", "中级")
     "style" -> tr("스타일", "Style", "风格")
+    AdaptiveBot.CATEGORY -> tr("적응형", "Adaptive", "自适应")
     else -> tr("엔진", "Engine", "引擎")
 }
 
@@ -63,6 +66,7 @@ private fun categoryNote(category: String) = when (category) {
     "beginner" -> tr("띈 3이나 멀리 떨어진 위협을 가끔 놓칩니다.", "They sometimes miss split threes and distant threats.", "有时会漏看跳三或较远的威胁。")
     "intermediate" -> tr("바로 보이는 위협은 막지만 긴 공격은 내다보지 못합니다.", "They stop plain threats but do not foresee long attacks.", "能挡住明显的威胁，但看不到较长的攻击。")
     "style" -> tr("두는 방식에 저마다 성격이 있습니다.", "Each has a manner of its own.", "各有自己的棋风。")
+    AdaptiveBot.CATEGORY -> tr("지고 있으면 세게, 이기고 있으면 느슨하게 둡니다. 다음 판은 지난 결과에 맞춰 시작합니다.", "Stronger when losing, gentler when winning. The next game starts from how the last one went.", "落后时更强，领先时更缓。下一局会根据上一局的结果开始。")
     else -> tr("성격 없이 세기만 다른 25단계입니다.", "Twenty-five levels that differ in strength alone.", "没有性格、只有棋力差异的 25 个等级。")
 }
 
@@ -83,12 +87,13 @@ internal fun PlaySetupPane(state: PlayState, catalog: BotCatalog, actions: PlayA
                 )
                 Hint(
                     listOfNotNull(
-                        tr("레이팅 ${bot.shownRating}", "Rating ${bot.shownRating}", "等级分 ${bot.shownRating}"),
+                        catalog.ratingOf(bot).let { tr("레이팅 $it", "Rating $it", "等级分 $it") },
                         state.records.tally(bot.id),
                     ).joinToString(" · "),
                 )
             }
         }
+        bot.lines["greet"]?.firstOrNull()?.let { SpeechBubble(it.text) }
         Button(onClick = { actions.session?.start() }, modifier = Modifier.fillMaxWidth()) {
             Text(tr("대국 시작", "Start", "开始对局"))
         }
@@ -113,11 +118,12 @@ internal fun PlaySetupPane(state: PlayState, catalog: BotCatalog, actions: PlayA
     }
     CalmCard {
         CardTitle(tr("대국 설정", "Game options", "对局设置"))
-        FieldRow(tr("내 색", "My colour", "我的执子")) {
+        val negotiated = setup.opening == PlayOpening.TARAGUCHI10
+        FieldRow(if (negotiated) tr("처음 흑", "Black at first", "先执黑方") else tr("내 색", "My colour", "我的执子")) {
             ChoiceChips(
                 options = listOf(
-                    ColorChoice.BLACK to tr("흑", "Black", "黑"),
-                    ColorChoice.WHITE to tr("백", "White", "白"),
+                    ColorChoice.BLACK to if (negotiated) tr("나", "Me", "我") else tr("흑", "Black", "黑"),
+                    ColorChoice.WHITE to if (negotiated) tr("봇", "Bot", "机器人") else tr("백", "White", "白"),
                     ColorChoice.RANDOM to tr("무작위", "Random", "随机"),
                 ),
                 selected = setup.color,
@@ -129,15 +135,16 @@ internal fun PlaySetupPane(state: PlayState, catalog: BotCatalog, actions: PlayA
                 options = listOf(
                     PlayOpening.NONE to tr("자유 렌주", "Free Renju", "自由连珠"),
                     PlayOpening.SWAP_FIRST to tr("첫 수 이후 교환", "Swap after move 1", "一手交换"),
+                    PlayOpening.TARAGUCHI10 to tr("타라구치-10", "Taraguchi-10", "塔拉山口-10"),
                 ),
                 selected = setup.opening,
                 onSelect = { set(setup.copy(opening = it)) },
             )
             Hint(
-                if (setup.opening == PlayOpening.NONE) {
-                    tr("자유 렌주는 흑이 유리합니다.", "Free Renju favours Black.", "自由连珠对黑方有利。")
-                } else {
-                    tr("흑이 첫 수를 두면 백이 색을 바꿀지 정합니다.", "After Black's first move White may swap colours.", "黑方下第一手后，由白方决定是否交换。")
+                when (setup.opening) {
+                    PlayOpening.NONE -> tr("자유 렌주는 흑이 유리합니다. 고르게 두려면 타라구치-10을 고르세요.", "Free Renju favours Black. Taraguchi-10 is the even one.", "自由连珠对黑方有利，想要均衡请选择塔拉山口-10。")
+                    PlayOpening.SWAP_FIRST -> tr("흑이 첫 수를 두면 백이 색을 바꿀지 정합니다.", "After Black's first move White may swap colours.", "黑方下第一手后，由白方决定是否交换。")
+                    PlayOpening.TARAGUCHI10 -> tr("5수까지 번갈아 색을 바꿀 수 있어 두 쪽이 고릅니다.", "Colours may change hands up to move 5, which keeps it even.", "到第五手为止双方可轮流交换执子，较为均衡。")
                 },
             )
         }
@@ -151,9 +158,25 @@ internal fun PlaySetupPane(state: PlayState, catalog: BotCatalog, actions: PlayA
                 },
             )
         }
+        FieldRow(tr("블라인드", "Blindfold", "盲棋")) {
+            ChoiceChips(options = PlayBlind.entries.map { it to it.label }, selected = setup.blind, onSelect = { set(setup.copy(blind = it)) })
+            if (setup.blind != PlayBlind.OFF) {
+                Hint(
+                    tr(
+                        "가장 최근 수만 보이고, 판이 끝나면 모두 보입니다. 금수 자리는 누르면 알려 줍니다.",
+                        "Only the latest stones are drawn until the game ends. A tap on a forbidden point says so.",
+                        "只显示最近的棋子，终局后全部显示。点到禁手点时会提示。",
+                    ),
+                )
+            }
+        }
     }
     RecordsCard(state.records, catalog, actions.onReview)
 }
+
+private val PlayBlind.label: String
+    get() = shown?.let { if (it == 0) tr("모두 숨김", "All hidden", "全部隐藏") else tr("${it}수", "Last $it", "最近 $it 手") }
+        ?: tr("끔", "Off", "关")
 
 @Composable
 private fun BotRow(bot: BotDefinition, catalog: BotCatalog, chosen: Boolean, tally: String?, onClick: () -> Unit) {
@@ -174,7 +197,7 @@ private fun BotRow(bot: BotDefinition, catalog: BotCatalog, chosen: Boolean, tal
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(bot.name.text, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
                     Text(
-                        bot.shownRating,
+                        catalog.ratingOf(bot),
                         style = MaterialTheme.typography.labelLarge.tabular(),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -192,7 +215,7 @@ private fun BotRow(bot: BotDefinition, catalog: BotCatalog, chosen: Boolean, tal
 private fun LevelSlider(catalog: BotCatalog, level: Int, onLevel: (Int) -> Unit) {
     val last = catalog.levels.size
     val name = tr("엔진 단계", "Engine level", "引擎等级")
-    val rating = catalog.chosen(PlaySetup(level = level)).shownRating
+    val rating = catalog.ratingOf(catalog.chosen(PlaySetup(level = level)))
     Column {
         Slider(
             value = level.toFloat(),
@@ -205,8 +228,8 @@ private fun LevelSlider(catalog: BotCatalog, level: Int, onLevel: (Int) -> Unit)
             },
         )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Hint(tr("1단계 · ", "Level 1 · ", "1 级 · ") + catalog.levels.first().shownRating)
-            Hint(tr("${last}단계 · ", "Level $last · ", "$last 级 · ") + catalog.levels.last().shownRating)
+            Hint(tr("1단계 · ", "Level 1 · ", "1 级 · ") + catalog.ratingOf(catalog.levels.first()))
+            Hint(tr("${last}단계 · ", "Level $last · ", "$last 级 · ") + catalog.ratingOf(catalog.levels.last()))
         }
     }
 }

@@ -21,6 +21,8 @@ data class BoardRender(
     val size: Int = Move.DEFAULT_SIZE,
     val stones: List<Move> = emptyList(),        // played order, black first
     val lastMove: Move? = null,
+    /** So many of the first [stones] stay undrawn: a blindfold game shows only the latest. */
+    val hiddenBefore: Int = 0,
     val forbidden: List<Move> = emptyList(),
     val ghosts: List<Move> = emptyList(),         // PV preview from the current position
     val bestMark: Move? = null,                   // realtime / PV-head highlight

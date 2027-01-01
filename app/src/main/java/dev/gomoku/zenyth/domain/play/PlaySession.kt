@@ -5,11 +5,18 @@ import dev.gomoku.zenyth.core.model.Move
 import dev.gomoku.zenyth.core.model.Position
 import dev.gomoku.zenyth.core.model.Referee
 import dev.gomoku.zenyth.core.model.StoneColor
+import dev.gomoku.zenyth.core.model.T10Choice
+import dev.gomoku.zenyth.core.model.T10Step
+import dev.gomoku.zenyth.core.model.Taraguchi10
+import dev.gomoku.zenyth.domain.bots.AdaptState
 import dev.gomoku.zenyth.domain.bots.BotCandidate
 import dev.gomoku.zenyth.domain.bots.BotCatalog
-import dev.gomoku.zenyth.domain.bots.BotGameState
+import dev.gomoku.zenyth.domain.bots.BotLineEvent
+import dev.gomoku.zenyth.domain.bots.BotNegotiator
 import dev.gomoku.zenyth.domain.bots.BotPolicy
 import dev.gomoku.zenyth.domain.bots.EV_SCALE
+import dev.gomoku.zenyth.domain.bots.after
+import dev.gomoku.zenyth.domain.bots.line
 import java.io.IOException
 import kotlin.math.exp
 import kotlin.random.Random
@@ -47,13 +54,17 @@ data class PlayState(
     val stalled: Boolean = false,
     /** Oldest first. */
     val records: List<PlayRecord> = emptyList(),
+    /** What the bot says, until it says something else. */
+    val bubble: String? = null,
+    /** The fifth moves the player has put down to offer. */
+    val draft: List<Move> = emptyList(),
     /** The last finished game is on no record. */
     val recordFailed: Boolean = false,
     /** Something to tell once. */
     val notice: String? = null,
 ) {
-    /** The swap after move 1 is the player's to decide. */
-    val askSwap: Boolean get() = game?.let { it.swapPending && it.humanToMove } == true
+    /** The decision of the opening that the player owes. */
+    val ask: T10Step? get() = game?.let { if (it.humanTurn) it.pending else null }
 }
 
 /**
@@ -91,7 +102,7 @@ class PlaySession(
         scope.launch {
             val read = loadData()
             val saved = store.load()
-            val known = saved.game?.takeIf { read.catalog[it.botId] != null }
+            val known = saved.game?.takeIf { read.catalog.botOf(it) != null }
             data = read
             _state.update {
                 it.copy(
@@ -145,7 +156,8 @@ class PlaySession(
     }
 
     private fun begin(setup: PlaySetup) {
-        val bot = data?.catalog?.chosen(setup) ?: return
+        val catalog = data?.catalog ?: return
+        val bot = catalog.chosen(setup)
         forfeit()
         val startedAt = now()
         val seed = random.nextInt()
@@ -162,9 +174,12 @@ class PlaySession(
                     ColorChoice.WHITE -> false
                     ColorChoice.RANDOM -> random.nextBoolean()
                 },
+                t10 = if (setup.opening == PlayOpening.TARAGUCHI10) PlayT10() else null,
+                adaptive = catalog.adaptive(bot.id)?.let { AdaptState(_state.value.records.startLevel(it)) },
             ),
         )
         _state.update { it.copy(recordFailed = false) }
+        say(BotLineEvent.GREET, 47) { tr("잘 부탁해요", "Let's have a good game", "请多指教") }
         advance()
     }
 
@@ -174,10 +189,29 @@ class PlaySession(
     fun tap(cell: Move): String? {
         val s = _state.value
         val g = s.game ?: return null
-        if (g.result != null || cell in g.moves) return null
+        if (g.result != null) return null
+        if (cell in g.moves) {
+            // Blindfold, the board does not show why nothing happens.
+            return if (g.setup.blind == PlayBlind.OFF) null else tr("이미 돌이 있는 자리입니다", "There is a stone here already", "这里已经有棋子")
+        }
+        val zone = g.zone
         return when {
-            s.askSwap -> tr("먼저 색을 바꿀지 골라 주세요", "Decide about the swap first", "请先决定是否交换")
-            g.swapPending || !g.humanToMove -> tr("봇의 차례입니다", "It is the bot's turn", "轮到机器人")
+            !g.humanTurn -> tr("봇의 차례입니다", "It is the bot's turn", "轮到机器人")
+            s.ask == T10Step.Offer -> draft(g, s.draft, cell)
+            s.ask == T10Step.Pick ->
+                if (cell in g.t10!!.offers.toMoves()) {
+                    place(g.play(cell))
+                    null
+                } else {
+                    tr("봇이 낸 후보 중에서 골라 주세요", "Choose one of the bot's candidates", "请从机器人提出的候选点中选择")
+                }
+            s.ask != null -> tr("먼저 아래 물음에 답해 주세요", "Answer the question below first", "请先回答下方的问题")
+            zone != null && !Taraguchi10.inZone(cell, g.cells.size + 1, PLAY_SIZE) ->
+                if (zone == 0) {
+                    tr("첫 수는 천원에 둡니다", "The first move goes to the centre", "第一手须下在天元")
+                } else {
+                    (2 * zone + 1).let { tr("이 수는 가운데 $it×$it 안에 둡니다", "This move goes inside the central $it×$it", "这一手须下在中央 $it×$it 内") }
+                }
             g.needsForbidden && s.forbidden == null ->
                 tr("금수 자리를 확인하는 중입니다", "Checking the forbidden points", "正在确认禁手点")
             s.forbidden?.contains(cell) == true ->
@@ -189,9 +223,35 @@ class PlaySession(
         }
     }
 
-    fun answerSwap(yes: Boolean) {
-        if (!_state.value.askSwap) return
-        swap(yes)
+    /** A tap while ten fifth moves are put down: one more, or one less. */
+    private fun draft(g: PlayGame, draft: List<Move>, cell: Move): String? {
+        val next = when {
+            cell in draft -> draft - cell
+            draft.size >= Taraguchi10.OFFERS ->
+                return tr("후보는 열 개입니다. 하나를 빼고 다시 놓으세요", "Ten are enough. Remove one first", "候选点为十个，请先去掉一个")
+            !Taraguchi10.offerAllowed(g.moves, draft, cell, PLAY_SIZE) ->
+                return tr("이미 낸 후보와 대칭인 자리입니다", "That mirrors a candidate already there", "与已有候选点对称")
+            else -> draft + cell
+        }
+        _state.update { it.copy(draft = next) }
+        return null
+    }
+
+    /** The player's answer to [PlayState.ask]; one that does not fit the question is ignored. */
+    fun answer(choice: T10Choice) {
+        val s = _state.value
+        val g = s.game ?: return
+        val ask = s.ask ?: return
+        setGame(
+            when {
+                ask is T10Step.Swap && (choice == T10Choice.SWAP || choice == T10Choice.KEEP) ->
+                    g.swapAnswered(ask.after, choice == T10Choice.SWAP)
+                ask == T10Step.Choice && (choice == T10Choice.SWAP || choice == T10Choice.ONE || choice == T10Choice.TEN) ->
+                    g.fifthChosen(choice)
+                ask == T10Step.Offer && choice == T10Choice.OFFER && s.draft.size == Taraguchi10.OFFERS -> g.offered(s.draft)
+                else -> return
+            },
+        )
         advance()
     }
 
@@ -199,6 +259,7 @@ class PlaySession(
         val g = _state.value.game ?: return
         if (!g.canUndo) return
         setGame(g.undone())
+        _state.update { it.copy(bubble = null) }
         advance()
     }
 
@@ -226,6 +287,7 @@ class PlaySession(
     fun leave() {
         forfeit()
         setGame(null)
+        _state.update { it.copy(bubble = null) }
         dropEngine()
     }
 
@@ -243,7 +305,7 @@ class PlaySession(
         turn = scope.launch {
             asking {
                 when {
-                    g.swapPending -> if (!g.humanToMove) botSwap(g)
+                    g.pending != null -> if (!g.humanTurn) botDecision(g, g.pending!!)
                     g.humanToMove -> humanTurn(g)
                     else -> botMove(g)
                 }
@@ -261,56 +323,121 @@ class PlaySession(
         }
     }
 
-    private suspend fun botSwap(g: PlayGame) {
+    /** The bot's part of the opening that is not a stone. What it decides, it says. */
+    private suspend fun botDecision(g: PlayGame, step: T10Step) {
         _state.update { it.copy(thinking = true) }
-        delay((SWAP_MS * thinkScale).toLong())
-        // The desktop's fixed answer; its coin comes from the game's seed.
-        val yes = Referee.swapAfterFirstMove(g.moves.first(), PLAY_SIZE, g.rng(7).next() < 0.5)
-        swap(yes)
-        _state.update {
-            it.copy(
-                thinking = false,
-                notice = if (yes) {
-                    tr("봇이 색을 바꿨습니다. 이제 내가 백입니다", "The bot swapped. You are White now", "机器人交换了执子，现在你执白")
+        val began = now()
+        val play = data!!
+        val bot = play.catalog.botOf(g)!!
+        // The engine only starts when something is asked of it: a swap after move 1 alone needs none.
+        fun negotiator() = BotNegotiator(play.openings, engine())
+        val next: PlayGame
+        val think: Int
+        val said: String
+        when (step) {
+            is T10Step.Swap -> {
+                val yes = if (g.t10 == null) {
+                    // The desktop's fixed answer; its coin comes from the game's seed.
+                    Referee.swapAfterFirstMove(g.moves.first(), PLAY_SIZE, g.rng(7).next() < 0.5)
                 } else {
-                    tr("봇이 색을 바꾸지 않았습니다", "The bot did not swap", "机器人没有交换执子")
-                },
-            )
+                    val n = negotiator()
+                    withContext(compute) { n.wantsSwap(bot, g.moves, g.rng(11)) }
+                }
+                next = g.swapAnswered(step.after, yes)
+                think = if (g.t10 == null) SWAP_MS else DECIDE_MS
+                said = swapRemark(next, yes)
+            }
+            T10Step.Choice -> {
+                val n = negotiator()
+                val choice = when {
+                    withContext(compute) { n.wantsSwap(bot, g.moves, g.rng(13)) } -> T10Choice.SWAP
+                    n.offersTen(bot, g.rng(17)) -> T10Choice.TEN
+                    else -> T10Choice.ONE
+                }
+                next = g.fifthChosen(choice)
+                think = DECIDE_MS
+                said = when (choice) {
+                    T10Choice.SWAP -> swapRemark(next, true)
+                    T10Choice.TEN -> tr("5수 후보 열 개를 낼게요", "I'll offer ten fifth moves", "我来提出十个第五手候选点")
+                    else -> tr("5수를 9×9 안에 둘게요", "I'll play move 5 inside 9×9", "第五手我下在 9×9 内")
+                }
+            }
+            T10Step.Offer -> {
+                val n = negotiator()
+                next = g.offered(withContext(compute) { n.offers(bot, g.moves, g.rng(19)) })
+                think = OFFER_MS
+                said = tr("후보 열 개예요. 하나를 골라 남기세요", "Here are ten. Keep one of them", "这是十个候选点，请留下一个")
+            }
+            T10Step.Pick -> {
+                val n = negotiator()
+                val kept = withContext(compute) { n.pick(bot, g.moves, g.t10!!.offers.toMoves(), g.rng(23)) }
+                next = g.play(kept)
+                think = OFFER_MS
+                said = tr("${kept.label()} 자리를 남길게요", "I'll keep ${kept.label()}", "我留下 ${kept.label()}")
+            }
         }
+        delay((think * thinkScale).toLong() - (now() - began))
+        setGame(next)
+        _state.update { it.copy(bubble = said) }
         advance()
+    }
+
+    private fun swapRemark(next: PlayGame, yes: Boolean): String = when {
+        !yes -> tr("그대로 둘게요", "I'll keep my colour", "我不交换")
+        next.humanBlack -> tr("색을 바꿀게요. 이제 제가 백이에요", "I'll swap. I'm White now", "我要交换，现在我执白")
+        else -> tr("색을 바꿀게요. 이제 제가 흑이에요", "I'll swap. I'm Black now", "我要交换，现在我执黑")
     }
 
     private suspend fun botMove(g: PlayGame) {
         _state.update { it.copy(thinking = true) }
         val began = now()
         val n = g.cells.size
+        val play = data!!
+        val bot = play.catalog.botOf(g)!!
         val after: PlayGame
         val think: Int
+        // A move of its own judgement ends the last remark; until then the greeting stays.
+        var said = _state.value.bubble
         if (n == 0) {
             // With a swap coming, an edge move as the desktop plays it; else the centre.
             after = g.play(if (g.setup.opening == PlayOpening.SWAP_FIRST) Move(7, 1) else Move(7, 7))
             think = FIRST_MS
+        } else if (g.zone != null) {
+            val engine = engine()
+            after = g.play(withContext(compute) { BotNegotiator(play.openings, engine).zoneMove(bot, g.moves, g.rng(31)) })
+            think = DECIDE_MS
         } else {
-            val play = data!!
             val engine = engine()
             val decision = withContext(compute) {
-                BotPolicy(play.openings, engine).choose(g.moves, play.catalog[g.botId]!!, g.rng(37), g.botState)
+                BotPolicy(play.openings, engine).choose(g.moves, bot, g.rng(37), g.botState)
             }
             if (decision == null) {
                 finish(g, PlayResult(null, PlayEnd.NO_MOVE))
                 return
             }
+            val adaptive = g.adaptive?.let { state ->
+                val value = withContext(compute) { AdaptState.standing(bot, g.moves, decision, engine) }
+                state.step(play.catalog.adaptive(g.botId)!!, n, value)
+            }
+            val (remark, talk) = g.talk.after(bot, g.moves, decision, g.rng(43))
             after = g.play(decision.move).copy(
-                botState = decision.state,
-                undoStack = g.undoStack.filter { it.ply < n } + BotSnapshot(n, g.botState),
+                // Another level sees another distance: it is drawn again.
+                botState = if (adaptive?.level == g.adaptive?.level) decision.state
+                else decision.state.copy(vision = null, visionDrawn = false),
+                talk = talk,
+                adaptive = adaptive,
+                undoStack = g.undoStack.filter { it.ply < n } + BotSnapshot(n, g.botState, g.talk, g.adaptive),
             )
             think = decision.thinkMs
+            said = remark
         }
         coroutineScope {
             // Ask for the player's forbidden points while the bot still seems to think.
             val ban = if (after.needsForbidden && judge(after.moves) == null) async { engine().forbidden(after.moves) } else null
             delay((think * thinkScale).toLong() - (now() - began))
-            place(after, ban?.await())
+            val known = ban?.await()
+            _state.update { it.copy(bubble = said) }
+            place(after, known)
         }
     }
 
@@ -341,30 +468,35 @@ class PlaySession(
         advance()
     }
 
-    private fun swap(yes: Boolean) {
-        val g = _state.value.game ?: return
-        setGame(
-            if (yes) g.copy(humanBlack = !g.humanBlack, swaps = g.swaps + g.cells.size, swapDecided = true)
-            else g.copy(swapDecided = true),
-        )
-    }
-
     // ---- ending and keeping ----
 
     private fun finish(g: PlayGame, end: PlayResult) {
         val over = g.copy(result = end)
         setGame(over)
         dropEngine()
-        keep(over.record(now(), end))
+        when (end.winner) {
+            null -> say(BotLineEvent.DRAW, 41) { tr("비겼어요. 좋은 판이었어요", "A draw. That was a good game", "和棋，这局很精彩") }
+            g.humanColor -> say(BotLineEvent.LOSE, 41) { tr("졌어요. 잘 두셨어요", "You won. Well played", "我输了，下得真好") }
+            else -> say(BotLineEvent.WIN, 41) { tr("이겼어요. 한 판 더 해요", "I won. Shall we play again?", "我赢了，再来一局吧") }
+        }
+        keep(over, end)
+    }
+
+    /** One of the bot's own lines, or [otherwise]: the engine levels have none. */
+    private fun say(event: BotLineEvent, salt: Int, otherwise: () -> String) {
+        val g = _state.value.game ?: return
+        val line = data?.catalog?.botOf(g)?.line(event, g.rng(salt))
+        _state.update { it.copy(bubble = line ?: otherwise()) }
     }
 
     /** Write down the game about to be dropped, if dropping it is losing it. */
     private fun forfeit() {
         val g = _state.value.game?.takeIf { it.forfeits } ?: return
-        keep(g.record(now(), PlayResult(g.humanColor.other(), PlayEnd.ABANDONED)))
+        keep(g, PlayResult(g.humanColor.other(), PlayEnd.ABANDONED))
     }
 
-    private fun keep(record: PlayRecord) {
+    private fun keep(g: PlayGame, end: PlayResult) {
+        val record = g.record(now(), end, data?.catalog?.adaptive(g.botId))
         _state.update { it.copy(records = it.records + record) }
         scope.launch {
             val ok = withContext(NonCancellable) { store.append(record) }
@@ -378,7 +510,7 @@ class PlaySession(
     private fun setGame(game: PlayGame?) {
         stop()
         _state.update {
-            it.copy(game = game, forbidden = null, hint = null, blackWinRate = null, stalled = false)
+            it.copy(game = game, forbidden = null, hint = null, blackWinRate = null, stalled = false, draft = emptyList())
         }
         save()
     }
@@ -404,6 +536,8 @@ class PlaySession(
     private companion object {
         const val SWAP_MS = 700
         const val FIRST_MS = 600
+        const val DECIDE_MS = 900
+        const val OFFER_MS = 1_200
         const val READ_NODES = 50_000
     }
 }

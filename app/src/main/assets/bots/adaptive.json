@@ -1,0 +1,122 @@
+{
+  "method": "docs/봇-대국-설계.md §6 적응형 봇. 세기는 엔진 단계(engine-levels.json)를 그대로 빌려 판 안에서 옮겨 다녀요. 레이팅은 재지 않고 내 렌주 레이팅 추정에도 넣지 않아요",
+  "bots": [
+    {
+      "id": "saessak",
+      "version": 1,
+      "name": { "ko": "새싹", "en": "Sprout" },
+      "color": "#7bc96f",
+      "levels": [1, 7],
+      "blurb": {
+        "ko": "막 배우는 사람에게 맞춰 자라요",
+        "en": "Grows alongside someone just starting out"
+      },
+      "lines": {
+        "greet": [
+          { "ko": "같이 자라 봐요", "en": "Let's grow together" },
+          { "ko": "천천히 둬도 괜찮아요", "en": "Take your time" }
+        ],
+        "goodMove": [{ "ko": "와, 좋은 수예요", "en": "Wow, nice move" }],
+        "blunder": [{ "ko": "어, 여기 비었어요", "en": "Oh, this spot is open" }],
+        "threat": [{ "ko": "이건 막아야 해요", "en": "You'll want to block this" }],
+        "win": [
+          {
+            "ko": "이번엔 제가 이겼어요. 다음엔 쉽게 갈게요",
+            "en": "I won this time. I'll go easier next time"
+          }
+        ],
+        "lose": [
+          {
+            "ko": "졌어요! 다음엔 조금 더 세게 둘게요",
+            "en": "You beat me! I'll play a bit harder next time"
+          }
+        ],
+        "draw": [{ "ko": "비겼어요. 둘 다 잘했어요", "en": "A draw. We both did well" }]
+      }
+    },
+    {
+      "id": "mulgyeol",
+      "version": 1,
+      "name": { "ko": "물결", "en": "Ripple" },
+      "color": "#4a9fd8",
+      "levels": [6, 12],
+      "blurb": {
+        "ko": "판이 기울면 따라 출렁여요",
+        "en": "Rises and falls with the game"
+      },
+      "lines": {
+        "greet": [{ "ko": "판 흐름에 맞춰 둘게요", "en": "I'll follow the flow of the game" }],
+        "goodMove": [{ "ko": "물결이 그쪽으로 가네요", "en": "The tide turns your way" }],
+        "blunder": [{ "ko": "물결이 돌아왔어요", "en": "The tide came back to me" }],
+        "threat": [{ "ko": "파도가 와요", "en": "Here comes a wave" }],
+        "win": [{ "ko": "이번 물결은 제 쪽이었어요", "en": "This tide was mine" }],
+        "lose": [
+          { "ko": "다음 판은 조금 더 높게 칠게요", "en": "Next game I'll rise a little higher" }
+        ],
+        "draw": [{ "ko": "잔잔하게 끝났네요", "en": "It ended calm" }]
+      }
+    },
+    {
+      "id": "meari",
+      "version": 1,
+      "name": { "ko": "메아리", "en": "Echo" },
+      "color": "#9b6fd0",
+      "levels": [11, 17],
+      "blurb": {
+        "ko": "두는 만큼 돌려줘요",
+        "en": "Gives back what you put in"
+      },
+      "lines": {
+        "greet": [{ "ko": "두는 만큼 돌려드릴게요", "en": "I'll answer in kind" }],
+        "goodMove": [{ "ko": "좋은 소리가 났어요", "en": "That one rang true" }],
+        "blunder": [{ "ko": "소리가 비었어요", "en": "That one sounded hollow" }],
+        "threat": [{ "ko": "제 소리도 들어 보세요", "en": "Listen to mine now" }],
+        "win": [{ "ko": "제 메아리가 더 컸어요", "en": "My echo was louder" }],
+        "lose": [{ "ko": "다음엔 더 크게 울릴게요", "en": "Next time I'll echo louder" }],
+        "draw": [{ "ko": "같은 소리로 끝났어요", "en": "We ended on the same note" }]
+      }
+    },
+    {
+      "id": "geurimja",
+      "version": 1,
+      "name": { "ko": "그림자", "en": "Shadow" },
+      "color": "#5b6270",
+      "levels": [16, 21],
+      "blurb": {
+        "ko": "앞서 가면 따라붙고, 처지면 기다려요",
+        "en": "Stays close when you lead, waits when you fall behind"
+      },
+      "lines": {
+        "greet": [{ "ko": "계속 따라갈게요", "en": "I'll stay right behind you" }],
+        "goodMove": [{ "ko": "한 발 앞서 가셨네요", "en": "You stepped ahead" }],
+        "blunder": [{ "ko": "따라잡았어요", "en": "Caught up" }],
+        "threat": [{ "ko": "바로 뒤에 있어요", "en": "Right behind you" }],
+        "win": [{ "ko": "이번엔 제가 앞섰어요", "en": "This time I got ahead" }],
+        "lose": [{ "ko": "다음엔 더 가까이 붙을게요", "en": "Next time I'll stay closer" }],
+        "draw": [{ "ko": "나란히 끝났어요", "en": "We finished side by side" }]
+      }
+    },
+    {
+      "id": "geoul",
+      "version": 1,
+      "name": { "ko": "거울", "en": "Mirror" },
+      "color": "#c9a227",
+      "levels": [20, 25],
+      "blurb": {
+        "ko": "고수에게 맞춰 비춰 줘요",
+        "en": "Reflects a strong player's level back"
+      },
+      "lines": {
+        "greet": [{ "ko": "그대로 비춰 드릴게요", "en": "I'll reflect you as you are" }],
+        "goodMove": [{ "ko": "선명한 수예요", "en": "A sharp move" }],
+        "blunder": [{ "ko": "조금 흐려졌어요", "en": "That one was a little blurry" }],
+        "threat": [{ "ko": "거울 속을 보세요", "en": "Look into the mirror" }],
+        "win": [{ "ko": "이번 거울은 제 쪽이었어요", "en": "The mirror showed my side this time" }],
+        "lose": [
+          { "ko": "다음엔 더 또렷하게 비출게요", "en": "Next time I'll reflect more clearly" }
+        ],
+        "draw": [{ "ko": "똑같이 비쳤네요", "en": "A perfect reflection" }]
+      }
+    }
+  ]
+}

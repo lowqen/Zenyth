@@ -2,14 +2,18 @@ package dev.gomoku.zenyth.domain.play
 
 import dev.gomoku.zenyth.core.model.Move
 import dev.gomoku.zenyth.core.model.StoneColor
+import dev.gomoku.zenyth.core.model.T10State
+import dev.gomoku.zenyth.core.model.T10Step
+import dev.gomoku.zenyth.domain.bots.AdaptState
 import dev.gomoku.zenyth.domain.bots.BotGameState
+import dev.gomoku.zenyth.domain.bots.BotTalk
 import kotlinx.serialization.Serializable
 
 /** Bot games are always 15×15: that is where the ratings were measured. */
 const val PLAY_SIZE = Move.DEFAULT_SIZE
 
 @Serializable
-enum class PlayOpening { NONE, SWAP_FIRST }
+enum class PlayOpening { NONE, SWAP_FIRST, TARAGUCHI10 }
 
 @Serializable
 enum class ColorChoice { BLACK, WHITE, RANDOM }
@@ -23,15 +27,21 @@ enum class PlayMode(val hints: Int, val undos: Int) {
     CUSTOM(Int.MAX_VALUE, Int.MAX_VALUE),
 }
 
-/** What is picked before a game. [category] is a roster category, or [ENGINE] for the 25 levels. */
+/** A blindfold game draws only the latest [shown] stones until it ends; null draws them all. */
+@Serializable
+enum class PlayBlind(val shown: Int?) { OFF(null), EIGHT(8), FOUR(4), TWO(2), ALL(0) }
+
+/** What is picked before a game. [category] is a roster category, [ENGINE] for the 25 levels, or adaptive. */
 @Serializable
 data class PlaySetup(
     val category: String = ENGINE,
     val botId: String? = null,
     val level: Int = 10,
     val opening: PlayOpening = PlayOpening.NONE,
+    /** In [PlayOpening.TARAGUCHI10], the colour held first. */
     val color: ColorChoice = ColorChoice.BLACK,
     val mode: PlayMode = PlayMode.CHALLENGE,
+    val blind: PlayBlind = PlayBlind.OFF,
 ) {
     companion object {
         const val ENGINE = "engine"
@@ -52,7 +62,21 @@ data class PlayResult(val winner: StoneColor?, val end: PlayEnd)
 
 /** What the bot knew before its move number [ply] (from 0), to go back to on undo. */
 @Serializable
-data class BotSnapshot(val ply: Int, val state: BotGameState)
+data class BotSnapshot(
+    val ply: Int,
+    val state: BotGameState,
+    val talk: BotTalk = BotTalk(),
+    val adaptive: AdaptState? = null,
+)
+
+/** Where the Taraguchi-10 negotiation stands; [T10State] has the rules. */
+@Serializable
+data class PlayT10(val decided: Int = 0, val option: Int? = null, val offers: List<Int> = emptyList()) {
+    fun pending(stones: Int): T10Step? = T10State(decided, option, offers.toMoves()).pending(stones)
+}
+
+internal fun List<Int>.toMoves(): List<Move> = map { Move(it % PLAY_SIZE, it / PLAY_SIZE) }
+internal fun Move.toCell(): Int = y * PLAY_SIZE + x
 
 /** One game against a bot, complete enough to go on with after the app was closed. */
 @Serializable
@@ -68,11 +92,16 @@ data class PlayGame(
     val humanBlack: Boolean,
     /** `y * 15 + x` of each stone in order. */
     val cells: List<Int> = emptyList(),
+    /** Set for [PlayOpening.TARAGUCHI10] and no other. */
+    val t10: PlayT10? = null,
     /** «Swap after move 1» is settled. */
     val swapDecided: Boolean = false,
     /** Moves after which the colours changed hands. */
     val swaps: List<Int> = emptyList(),
     val botState: BotGameState = BotGameState(),
+    val talk: BotTalk = BotTalk(),
+    /** Set for adaptive bots and no others. */
+    val adaptive: AdaptState? = null,
     val undoStack: List<BotSnapshot> = emptyList(),
     val hints: Int = 0,
     val undos: Int = 0,
@@ -80,7 +109,7 @@ data class PlayGame(
     /** It ended once and went on after an undo: the next end is no first result. */
     val endedOnce: Boolean = false,
 ) {
-    val moves: List<Move> get() = cells.map { Move(it % PLAY_SIZE, it / PLAY_SIZE) }
+    val moves: List<Move> get() = cells.toMoves()
 }
 
 /** A finished game. Never changed afterwards. */
@@ -103,6 +132,11 @@ data class PlayRecord(
     val cells: List<Int>,
     /** An undone end played to another one; the first record is the result that counts. */
     val continued: Boolean = false,
+    /** Stones shown in a blindfold game. */
+    val blind: Int? = null,
+    /** An adaptive bot's level at each of its moves, and the one its next game starts at. */
+    val adaptiveLevels: List<Int> = emptyList(),
+    val nextLevel: Int? = null,
 ) {
-    val moves: List<Move> get() = cells.map { Move(it % PLAY_SIZE, it / PLAY_SIZE) }
+    val moves: List<Move> get() = cells.toMoves()
 }
