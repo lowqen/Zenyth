@@ -178,6 +178,7 @@ internal class FakeSettings(initial: AppSettings) : SettingsRepository {
     override suspend fun set(id: String, raw: String) {
         writes += id to raw
         if (id == "multiPv") flow.update { it.copy(multiPv = raw.toInt()) }
+        if (id == "rule") flow.update { it.copy(rule = raw.toInt()) }
     }
 
     override suspend fun resetToDefaults() = Unit
