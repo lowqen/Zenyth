@@ -84,8 +84,9 @@ release brings over most of what Zenyth Web had and the app did not.
 * Installs over 0.16.0 with your settings, database and game files intact.
 * **0.16.0 cannot open a converted database.** Before updating, export any
   database you may want to take back to an older version.
-* A fresh install starts with a short setup and follows the phone's light or
-  dark theme. An update keeps the theme you had.
+* A fresh install starts with a short, newly drawn setup — welcome, language,
+  notifications — and follows the phone's light or dark theme. An update skips
+  the setup and keeps the theme you had.
 * The APK is about 2 MB larger than 0.16.0's.
 
 ### Licence and source

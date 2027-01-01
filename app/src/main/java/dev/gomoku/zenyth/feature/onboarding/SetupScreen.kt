@@ -12,13 +12,24 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -27,49 +38,66 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Inventory2
-import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.NotificationsActive
-import androidx.compose.material.icons.filled.OfflineBolt
-import androidx.compose.material.icons.outlined.Block
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import dev.gomoku.zenyth.core.designsystem.component.FilledTonalButton
-import dev.gomoku.zenyth.core.designsystem.component.RoundBackButton
-import dev.gomoku.zenyth.core.designsystem.component.ZenythMark
-import dev.gomoku.zenyth.core.designsystem.component.ZenythSheet
 import dev.gomoku.zenyth.core.designsystem.component.rememberCalmFling
 import dev.gomoku.zenyth.core.designsystem.component.rememberZenythHaptics
 import dev.gomoku.zenyth.core.designsystem.theme.LocalReducedMotion
@@ -82,23 +110,22 @@ import dev.gomoku.zenyth.core.i18n.tr
 import dev.gomoku.zenyth.data.prefs.UiPrefs
 
 /**
- * What the setup asks, in order. Two screens at most (decided 2026-10-31: the
- * eleven of the first plan were too many before the board): who the app is —
- * with the language in a corner of it — and, where Android asks for it, the
- * notification permission, the one thing that cannot wait for the user to
- * meet it. Theme, data and the tour stay where they are already found.
+ * What the setup asks, in order (redrawn 2027-01-01, at the user's request):
+ * the welcome, the language, and the notification permission with its reason.
+ * Theme, data and the tour stay where they are already found.
  */
-enum class SetupStep { Welcome, Notifications }
+enum class SetupStep { Welcome, Language, Notifications }
 
-/** Android 12 and below need no notification permission: the welcome alone. */
-fun setupSteps(sdk: Int = Build.VERSION.SDK_INT): List<SetupStep> = buildList {
-    add(SetupStep.Welcome)
-    if (sdk >= Build.VERSION_CODES.TIRAMISU) add(SetupStep.Notifications)
-}
+/**
+ * Android 12 and below have neither a language of the app's own
+ * ([AppLocales]) nor a notification permission to ask for: the welcome alone.
+ */
+fun setupSteps(sdk: Int = Build.VERSION.SDK_INT): List<SetupStep> =
+    if (sdk >= Build.VERSION_CODES.TIRAMISU) SetupStep.entries else listOf(SetupStep.Welcome)
 
 /**
  * The setup, holding the state: the step (in [stepPref], so a language change
- * or a closed app resumes there), the permission and the language sheet.
+ * or a closed app resumes there) and the permission.
  */
 @Composable
 fun SetupScreen(stepPref: UiPrefs.IntPref, onFinish: () -> Unit) {
@@ -117,7 +144,9 @@ fun SetupScreen(stepPref: UiPrefs.IntPref, onFinish: () -> Unit) {
     val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         notificationsOn = granted
         if (granted) {
+            // The last step, answered: nothing is left to press a button for.
             haptics.decided()
+            onFinish()
         } else {
             val activity = context.findActivity()
             blocked = activity != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
@@ -125,19 +154,16 @@ fun SetupScreen(stepPref: UiPrefs.IntPref, onFinish: () -> Unit) {
         }
     }
 
-    // Not saveable: choosing a language recreates the activity, and the welcome
-    // should then be seen in it, not the list again.
-    var choosingLanguage by remember { mutableStateOf(false) }
-
     BackHandler(enabled = index > 0) { stepPref.set(index - 1) }
+    DarkSystemIcons()
 
     SetupContent(
         steps = steps,
         index = index,
-        languageLabel = if (AppLocales.supported(context)) languageOnScreen() else null,
         notificationsOn = notificationsOn,
         notificationsBlocked = blocked,
-        onLanguage = { choosingLanguage = true },
+        // The language on screen already: leave the phone's setting in charge.
+        onLanguage = { language -> if (language != appLanguage()) AppLocales.set(context, language.tag) },
         onBack = { stepPref.set(index - 1) },
         onNext = { if (index < steps.lastIndex) stepPref.set(index + 1) else onFinish() },
         onAskNotifications = {
@@ -150,260 +176,336 @@ fun SetupScreen(stepPref: UiPrefs.IntPref, onFinish: () -> Unit) {
         // The last step: skipping it is starting.
         onSkipNotifications = onFinish,
     )
-
-    if (choosingLanguage) {
-        LanguageSheet(
-            current = AppLocales.current(context),
-            onChoose = { tag ->
-                choosingLanguage = false
-                if (tag != AppLocales.current(context)) AppLocales.set(context, tag)
-            },
-            onDismiss = { choosingLanguage = false },
-        )
-    }
 }
 
+private val AppLanguage.tag: String
+    get() = when (this) {
+        AppLanguage.KOREAN -> "ko"
+        AppLanguage.ENGLISH -> "en"
+        AppLanguage.CHINESE -> "zh"
+    }
+
+/*
+ * The setup's own colours: the sky is the same in the light and the dark
+ * theme, so what lies on it cannot follow the theme either.
+ */
+private val Ink = Color(0xFF242C4E)
+private val SoftInk = Color(0xFF343D63)
+private val Navy = Color(0xFF2C355C)
+private val Pale = Color(0x8CFFFFFF)
+
 /**
- * The setup as it looks, with nothing held: the top row (back, or the language
- * on the first step; the ring), the step sliding in, the button in the corner.
+ * The setup as it looks, with nothing held: the sky over the whole screen, the
+ * scene above and the words below — or side by side on a phone turned over.
  */
 @Composable
 internal fun SetupContent(
     steps: List<SetupStep>,
     index: Int,
-    languageLabel: String?,
     notificationsOn: Boolean,
     notificationsBlocked: Boolean,
-    onLanguage: () -> Unit,
+    onLanguage: (AppLanguage) -> Unit,
     onBack: () -> Unit,
     onNext: () -> Unit,
     onAskNotifications: () -> Unit,
     onSkipNotifications: () -> Unit,
 ) {
-    val reduced = LocalReducedMotion.current
     val step = steps[index]
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
-        Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-            Column(Modifier.fillMaxSize()) {
-                Row(
-                    Modifier.fillMaxWidth().height(72.dp).padding(horizontal = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(Modifier.weight(1f)) {
-                        when {
-                            index > 0 -> RoundBackButton(onBack)
-                            languageLabel != null -> LanguagePill(languageLabel, onLanguage)
-                        }
-                    }
-                    if (steps.size > 1) StepProgressRing(index + 1, steps.size)
-                }
-                AnimatedContent(
-                    targetState = index,
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
-                    transitionSpec = {
-                        if (reduced) {
-                            fadeIn(tween(MOTION_QUICK)) togetherWith fadeOut(tween(MOTION_QUICK))
-                        } else {
-                            // Forward comes in from the right, back from the left, a quarter width.
-                            val dir = if (targetState > initialState) 1 else -1
-                            (slideInHorizontally(tween(MOTION_PANEL * 2)) { dir * it / 4 } + fadeIn(tween(MOTION_PANEL))) togetherWith
-                                (slideOutHorizontally(tween(MOTION_PANEL * 2)) { -dir * it / 4 } + fadeOut(tween(MOTION_QUICK)))
-                        }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val sideways = maxWidth > maxHeight
+        val density = LocalDensity.current
+        // Larger words get some of the picture's room.
+        val fontScale = density.fontScale.coerceIn(1f, 1.6f)
+        val sceneWidth = if (sideways) maxWidth * 0.46f else maxWidth
+        val sceneHeight = if (sideways) maxHeight else maxHeight * SCENE_SHARE / fontScale
+        val unit: Dp = minOf(sceneWidth / SCENE_WIDTH, sceneHeight / SCENE_HEIGHT)
+        val box = with(density) {
+            SkyBox(
+                left = ((sceneWidth - unit * SCENE_WIDTH) / 2).toPx(),
+                top = if (sideways) ((maxHeight - unit * SCENE_HEIGHT) / 2).toPx() else 0f,
+                unit = unit.toPx(),
+            )
+        }
+
+        SkyBackground(step, box)
+        AnimatedContent(
+            targetState = index,
+            transitionSpec = stepTransition(LocalReducedMotion.current, share = 2),
+            label = "setupSky",
+        ) { i -> SkyScene(steps[i], box) }
+
+        Column(
+            Modifier
+                .align(if (sideways) Alignment.CenterEnd else Alignment.BottomCenter)
+                .then(
+                    if (sideways) {
+                        Modifier.fillMaxHeight().widthIn(max = maxWidth - sceneWidth)
+                            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical + WindowInsetsSides.End))
+                            .padding(top = 24.dp)
+                    } else {
+                        Modifier.height(maxHeight - unit * SCENE_HEIGHT)
+                            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
                     },
-                    label = "setupStep",
-                ) { i ->
-                    StepPage {
-                        when (steps[i]) {
-                            SetupStep.Welcome -> WelcomeStep()
-                            SetupStep.Notifications -> NotificationsStep(
-                                on = notificationsOn,
-                                blocked = notificationsBlocked,
-                                onAsk = onAskNotifications,
-                                onSkip = onSkipNotifications,
-                            )
-                        }
+                )
+                .widthIn(max = 480.dp)
+                .fillMaxWidth()
+                .padding(horizontal = 28.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            if (steps.size > 1) StepDots(steps.size, index)
+            AnimatedContent(
+                targetState = index,
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                transitionSpec = stepTransition(LocalReducedMotion.current, share = 4),
+                label = "setupWords",
+            ) { i ->
+                StepWords(centred = sideways) {
+                    when (steps[i]) {
+                        SetupStep.Welcome -> WelcomeWords()
+                        SetupStep.Language -> LanguageWords(onLanguage)
+                        SetupStep.Notifications -> NotificationsWords()
                     }
                 }
             }
-            OnboardingFab(
-                last = index == steps.lastIndex,
-                // The permission step waits for an answer (Mornye's); «건너뛰기» is one.
-                enabled = step != SetupStep.Notifications || notificationsOn,
-                onClick = onNext,
-                modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
+            val asking = step == SetupStep.Notifications && !notificationsOn
+            SetupButton(
+                when {
+                    asking && notificationsBlocked -> tr("설정에서 켜기", "Turn on in Settings", "在设置中开启")
+                    asking -> tr("알림 켜기", "Turn on notifications", "开启通知")
+                    index == 0 || index == steps.lastIndex -> tr("시작하기", "Get started", "开始使用")
+                    else -> tr("다음", "Next", "下一步")
+                },
+                onClick = if (asking) onAskNotifications else onNext,
+                modifier = Modifier.padding(top = 12.dp),
             )
+            AnimatedVisibility(
+                visible = asking,
+                enter = expandVertically(tween(MOTION_PANEL)) + fadeIn(tween(MOTION_PANEL)),
+                exit = shrinkVertically(tween(MOTION_QUICK)) + fadeOut(tween(MOTION_QUICK)),
+            ) {
+                TextButton(
+                    onClick = onSkipNotifications,
+                    modifier = Modifier.padding(top = 8.dp).heightIn(min = 48.dp),
+                    colors = ButtonDefaults.textButtonColors(contentColor = Ink),
+                ) {
+                    Text(
+                        tr("건너뛰기", "Skip", "跳过"),
+                        style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp, fontWeight = FontWeight.Bold),
+                    )
+                }
+            }
+            Spacer(Modifier.height(if (asking) 8.dp else 24.dp))
+        }
+
+        if (index > 0) {
+            IconButton(
+                onClick = onBack,
+                modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing).padding(start = 12.dp, top = 8.dp),
+            ) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr("뒤로", "Back", "返回"), tint = Ink)
+            }
         }
     }
 }
 
-/**
- * One step's page: centred when it is short, from the top and scrolling when
- * it is not (a large font, a phone on its side), with room at the bottom for
- * the button that floats there. At most 480dp wide on a tablet.
- */
+/** How much of the page's height the scene takes at the usual font size. */
+private const val SCENE_SHARE = 0.583f
+
+/** Forward comes in from the right, back from the left, by one [share]th of the width. */
+private fun stepTransition(
+    reduced: Boolean,
+    share: Int,
+): AnimatedContentTransitionScope<Int>.() -> ContentTransform = {
+    val change = if (reduced) {
+        fadeIn(tween(MOTION_QUICK)) togetherWith fadeOut(tween(MOTION_QUICK))
+    } else {
+        val dir = if (targetState > initialState) 1 else -1
+        (slideInHorizontally(tween(STEP_MILLIS)) { dir * it / share } + fadeIn(tween(STEP_MILLIS))) togetherWith
+            (slideOutHorizontally(tween(STEP_MILLIS)) { -dir * it / share } + fadeOut(tween(MOTION_PANEL)))
+    }
+    // The clouds reach past the scene's box.
+    change using SizeTransform(clip = false)
+}
+
+private const val STEP_MILLIS = 420
+
+/** The words of a step, scrolling when a large font needs more than the room there is. */
 @Composable
-private fun StepPage(content: @Composable ColumnScope.() -> Unit) {
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val minHeight = maxHeight
-        val scroll = rememberScrollState()
-        Column(
-            Modifier.fillMaxSize().verticalScroll(scroll, flingBehavior = rememberCalmFling()),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Column(
-                Modifier
-                    .heightIn(min = minHeight)
-                    .widthIn(max = 480.dp)
-                    .fillMaxWidth()
-                    .padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 96.dp),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally,
-                content = content,
-            )
-        }
-        MoreBelowFade(scroll)
+private fun StepWords(centred: Boolean, content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState(), flingBehavior = rememberCalmFling()),
+        verticalArrangement = if (centred) Arrangement.Center else Arrangement.Top,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Spacer(Modifier.height(28.dp))
+        content()
+        Spacer(Modifier.height(8.dp))
     }
 }
 
-/**
- * Mornye's first step (its mark, its name, a line) joined with its tour's
- * first page (three things the app does), so one screen says both.
- */
 @Composable
-private fun WelcomeStep() {
-    ZenythMark(Modifier.size(88.dp))
-    Spacer(Modifier.height(28.dp))
+private fun Title(text: String) {
     Text(
-        tr("Zenyth에 오신 것을\n환영합니다", "Welcome to Zenyth", "欢迎使用 Zenyth"),
-        style = welcomeTitleStyle(),
+        text,
+        modifier = Modifier.semantics { heading() },
+        style = MaterialTheme.typography.headlineMedium.copy(
+            fontSize = 33.sp,
+            lineHeight = 40.sp,
+            fontWeight = FontWeight.ExtraBold,
+            letterSpacing = (-0.02).em,
+            lineBreak = LineBreak.Heading,
+        ),
+        color = Ink,
         textAlign = TextAlign.Center,
     )
-    Spacer(Modifier.height(16.dp))
+}
+
+@Composable
+private fun Body(text: String) {
     Text(
+        text,
+        modifier = Modifier.padding(top = 12.dp),
+        style = MaterialTheme.typography.bodyLarge.copy(
+            fontSize = 16.sp,
+            lineHeight = 24.sp,
+            fontWeight = FontWeight.Medium,
+            lineBreak = LineBreak.Heading,
+        ),
+        color = SoftInk,
+        textAlign = TextAlign.Center,
+    )
+}
+
+@Composable
+private fun WelcomeWords() {
+    Title(tr("Zenyth에\n잘 오셨습니다", "Welcome\nto Zenyth", "欢迎使用\nZenyth"))
+    Body(
         tr(
             "폰 안에서 도는 진짜 오목 · 렌주 엔진",
             "A real gomoku & renju engine, on your phone",
             "在手机里运行的真正五子棋 · 连珠引擎",
         ),
-        style = stepBodyStyle(),
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        textAlign = TextAlign.Center,
     )
-    Spacer(Modifier.height(36.dp))
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        FeatureRow(
-            Icons.Filled.OfflineBolt,
-            tr(
-                "엔진이 폰 안에서 돌아 서버 · 계정 · 인터넷 없이 동작합니다",
-                "The engine runs on the phone — no server, account or internet",
-                "引擎在手机里运行，无需服务器、账号或网络",
-            ),
-        )
-        FeatureRow(
-            Icons.Outlined.Block,
-            tr(
-                "렌주 금수(삼삼 · 사사 · 장련)를 엔진이 직접 판정합니다",
-                "The engine itself judges renju fouls: 3-3, 4-4 and overlines",
-                "连珠禁手（三三 · 四四 · 长连）由引擎直接判定",
-            ),
-        )
-        FeatureRow(
-            Icons.Filled.Inventory2,
-            tr(
-                "엔진이 배운 국면을 남겨 두고 다음에 이어 씁니다",
-                "What the engine learns is kept for next time",
-                "引擎学到的局面会保存下来，下次接着用",
-            ),
-        )
-    }
 }
 
-/**
- * The permission, asked with its reason on screen — it used to be Android's
- * bare window as the app opened. Granted, the two buttons give way to a card
- * that says so.
- */
 @Composable
-private fun NotificationsStep(on: Boolean, blocked: Boolean, onAsk: () -> Unit, onSkip: () -> Unit) {
-    HeroIcon(Icons.Filled.Notifications)
-    Spacer(Modifier.height(28.dp))
-    Text(
-        tr("알림 켜기", "Turn on notifications", "开启通知"),
-        style = stepTitleStyle(),
-        textAlign = TextAlign.Center,
+private fun LanguageWords(onLanguage: (AppLanguage) -> Unit) {
+    Title(tr("언어를 고르세요", "Choose a language", "选择语言"))
+    Body(tr("나중에 설정에서 바꿀 수 있습니다", "You can change it later in Settings", "之后可以在设置中更改"))
+    val choices = listOf(
+        AppLanguage.KOREAN to "한국어",
+        AppLanguage.ENGLISH to "English",
+        AppLanguage.CHINESE to "中文",
     )
-    Spacer(Modifier.height(16.dp))
-    Text(
-        tr(
-            "앱을 나가도 분석이 이어지는 동안 알림에 엔진 상태가 보입니다. 기보 데이터를 만드는 진행도 알림으로 볼 수 있습니다",
-            "While an analysis goes on with the app in the background, the engine's state shows in a notification — as does the progress of building game data",
-            "应用在后台继续分析时，通知中会显示引擎状态；生成棋谱数据的进度也会显示在通知里",
-        ),
-        style = stepBodyStyle(),
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        textAlign = TextAlign.Center,
-    )
-    Spacer(Modifier.height(32.dp))
-    AnimatedContent(
-        targetState = on,
-        transitionSpec = { fadeIn(tween(MOTION_PANEL)) togetherWith fadeOut(tween(MOTION_QUICK)) using SizeTransform(clip = false) },
-        contentAlignment = Alignment.Center,
-        label = "notificationsAnswer",
-    ) { granted ->
-        if (granted) {
-            DoneCard(tr("알림이 켜졌습니다!", "Notifications are on!", "通知已开启！"))
-        } else {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilledTonalButton(onClick = onAsk) {
-                    Icon(Icons.Filled.NotificationsActive, contentDescription = null, modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.width(10.dp))
-                    Text(
-                        if (blocked) tr("설정에서 켜기", "Turn on in Settings", "在设置中开启")
-                        else tr("알림 켜기", "Turn on", "开启通知"),
-                    )
-                }
-                TextButton(onClick = onSkip) { Text(tr("건너뛰기", "Skip", "跳过")) }
+    val shown = appLanguage()
+    val group = Modifier.padding(top = 26.dp).fillMaxWidth().selectableGroup()
+    // Side by side while the names fit.
+    if (LocalDensity.current.fontScale <= 1.5f) {
+        Row(group, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            choices.forEach { (language, name) ->
+                LanguageChip(name, language == shown, { onLanguage(language) }, Modifier.weight(1f))
+            }
+        }
+    } else {
+        Column(group, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            choices.forEach { (language, name) ->
+                LanguageChip(name, language == shown, { onLanguage(language) }, Modifier.fillMaxWidth())
             }
         }
     }
 }
 
-/** The language list in a sheet, as Settings ▸ 언어 has it. */
 @Composable
-private fun LanguageSheet(current: String, onChoose: (String) -> Unit, onDismiss: () -> Unit) {
-    ZenythSheet(
-        title = tr("언어 선택", "Language", "选择语言"),
-        onDismiss = onDismiss,
-        confirm = { TextButton(onClick = onDismiss) { Text(tr("닫기", "Close", "关闭")) } },
+private fun LanguageChip(name: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier) {
+    Surface(
+        selected = selected,
+        onClick = onClick,
+        modifier = modifier.heightIn(min = 54.dp).semantics { role = Role.RadioButton },
+        shape = CircleShape,
+        color = if (selected) Navy else Pale,
+        contentColor = if (selected) Color.White else Ink,
     ) {
-        LanguageList(current, onChoose)
-    }
-}
-
-/** The sheet's body, apart so it can be drawn on its own. */
-@Composable
-internal fun LanguageList(current: String, onChoose: (String) -> Unit) {
-    Text(
-        tr(
-            "앱에서 쓸 언어를 고르세요. 나중에 설정에서 바꿀 수 있습니다",
-            "Choose the app's language. You can change it later in Settings",
-            "选择应用使用的语言。之后可在设置中更改",
-        ),
-        style = MaterialTheme.typography.bodyMedium.copy(lineBreak = WordBreaks),
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-    Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        AppLocales.choices().forEach { choice ->
-            LanguageRow(choice, selected = choice.tag == current, onClick = { onChoose(choice.tag) })
+        Box(Modifier.padding(horizontal = 8.dp, vertical = 10.dp), contentAlignment = Alignment.Center) {
+            Text(name, style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp, fontWeight = FontWeight.Bold), maxLines = 1)
         }
     }
 }
 
-/** The pill's word: the language the app is showing, whichever way it got there. */
-private fun languageOnScreen(): String = when (appLanguage()) {
-    AppLanguage.KOREAN -> "한국어"
-    AppLanguage.ENGLISH -> "English"
-    AppLanguage.CHINESE -> "中文"
+/** The permission, asked with its reason on screen rather than by Android's bare window. */
+@Composable
+private fun NotificationsWords() {
+    Title(tr("나가 있어도\n분석은 이어집니다", "Analysis goes on\nwhile you're away", "离开应用\n分析仍会继续"))
+    Body(
+        tr(
+            "그동안 엔진 상태를 알림으로 보여 드립니다",
+            "A notification shows the engine's state meanwhile",
+            "期间会用通知显示引擎状态",
+        ),
+    )
+}
+
+@Composable
+private fun SetupButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Surface(
+        onClick = onClick,
+        modifier = modifier.fillMaxWidth().heightIn(min = 58.dp).semantics { role = Role.Button },
+        shape = CircleShape,
+        color = Navy,
+        contentColor = Color.White,
+        shadowElevation = 8.dp,
+    ) {
+        Box(Modifier.padding(horizontal = 20.dp, vertical = 12.dp), contentAlignment = Alignment.Center) {
+            Text(
+                text,
+                style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp, fontWeight = FontWeight.Bold),
+                textAlign = TextAlign.Center,
+            )
+        }
+    }
+}
+
+/** Which step: a dot each, the current one stretched into a pill. TalkBack hears it once. */
+@Composable
+private fun StepDots(count: Int, current: Int) {
+    val said = tr("${count}단계 중 ${current + 1}단계", "Step ${current + 1} of $count", "第 ${current + 1} 步，共 $count 步")
+    val reduced = LocalReducedMotion.current
+    Row(
+        Modifier.semantics(mergeDescendants = true) { contentDescription = said },
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        repeat(count) { i ->
+            val width by animateDpAsState(
+                targetValue = if (i == current) 32.dp else 9.dp,
+                animationSpec = if (reduced) snap() else spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessMediumLow),
+                label = "stepDot",
+            )
+            val color by animateColorAsState(if (i == current) Navy else Color.White.copy(alpha = 0.75f), label = "stepDotColor")
+            Box(Modifier.size(width, 9.dp).clip(CircleShape).background(color))
+        }
+    }
+}
+
+/**
+ * Dark clock and battery over the pale sky, whatever the theme; the theme's own
+ * choice again when the setup is gone. Keyed on the theme because the activity
+ * sets the bars anew when that changes, just before this runs.
+ */
+@Composable
+private fun DarkSystemIcons() {
+    val view = LocalView.current
+    val lightTheme by rememberUpdatedState(MaterialTheme.colorScheme.surface.luminance() > 0.5f)
+    val window = remember(view) { view.context.findActivity()?.window } ?: return
+    val bars = remember(view) { WindowCompat.getInsetsController(window, view) }
+    LaunchedEffect(lightTheme) {
+        bars.isAppearanceLightStatusBars = true
+        bars.isAppearanceLightNavigationBars = true
+    }
+    DisposableEffect(bars) {
+        onDispose {
+            bars.isAppearanceLightStatusBars = lightTheme
+            bars.isAppearanceLightNavigationBars = lightTheme
+        }
+    }
 }
 
 private fun notificationsAllowed(context: Context): Boolean =

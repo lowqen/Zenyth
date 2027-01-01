@@ -31,11 +31,15 @@ class OnboardingTest {
         assertThat(Onboarding.needsSetup(Onboarding.UNDECIDED)).isFalse()
     }
 
-    /** Android 13 asks for the notification permission; below it there is nothing to ask. */
+    /**
+     * Android 13 brought both the app's own language and the notification
+     * permission; below it there is nothing to ask.
+     */
     @Test
-    fun twoScreensAtMost() {
-        assertThat(setupSteps(sdk = 35)).containsExactly(SetupStep.Welcome, SetupStep.Notifications).inOrder()
-        assertThat(setupSteps(sdk = 33)).containsExactly(SetupStep.Welcome, SetupStep.Notifications).inOrder()
+    fun threeStepsOrTheWelcomeAlone() {
+        val all = listOf(SetupStep.Welcome, SetupStep.Language, SetupStep.Notifications)
+        assertThat(setupSteps(sdk = 35)).containsExactlyElementsIn(all).inOrder()
+        assertThat(setupSteps(sdk = 33)).containsExactlyElementsIn(all).inOrder()
         assertThat(setupSteps(sdk = 32)).containsExactly(SetupStep.Welcome)
         assertThat(setupSteps(sdk = 26)).containsExactly(SetupStep.Welcome)
     }

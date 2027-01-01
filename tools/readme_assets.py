@@ -164,11 +164,15 @@ def showcase(theme):
     pw, ph = 822, 1542               # the board goldens' size; the others are fitted into it
     frames = []
     for name in SCREENS:
-        im = Image.open(os.path.join(SHOTS, f"{name}_{theme}_100.png")).convert("RGB")
+        # The setup's sky is one picture for both themes.
+        sky = name == "setup_welcome"
+        im = Image.open(os.path.join(SHOTS, f"{name}_100.png" if sky else f"{name}_{theme}_100.png")).convert("RGB")
         bg = im.getpixel((2, 2))
         s = min(pw / im.width, ph / im.height)
         im = im.resize((round(im.width * s), round(im.height * s)), Image.LANCZOS)
         canvas = Image.new("RGB", (pw, ph), bg)
+        if sky:                      # a gradient: carry its edge outwards
+            canvas.paste(im.crop((0, 0, 1, im.height)).resize((pw, im.height)), (0, 0))
         canvas.paste(im, ((pw - im.width) // 2, 0))
         frames.append(canvas)
     scale = 0.5
