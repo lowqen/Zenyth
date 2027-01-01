@@ -4,22 +4,25 @@
 # Recorded by perf-baseline run 41054250947, in which EngineIoEquivalenceTest held the
 # code to the frozen pre-Phase-2 parser and aggregator line for line.
 # A change here is a change in how the app reads the engine: never re-record to pass.
+# 2027-01-01: nine `parse` hashes changed on purpose. Rapfi prints a space after FORBID
+# and the parser lost every cell to it; a line-by-line diff of both parsers over these
+# streams showed no other line changed.
 
-parse corpus size=15 flipY=false a92c00e7b556f136009625d203956da74ddf603e03e820217eb1ef93953ec2f0 126
-parse corpus size=15 flipY=true 3f50637429511497f11fbf77496bf60db47a0afbf17f68020639b84ba55f78c3 126
-parse corpus size=20 flipY=false a92c00e7b556f136009625d203956da74ddf603e03e820217eb1ef93953ec2f0 126
+parse corpus size=15 flipY=false 4c1915c1af2dc649045f300badc312e1b4a73f074fc6702e216cd806d486124c 126
+parse corpus size=15 flipY=true 3ef706d914460cf7cb971095fc9273b750c05cda119648f3993d61b1a0b39547 126
+parse corpus size=20 flipY=false 4c1915c1af2dc649045f300badc312e1b4a73f074fc6702e216cd806d486124c 126
 parse search size=15 flipY=false f1801c4eb878207328c80cb2273d55b1a93c82e3410f14fbe2f4440b056f04cc 2341
 parse search size=15 flipY=true 3844a321d23c0c538b7b7e1b117d670082bcef40d4eb6c0abfe9ad2a449cf606 2341
 parse search size=20 flipY=false f1801c4eb878207328c80cb2273d55b1a93c82e3410f14fbe2f4440b056f04cc 2341
 parse search-1pv size=15 flipY=false 319522eb9794fca297a1d74f7fae883dd9b8c090c7294caf3f5a92715ec82505 529
 parse search-1pv size=15 flipY=true e2c0cd6db7e06ada652f69df8027604aace158d018f828e00152ec64026fe6b9 529
 parse search-1pv size=20 flipY=false 319522eb9794fca297a1d74f7fae883dd9b8c090c7294caf3f5a92715ec82505 529
-parse fuzz size=15 flipY=false b4dfce75e15006e07e28fe2d446a82ceacac78af6e3cf9fb3ee9b709d79f7b63 30000
-parse fuzz size=15 flipY=true 021ef90f9446011518394c66301faddd4a0a0095b22a74a96e1dc538b2e17551 30000
-parse fuzz size=20 flipY=false b4dfce75e15006e07e28fe2d446a82ceacac78af6e3cf9fb3ee9b709d79f7b63 30000
-parse mutated size=15 flipY=false 02642b81724721aebb8a74b48135b37a65f1b63c172f45096844bb6684cd9080 30000
-parse mutated size=15 flipY=true d3912d0d89128113e10fc5daba8257bef053371c183ab119a21eaa5a5cbd9b8c 30000
-parse mutated size=20 flipY=false 02642b81724721aebb8a74b48135b37a65f1b63c172f45096844bb6684cd9080 30000
+parse fuzz size=15 flipY=false 79a8ca00f8dbd50c630ee24114f6a4c1b86f0efae9be49040cae8b6f45b25712 30000
+parse fuzz size=15 flipY=true 2bb0ba7fa088f621eb09365f1d2556c46cfd270cc6a9f71b9a6556e698f273ba 30000
+parse fuzz size=20 flipY=false 79a8ca00f8dbd50c630ee24114f6a4c1b86f0efae9be49040cae8b6f45b25712 30000
+parse mutated size=15 flipY=false 4044dbb59776d6e91ff14254e49bd28cbc58d8dd20abd292e2ba771345a44ac0 30000
+parse mutated size=15 flipY=true 29e47a25163d6e6d5d4b02812aee49affaf2a5fff48b3d50372b76de7798fd02 30000
+parse mutated size=20 flipY=false 4044dbb59776d6e91ff14254e49bd28cbc58d8dd20abd292e2ba771345a44ac0 30000
 aggregate corpus BLACK 42473c5d5dcdf6297b4db267bdc86cb8e0a6186c8381c90a28fbf1a6cf87b796 128
 aggregate corpus WHITE e01964255fafaf33ec8b3bca9fe7627ff96f50471a8eb6a3fa05ecaadfad3cac 128
 aggregate search BLACK 91569c656745ac7c58c9b572ecb6525a18addd895cf80d449c2f3ec5dc725416 2343

@@ -354,9 +354,13 @@ object ResponseParser {
         return EngineResponse.Capability(key, value, raw)
     }
 
-    /** `FORBID` + groups of "yyxx" (2-digit row, 2-digit col) until '.'. */
+    /**
+     * `FORBID`, a space, then groups of "yyxx" (2-digit row, 2-digit col) until '.'.
+     * Rapfi prints the space; until 0.17 it was read as part of the first group, so no
+     * forbidden point ever reached the app.
+     */
     private fun parseForbid(line: String, coord: CoordMapper, raw: String): EngineResponse {
-        val body = line.drop(6)
+        val body = line.drop(6).trimStart()
         val cells = ArrayList<Move>()
         var i = 0
         while (i + 4 <= body.length && body[i] != '.') {

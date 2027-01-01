@@ -64,9 +64,10 @@ class ResponseParserTest {
         val best = ResponseParser.parse("MESSAGE REALTIME BEST 7,7", coord) as EngineResponse.RealtimeBest
         assertThat(best.move).isEqualTo(Move(x = 7, y = 7))
 
-        // FORBID + "yyxx"* + '.': 0707 -> (7,7), 0810 -> row8,col10 -> Move(10,8)
-        val forbid = ResponseParser.parse("FORBID07070810.", coord) as EngineResponse.Forbid
-        assertThat(forbid.cells).containsExactly(Move(x = 7, y = 7), Move(x = 10, y = 8)).inOrder()
+        // "yyxx"* + '.': 0605 -> row 6, col 5 -> Move(5, 6). As Rapfi 0.45.3 prints it, space included.
+        val forbid = ResponseParser.parse("FORBID 06050006.", coord) as EngineResponse.Forbid
+        assertThat(forbid.cells).containsExactly(Move(x = 5, y = 6), Move(x = 6, y = 0)).inOrder()
+        assertThat((ResponseParser.parse("FORBID .", coord) as EngineResponse.Forbid).cells).isEmpty()
     }
 
     @Test
