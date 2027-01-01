@@ -750,8 +750,8 @@ class GameRepositoryImpl @Inject constructor(
         }
         val side = _state.value.computerSide.label
         val note = when {
-            swap && byEngine -> tr("컴퓨터가 색을 바꿨습니다 · $side", "The computer swapped · $side", "计算机交换了执子 · $side")
-            swap -> tr("색을 바꿨습니다 · $side", "Swapped · $side", "已交换执子 · $side")
+            swap && byEngine -> tr("$side · 컴퓨터가 색을 바꿨습니다", "$side · the computer swapped", "$side · 计算机交换了执子")
+            swap -> tr("$side · 색을 바꿨습니다", "$side · swapped", "$side · 已交换执子")
             !byEngine -> null
             option == 2 -> tr("컴퓨터가 5수 후보 열 개를 냅니다", "The computer offers ten fifth moves", "计算机提供十个第5手候选点")
             else -> tr("컴퓨터가 색을 그대로 둡니다", "The computer keeps the colours", "计算机选择不交换")
