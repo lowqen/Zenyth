@@ -2,6 +2,7 @@ package dev.gomoku.zenyth.data.library
 
 import dev.gomoku.zenyth.domain.library.LibraryEntries
 import dev.gomoku.zenyth.domain.library.LibraryEntry
+import dev.gomoku.zenyth.domain.library.LibraryFileNames
 import dev.gomoku.zenyth.domain.library.Reconciler
 
 /**
@@ -28,7 +29,8 @@ object LibrarySync {
         val manifest = source.readManifest()
         val files = source.list()
         val base = manifest.entries.ifEmpty { previous }
-        val r = Reconciler.reconcile(base, files, { source.fingerprint(it) }, takenIds, now)
+        val isItem = if (source.kind == SourceKind.APP) LibraryFileNames::isAppFileName else LibraryFileNames::isDbFileName
+        val r = Reconciler.reconcile(base, files, { source.fingerprint(it) }, takenIds, now, isItem)
 
         val before = now - LibraryEntries.TRASH_DAYS * LibraryEntries.DAY_MS
         val (expired, kept) = r.entries.partition { (it.trashedAt ?: Long.MAX_VALUE) < before }

@@ -1,0 +1,1539 @@
+diff --git a/Rapfi/CMakeLists.txt b/Rapfi/CMakeLists.txt
+index 5c282a6..7bbacb0 100644
+--- a/Rapfi/CMakeLists.txt
++++ b/Rapfi/CMakeLists.txt
+@@ -179,6 +179,7 @@ set(CORE_SOURCES
+     database/dbutils.cpp
+     database/renlib.cpp
+     database/yxdbstorage.cpp
++    database/zdbstorage.cpp
+ 
+     eval/classicalpolicy.cpp
+     eval/eval.cpp
+@@ -263,6 +264,8 @@ set(HEADERS
+     database/parallelwalk.h
+     database/renlib.h
+     database/yxdbstorage.h
++    database/zdb.hpp
++    database/zdbstorage.h
+ 
+     eval/classicalpolicy.h
+     eval/eval.h
+@@ -339,8 +342,9 @@ set_target_properties(rapfi PROPERTIES OUTPUT_NAME "pbrain-rapfi")
+ add_subdirectory(external/cpptoml)
+ add_subdirectory(external/cxxopts)
+ add_subdirectory(external/lz4)
++add_subdirectory(external/zstd)
+ add_subdirectory(external/simde)
+-target_link_libraries(rapfi_options INTERFACE cpptoml cxxopts lz4 simde)
++target_link_libraries(rapfi_options INTERFACE cpptoml cxxopts lz4 simde zstd)
+ if(NOT NO_COMMAND_MODULES)
+     add_subdirectory(external/flat.hpp)
+     add_subdirectory(external/zip)
+diff --git a/Rapfi/command/gomocup.cpp b/Rapfi/command/gomocup.cpp
+index 3d2489c..eb543f0 100644
+--- a/Rapfi/command/gomocup.cpp
++++ b/Rapfi/command/gomocup.cpp
+@@ -20,6 +20,7 @@
+ #include "../core/iohelper.h"
+ #include "../core/utils.h"
+ #include "../database/dbconfig.h"
++#include "../database/zdbstorage.h"
+ #include "../eval/eval.h"
+ #include "../eval/evalconfig.h"
+ #include "../eval/evaluator.h"
+@@ -518,6 +519,19 @@ void setDatabase()
+     }
+ }
+ 
++/// YXEXPORTDATABASE <path>: writes the attached database as a yixindb file.
++void exportDatabase()
++{
++    auto path = readPathFromInput();
++    if (path.empty() || !Search::Engine.dbStorage())
++        return;
++    auto startTime = now();
++    if (Database::exportYixinDatabase(*Search::Engine.dbStorage(), path))
++        MESSAGEL("Exported database file using " << (now() - startTime) << " ms.");
++    else
++        ERRORL("Failed to export the database to " << pathToConsoleString(path));
++}
++
+ void restart(bool clearMemory)
+ {
+     board->newGame(options.rule);
+@@ -959,6 +973,7 @@ bool runProtocol()
+     else if (cmd == "YXHASHDUMP")          dumpHash();
+     else if (cmd == "YXHASHLOAD")          loadHash();
+     else if (cmd == "YXSETDATABASE")       setDatabase();
++    else if (cmd == "YXEXPORTDATABASE")    exportDatabase();
+     else if (cmd == "YXDBTOTXTALL")        { auto ctx = dbCommandContext(); databaseToTxt(ctx, false); }
+     else if (cmd == "YXDBTOTXT")           { auto ctx = dbCommandContext(); databaseToTxt(ctx, true); }
+     else if (cmd == "YXLIBTODB")           { auto ctx = dbCommandContext(); libToDatabase(ctx); }
+diff --git a/Rapfi/config.cpp b/Rapfi/config.cpp
+index 355e8aa..163f629 100644
+--- a/Rapfi/config.cpp
++++ b/Rapfi/config.cpp
+@@ -654,7 +654,7 @@ void Config::readDatabase(const cpptoml::table &t, PendingConfig &pending)
+         t.get_as<int>("legacy_file_code_page").value_or(cfg.legacyFileCodePage);
+     cfg.factoryEnabled = false;
+ 
+-    if (cfg.type == "yixindb") {
++    if (cfg.type == "yixindb" || cfg.type == "zdb") {
+         if (cfg.url.empty())
+             cfg.url = "rapfi.db";
+ 
+diff --git a/Rapfi/database/dbconfig.cpp b/Rapfi/database/dbconfig.cpp
+index 16a38ac..6c1fdc8 100644
+--- a/Rapfi/database/dbconfig.cpp
++++ b/Rapfi/database/dbconfig.cpp
+@@ -21,6 +21,7 @@
+ #include "../core/iohelper.h"
+ #include "../core/utils.h"
+ #include "yxdbstorage.h"
++#include "zdbstorage.h"
+ 
+ #include <filesystem>
+ 
+@@ -30,8 +31,12 @@ DatabaseConfig DatabaseCfg;
+ 
+ std::unique_ptr<DBStorage> openDBStorage(const DatabaseConfig &cfg, std::string utf8URL)
+ {
++    auto dbPath = std::filesystem::u8path(utf8URL.empty() ? cfg.url : utf8URL);
++    // The name picks the format: *.zdb is ZDB, anything else stays a yixindb file that other
++    // programs can read. No config change, so the packed weights stay the same file.
++    if (cfg.type == "zdb" || dbPath.extension() == ".zdb")
++        return std::make_unique<ZDBStorage>(dbPath, cfg.yixindb.saveOnClose);
+     if (cfg.type == "yixindb") {
+-        auto dbPath = std::filesystem::u8path(utf8URL.empty() ? cfg.url : utf8URL);
+         return std::make_unique<YXDBStorage>(dbPath,
+                                              cfg.yixindb.compressedSave,
+                                              cfg.yixindb.saveOnClose,
+diff --git a/Rapfi/database/zdb.hpp b/Rapfi/database/zdb.hpp
+new file mode 100644
+index 0000000..e3ae6ad
+--- /dev/null
++++ b/Rapfi/database/zdb.hpp
+@@ -0,0 +1,715 @@
++// ZDB: 국면 트리 + 부모 예측 + zstd 블록으로 된 엔진 DB 저장소. 설계는 docs/db-새형식-설계.md.
++// 의존은 zstd(단일 스레드)와 그 안의 xxhash 뿐이다. 예외를 던지지 않고 결과 코드로 알린다. 동시 접근은 부르는 쪽이 잠근다.
++#pragma once
++#include <algorithm>
++#include <cstdint>
++#include <cstdlib>
++#include <cstring>
++#include <map>
++#include <string>
++#include <unordered_map>
++#include <unordered_set>
++#include <utility>
++#include <vector>
++#include <zstd.h>
++#include "common/xxhash.h"
++#ifdef __wasm_simd128__
++#include <wasm_simd128.h>
++#endif
++
++namespace zdb {
++using u8 = uint8_t; using u16 = uint16_t; using u32 = uint32_t; using u64 = uint64_t; using i16 = int16_t;
++using Bytes = std::vector<u8>;
++
++constexpr u32 FileMagic = 0x3142445a, JournalMagic = 0x314a445a, BatchMagic = 0x4b4c424a;
++constexpr int BlockNodes = 65536, MaxDepth = 260, Streams = 11, HeaderSize = 56;
++constexpr u8 Win = 119, Loss = 108, Ghost = 7;  // Ghost: 지웠지만 자식이 남아 자리만 지키는 국면
++
++struct Rec {
++    u8 label = 0, len = 0;  // len: 기록 바이트 수(0 빈 기록, 5 보통). Ghost 는 색인에 없다
++    i16 value = 0, depth = 0;
++    bool blank() const { return !value && !depth; }
++};
++
++// ── 대칭과 해시 ─────────────────────────────────────────────────
++struct Vec { alignas(16) u64 h[8]; };
++struct Tables {
++    Vec stone[16][2][256];
++    u8 cell[16][8][256];
++    u8 comp[8][8], inv[8];
++    static void tx(int t, int x, int y, int s, int &a, int &b) {
++        switch (t) {
++        case 1: a = y, b = s - x; break;
++        case 2: a = s - x, b = s - y; break;
++        case 3: a = s - y, b = x; break;
++        case 4: a = x, b = s - y; break;
++        case 5: a = s - x, b = y; break;
++        case 6: a = y, b = x; break;
++        case 7: a = s - y, b = s - x; break;
++        default: a = x, b = y;
++        }
++    }
++    Tables() {
++        u64 z[2][256], s = 0x243f6a8885a308d3ull;
++        for (auto &r : z)
++            for (auto &v : r) s += 0x9e3779b97f4a7c15ull, v = XXH64(&s, 8, 0x13198a2e03707344ull);
++        for (int w = 0; w < 16; w++)
++            for (int t = 0; t < 8; t++)
++                for (int p = 0; p < 256; p++) {
++                    int a = 0, b = 0;
++                    if ((p >> 4) <= w && (p & 15) <= w) tx(t, p >> 4, p & 15, w, a, b);
++                    cell[w][t][p] = u8(a << 4 | b);
++                    for (int c = 0; c < 2; c++) stone[w][c][p].h[t] = z[c][a << 4 | b];
++                }
++        for (int a = 0; a < 8; a++)
++            for (int b = 0; b < 8; b++)
++                for (int k = 0; k < 8; k++)
++                    if (cell[14][k][18] == cell[14][a][cell[14][b][18]]) {
++                        comp[a][b] = u8(k);
++                        if (k == 0) inv[a] = u8(b);
++                    }
++    }
++};
++inline const Tables &tables() { static const Tables t; return t; }
++
++inline void flip(Vec &v, int color, int cell, int s) {
++    const u64 *z = tables().stone[s][color][cell].h;
++#ifdef __wasm_simd128__
++    for (int i = 0; i < 8; i += 2) wasm_v128_store(v.h + i, wasm_v128_xor(wasm_v128_load(v.h + i), wasm_v128_load(z + i)));
++#else
++    for (int i = 0; i < 8; i++) v.h[i] ^= z[i];
++#endif
++}
++inline int argMin(const Vec &v) { int m = 0; for (int i = 1; i < 8; i++) if (v.h[i] < v.h[m]) m = i; return m; }
++inline u64 minOf(const Vec &v) { u64 m = v.h[0]; for (int i = 1; i < 8; i++) m = v.h[i] < m ? v.h[i] : m; return m; }
++/// 8대칭의 최솟값은 작은 쪽에 몰리므로 반드시 한 번 더 섞는다.
++inline u64 mix(u64 h, int rule, int s) {
++    h ^= 0x9e3779b97f4a7c15ull * u64(rule * 32 + s + 1);
++    h *= 0xbf58476d1ce4e5b9ull; h ^= h >> 32; h *= 0x94d049bb133111ebull;
++    return h ^ h >> 29;
++}
++
++/// 보통 국면(정사각 16줄 이하 · 흑백이 번갈아 둔 돌 수). 돌은 (x<<4)|y, 흑 먼저.
++struct Pos {
++    u8 rule = 0, s = 0;  // s = 줄 수 - 1
++    u16 n = 0;
++    u8 st[256];
++    int black() const { return (n + 1) / 2; }
++    int colorOf(int i) const { return i >= black(); }
++    Vec vec() const { Vec v; memset(&v, 0, 64); for (int i = 0; i < n; i++) flip(v, colorOf(i), st[i], s); return v; }
++};
++/// yixindb 키 바이트 → Pos. 보통 국면이 아니면 false(그대로 «따로 두는 표»에 넣는다).
++inline bool parseKey(const u8 *k, size_t len, Pos &p) {
++    if (len < 3 || ((len - 3) & 1) || k[0] > 0x1f || k[1] != k[2] || !k[1] || k[1] > 16) return false;
++    size_t n = (len - 3) / 2;
++    if (n > size_t(k[1]) * k[1] || n > 255) return false;
++    p.rule = k[0] & 15, p.s = k[1] - 1, p.n = u16(n);
++    for (size_t i = 0; i < n; i++) {
++        if (k[3 + 2 * i] > p.s || k[4 + 2 * i] > p.s) return false;
++        p.st[i] = u8(k[3 + 2 * i] << 4 | k[4 + 2 * i]);
++    }
++    return true;
++}
++inline Rec parseRec(const u8 *r, size_t len) {
++    Rec x; x.len = u8(len > 5 ? 5 : len);
++    if (len) x.label = r[0];
++    if (len >= 3) memcpy(&x.value, r + 1, 2);
++    if (len >= 5) memcpy(&x.depth, r + 3, 2);
++    return x;
++}
++inline void putRec(std::string &o, const Rec &r) {
++    char b[5]; b[0] = char(r.label); memcpy(b + 1, &r.value, 2); memcpy(b + 3, &r.depth, 2); o.append(b, r.len);
++}
++
++// ── 색인: 국면마다 12바이트 ──────────────────────────────────────
++struct Slot { u32 a, b, c; };
++struct Table {
++    Slot *t = nullptr; u32 cap = 0, n = 0;
++    Table() = default; Table(const Table &) = delete; Table &operator=(const Table &) = delete;
++    ~Table() { free(t); }
++    bool init(u64 want) {
++        free(t); u64 c = want + 1024; cap = 0, n = 0; t = nullptr;
++        if (c > 0xfffffff0ull / 12) return false;
++        t = (Slot *)calloc(size_t(c), 12); if (t) cap = u32(c);
++        return t != nullptr;
++    }
++    bool full() const { return n >= cap - cap / 12; }
++    u32 home(u64 h) const { return u32((u64(u32(h >> 32)) * cap) >> 32); }
++    Slot *find(u64 h, bool &hit) const {
++        u32 i = home(h), a = u32(h), b = u32(h >> 32) << 16;
++        for (;; i = i + 1 == cap ? 0 : i + 1) {
++            Slot &s = t[i];
++            if (!(s.b & 1)) { hit = false; return &s; }
++            if (s.a == a && !((s.b ^ b) & 0xffff0000u) && (s.b & 0xffff) != (1u | 7u << 2)) { hit = true; return &s; }
++        }
++    }
++    static void put(Slot *s, u64 h, const Rec &r, bool text) {
++        s->a = u32(h); s->b = u32(h >> 32) << 16 | u32(r.label) << 8 | u32(r.len) << 2 | (text ? 2u : 0u) | 1u;
++        s->c = u16(r.value) | u32(u16(r.depth)) << 16;
++    }
++    static Rec rec(const Slot *s) { Rec r; r.label = u8(s->b >> 8); r.len = s->b >> 2 & 7; r.value = i16(s->c); r.depth = i16(s->c >> 16); return r; }
++    static bool text(const Slot *s) { return s->b & 2; }
++};
++
++// ── 노드 부호 ───────────────────────────────────────────────────
++inline void putVar(Bytes &o, u32 x) { while (x > 127) o.push_back(u8(x | 128)), x >>= 7; o.push_back(u8(x)); }
++inline u32 getVar(const u8 *&q) {
++    u32 x = *q++; if (x < 128) return x; x &= 127;
++    for (int s = 7; s < 35; s += 7) { u32 b = *q++; x |= (b & 127) << s; if (b < 128) break; }
++    return x;
++}
++inline u32 zig(int x) { return u32(x) << 1 ^ u32(x >> 31); }
++inline int zag(u32 x) { return int(x >> 1) ^ -int(x & 1); }
++template <class T> void raw(Bytes &o, const T &x) { o.insert(o.end(), (const u8 *)&x, (const u8 *)&x + sizeof x); }
++template <class T> T rd(const u8 *p) { T x; memcpy(&x, p, sizeof x); return x; }
++
++/// 예측에 쓰는 부모 쪽 상태. 값이 빈 국면(기록만 있는 승패)은 건너뛰고 가장 가까운 조상 값을 쓴다.
++struct Ctx { int label = 0, value = 0, sign = 1, depth = 0; bool only = true, root = true; };
++inline Ctx below(const Ctx &p, const Rec &r, u32 kids) {
++    Ctx c; c.root = false; c.only = kids == 1; c.label = r.label;
++    if (r.blank()) c.value = p.value, c.sign = -p.sign, c.depth = 0;
++    else c.value = r.value, c.sign = -1, c.depth = r.depth >> 2;
++    return c;
++}
++// 열: 0 머리 · 1~4 수(외동 여부 × 이긴 쪽) · 5,6 값 차이(이긴 쪽 · 진 쪽) · 7,8 깊이 부호 · 9 깊이 · 10 드문 것
++class Writer {
++public:
++    Bytes out; u32 nodes = 0;
++    explicit Writer(int level) : cctx(ZSTD_createCCtx()), level(level) {}
++    ~Writer() { ZSTD_freeCCtx(cctx); }
++    Writer(const Writer &) = delete; Writer &operator=(const Writer &) = delete;
++    void node(const Rec &r, u8 mv, u32 kids, const Ctx &p) {
++        const int g = r.label == Win ? 0 : 1, want = p.label == Loss ? Win : Loss;
++        const bool blank = r.blank(), plain = r.len == 5 && (r.label == Win || r.label == Loss);
++        const int code = !plain ? 3 : r.label == want ? 0 : r.label == Win ? 1 : 2;
++        const int e = int(r.value) - p.sign * p.value, vf = blank ? 3 : e == -1 ? 0 : e == 0 ? 1 : 2;
++        s[0].push_back(u8(code | vf << 2 | (kids < 15 ? kids : 15) << 4));
++        if (code == 3) s[10].push_back(r.label), s[10].push_back(r.len);
++        if (kids >= 15) putVar(s[10], kids - 15);
++        if (!p.root) s[1 + (p.only ? 0 : 2) + g].push_back(mv);
++        if (vf == 2) putVar(s[5 + g], zig(e));
++        if (!blank) {
++            const int d = r.depth >> 2, c = d == p.depth - 1 ? 0 : d == p.depth ? 1 : d == p.depth + 1 ? 2 : 3;
++            s[7 + g].push_back(u8(c << 2 | (r.depth & 3)));
++            if (c == 3) putVar(s[9], u32(d) & 0x3fff);
++        }
++        nodes++;
++        if (++cnt == BlockNodes) flush();
++    }
++    void flush() {
++        if (!cnt) return;
++        const size_t at = out.size();
++        out.resize(at + 8 + 8 * Streams + 8);
++        for (int i = 0; i < Streams; i++) {
++            const size_t b = ZSTD_compressBound(s[i].size()), o = out.size();
++            out.resize(o + b);
++            const size_t k = ZSTD_compressCCtx(cctx, &out[o], b, s[i].data(), s[i].size(), level);
++            if (ZSTD_isError(k)) bad = true;
++            out.resize(o + (bad ? 0 : k));
++            const u32 sz[2] = {u32(s[i].size()), u32(bad ? 0 : k)};
++            memcpy(&out[at + 8 + 8 * i], sz, 8);
++            s[i].clear();
++        }
++        const u32 h[2] = {u32(cnt), u32(out.size() - at)};
++        memcpy(&out[at], h, 8);
++        const u64 x = XXH64(&out[at + 16 + 8 * Streams], out.size() - at - 16 - 8 * Streams, XXH64(&out[at], 8 + 8 * Streams, 0));
++        memcpy(&out[at + 8 + 8 * Streams], &x, 8);
++        cnt = 0;
++    }
++    bool bad = false;
++private:
++    ZSTD_CCtx *cctx; int level, cnt = 0; Bytes s[Streams];
++};
++
++struct Reader {
++    const u8 *p, *end; ZSTD_DCtx *dctx = ZSTD_createDCtx(); Bytes s[Streams]; const u8 *q[Streams]; u32 cnt = 0;
++    Reader(const u8 *b, const u8 *e) : p(b), end(e) {}
++    ~Reader() { ZSTD_freeDCtx(dctx); }
++    Reader(const Reader &) = delete; Reader &operator=(const Reader &) = delete;
++    /// 체크섬이 맞는 블록만 푼다.
++    bool block() {
++        const size_t head = 16 + 8 * Streams;
++        if (size_t(end - p) < head) return false;
++        const u32 n = rd<u32>(p), size = rd<u32>(p + 4);
++        if (!n || n > BlockNodes || size < head || size > size_t(end - p)) return false;
++        if (XXH64(p + head, size - head, XXH64(p, 8 + 8 * Streams, 0)) != rd<u64>(p + 8 + 8 * Streams)) return false;
++        const u8 *z = p + head, *e = p + size;
++        for (int i = 0; i < Streams; i++) {
++            const u32 rawLen = rd<u32>(p + 8 + 8 * i), k = rd<u32>(p + 12 + 8 * i);
++            if (k > size_t(e - z) || rawLen > 8u * BlockNodes) return false;
++            s[i].assign(size_t(rawLen) + 16, 0);
++            if (ZSTD_decompressDCtx(dctx, s[i].data(), rawLen, z, k) != rawLen) return false;
++            z += k; q[i] = s[i].data();
++        }
++        p = e; cnt = n;
++        return z == e;
++    }
++    bool drained() const { for (int i = 0; i < Streams; i++) if (q[i] != s[i].data() + s[i].size() - 16) return false; return true; }
++    /// 한 국면을 읽는다. 블록이 깨졌으면 false.
++    bool node(Rec &r, u8 &mv, u32 &kids, const Ctx &p) {
++        if (!cnt && !block()) return false;
++        const u8 h = *q[0]++; const int code = h & 3, vf = h >> 2 & 3;
++        r.label = code == 0 ? (p.label == Loss ? Win : Loss) : code == 1 ? Win : Loss; r.len = 5;
++        if (code == 3) r.label = *q[10]++, r.len = *q[10]++;
++        kids = h >> 4; if (kids == 15) kids += getVar(q[10]);
++        const int g = r.label == Win ? 0 : 1;
++        mv = p.root ? 0 : *q[1 + (p.only ? 0 : 2) + g]++;
++        if (vf == 3) r.value = r.depth = 0;
++        else {
++            r.value = i16((vf == 0 ? -1 : vf == 1 ? 0 : zag(getVar(q[5 + g]))) + p.sign * p.value);
++            const u8 c = *q[7 + g]++; const int k = c >> 2;
++            const u32 d = k == 0 ? p.depth - 1 : k == 1 ? p.depth : k == 2 ? p.depth + 1 : getVar(q[9]);
++            r.depth = i16(u16(d << 2 | (c & 3)));
++        }
++        return --cnt || drained();
++    }
++};
++
++struct Level { Vec v; Rec r; Ctx ctx; u32 left; u16 n; u8 s, rule, mv; };
++struct Node {
++    int depth; const Level *st; const u8 *root; u32 kids; const u8 *text; u32 textLen;
++    const Level &cur() const { return st[depth]; }
++    u64 hash() const { return mix(minOf(cur().v), cur().rule, cur().s); }
++    /// 이 국면의 돌(트리 좌표계, 흑 먼저).
++    void pos(Pos &p) const {
++        const int rn = st[0].n, rb = (rn + 1) / 2, n = cur().n;
++        p.rule = cur().rule, p.s = cur().s, p.n = u16(n);
++        int b = 0, w = (n + 1) / 2;
++        for (int i = 0; i < rn; i++) p.st[i < rb ? b++ : w++] = root[i];
++        for (int i = 1; i <= depth; i++) p.st[(rn + i) & 1 ? b++ : w++] = st[i].mv;
++    }
++};
++/// 파일 머리: 매직 · 판 · 노드 수 · 루트/글/따로 표 길이 · 전체 길이 · 체크섬.
++struct Header { u32 magic, version, nodes, roots, texts, textsZ, extra, extraZ; u64 size, id, sum; };
++static_assert(sizeof(Header) == HeaderSize);
++inline bool readHeader(const u8 *f, size_t len, Header &h) {
++    if (len < HeaderSize) return false;
++    memcpy(&h, f, HeaderSize);
++    if (h.magic != FileMagic || h.version != 1 || h.size != len) return false;
++    if (h.sum != XXH64(f, HeaderSize - 8, 1)) return false;
++    return u64(h.roots) + h.textsZ + h.extraZ + 8 <= len - HeaderSize;
++}
++/// 본 파일을 깊이 우선으로 훑는다. 깨졌으면 false(그 전까지의 노드는 이미 넘겼다).
++template <class F> bool walk(const u8 *f, size_t len, F &&visit) {
++    Header h;
++    if (!readHeader(f, len, h)) return false;
++    const u8 *rt = f + HeaderSize, *re = rt + h.roots, *body = re + h.textsZ + h.extraZ + 8;
++    if (XXH64(rt, size_t(body - rt) - 8, 2) != rd<u64>(body - 8)) return false;
++    Bytes tx(h.texts);
++    if (h.texts && ZSTD_decompress(tx.data(), h.texts, re, h.textsZ) != h.texts) return false;
++    const u8 *tp = tx.data(), *te = tp + h.texts;
++    Reader in(body, f + len);
++    std::vector<Level> st(MaxDepth + 1);
++    int d = -1; const Ctx top; Node nd{0, st.data(), nullptr, 0, nullptr, 0};
++    for (u32 i = 0; i < h.nodes; i++) {
++        u32 kids;
++        if (d < 0) {
++            Level &L = st[0];
++            if (re - rt < 3 || re - rt < 3 + rt[2] || rt[1] > 15 || !in.node(L.r, L.mv, kids, top)) return false;
++            L.rule = rt[0], L.s = rt[1], L.n = rt[2]; nd.root = rt + 3; rt += 3 + L.n;
++            memset(&L.v, 0, 64);
++            for (int j = 0; j < L.n; j++) flip(L.v, j >= (L.n + 1) / 2, nd.root[j], L.s);
++            L.ctx = below(top, L.r, kids); d = 0;
++        } else {
++            if (d + 1 >= MaxDepth) return false;
++            Level &P = st[d], &L = st[d + 1];
++            P.left--;
++            if (!in.node(L.r, L.mv, kids, P.ctx)) return false;
++            L.v = P.v, L.s = P.s, L.rule = P.rule, L.n = u16(P.n + 1);
++            flip(L.v, P.n & 1, L.mv, L.s); L.ctx = below(P.ctx, L.r, kids); d++;
++        }
++        st[d].left = kids; nd.depth = d, nd.kids = kids, nd.text = nullptr, nd.textLen = 0;
++        if (te - tp >= 6 && rd<u32>(tp) == i) { nd.textLen = rd<u16>(tp + 4), nd.text = tp + 6; tp += 6 + nd.textLen; }
++        visit(i, nd);
++        while (d >= 0 && !st[d].left) d--;
++    }
++    return d < 0 && !in.cnt && in.p == in.end && rt == re && tp == te;
++}
++
++struct BB { u64 b[2][4]; };
++inline void place(BB *bb, int s, int color, u8 cell) { for (int t = 0; t < 8; t++) { const u8 c = tables().cell[s][t][cell]; bb[t].b[color][c >> 6] |= 1ull << (c & 63); } }
++/// 8대칭 비트판 가운데 엔진과 같은 규칙(흑 → 백 바이트 순)으로 가장 작은 키를 만든다.
++inline void boardKey(const BB *bb, int rule, int s, std::string &out) {
++    int m = 0;
++    for (int t = 1; t < 8; t++)
++        for (int k = 0; k < 8; k++) {
++            const u64 x = bb[t].b[k >> 2][k & 3], y = bb[m].b[k >> 2][k & 3], e = x ^ y;
++            if (e) { if (x & (e & -e)) m = t; break; }
++        }
++    char o[3 + 512]; size_t z = 3; o[0] = char(rule), o[1] = o[2] = char(s + 1);
++    for (int k = 0; k < 8; k++) for (u64 b = bb[m].b[k >> 2][k & 3]; b; b &= b - 1) { const int c = (k & 3) * 64 + __builtin_ctzll(b); o[z++] = char(c >> 4), o[z++] = char(c & 15); }
++    out.assign(o, z);
++}
++inline void canonicalKey(const Pos &p, std::string &out) { BB bb[8]; memset(bb, 0, sizeof bb); for (int i = 0; i < p.n; i++) place(bb, p.s, p.colorOf(i), p.st[i]); boardKey(bb, p.rule, p.s, out); }
++
++// ── 저장소 ──────────────────────────────────────────────────────
++enum class Status { Ok, BadFile, NoMemory, JournalMismatch };
++class Store {
++public:
++    // -- 조회 · 고치기. 키는 yixindb 바이트, 기록은 yixindb 값 바이트(라벨 · 값 · 깊이 · 글)다.
++    bool get(const Pos &p, Rec &r, std::string *text = nullptr) const {
++        const u64 h = hashOf(p); const Slot *s = lookup(h);
++        if (!s) return false;
++        r = Table::rec(s);
++        if (text) { text->clear(); if (Table::text(s)) { auto it = texts.find(h); if (it != texts.end()) *text = it->second; } }
++        return true;
++    }
++    bool set(const Pos &p, const Rec &r, const char *text, size_t len) {
++        const u64 h = hashOf(p); bool hit;
++        Slot *s = lookup(h); hit = s != nullptr;
++        if (!hit && !(s = room(h))) return false;
++        put(s, h, r, text, len);
++        Change &c = changes[h]; if (!hit) { c.inBase |= ghosts.count(h) > 0; c.isNew = !c.inBase; count++; }
++        c.gone = false; c.queued = true;
++        if (c.key.empty() && c.isNew) c.key.assign((const char *)p.st, p.n), c.rule = p.rule, c.s = p.s;
++        return true;
++    }
++    bool del(const Pos &p) {
++        const u64 h = hashOf(p);
++        for (auto &t : tabs) { bool hit; if (!t.cap) continue; Slot *s = t.find(h, hit); if (hit) { erase(t, s); count--; texts.erase(h);
++            auto it = changes.find(h); const bool born = it != changes.end() && it->second.isNew;
++            Change &c = changes[h]; if (!born) c.inBase = true; c.gone = true; c.queued = true; return true; } }
++        return false;
++    }
++    bool getKey(const u8 *k, size_t n, std::string &rec) const {
++        Pos p; rec.clear();
++        if (!parseKey(k, n, p)) { auto it = extra.find(std::string((const char *)k, n)); if (it == extra.end()) return false; rec = it->second; return true; }
++        Rec r; std::string t; if (!get(p, r, &t)) return false; putRec(rec, r); rec += t; return true;
++    }
++    bool setKey(const u8 *k, size_t n, const u8 *r, size_t len) {
++        Pos p;
++        if (parseKey(k, n, p)) return set(p, parseRec(r, len), (const char *)r + 5, len > 5 ? len - 5 : 0);
++        const std::string key((const char *)k, n); count += !extra.count(key); extra[key].assign((const char *)r, len); extraDirty[key] = true; return true;
++    }
++    bool delKey(const u8 *k, size_t n) {
++        Pos p; if (parseKey(k, n, p)) return del(p);
++        const std::string key((const char *)k, n); if (!extra.erase(key)) return false; count--; extraDirty[key] = false; return true;
++    }
++    size_t size() const { return count; }
++    size_t pending() const { return changes.size() + extraDirty.size(); }
++    size_t indexBytes() const { return 12ull * (u64(tabs[0].cap) + tabs[1].cap); }
++    size_t journalBytes() const { return journalSize; }
++    bool shouldCompact() const { return journalSize > std::max<size_t>(1 << 20, base.size() / 4) || tabs[1].cap; }
++
++    // -- 열기. 본 파일은 옮겨 받는다. 저널의 찢긴 꼬리는 버리고 쓸 수 있는 길이를 validJournal 에 남긴다.
++    Status open(Bytes file, const u8 *journal = nullptr, size_t jlen = 0) {
++        clear(); base = std::move(file);
++        Header h; if (!readHeader(base.data(), base.size(), h)) return Status::BadFile;
++        id = h.id;
++        if (!tabs[0].init(u64(h.nodes) * 100 / 84 + h.nodes / 16)) return Status::NoMemory;
++        Filler fill(tabs[0]);
++        if (!walk(base.data(), base.size(), [&](u32, const Node &n) {
++                const Rec &r = n.cur().r; const u64 x = n.hash(); if (r.len == Ghost) { ghosts.insert(x); return; }
++                fill.add(x, r, n.text != nullptr); if (n.text) texts[x].assign((const char *)n.text, n.textLen);
++            })) { clear(); return Status::BadFile; }
++        fill.finish(); count = tabs[0].n;
++        const u8 *z = base.data() + HeaderSize + h.roots + h.textsZ; Bytes e(h.extra);
++        if (h.extra && ZSTD_decompress(e.data(), h.extra, z, h.extraZ) != h.extra) { clear(); return Status::BadFile; }
++        for (const u8 *p = e.data(), *q = p + e.size(); p < q;) { const u16 a = rd<u16>(p), b = rd<u16>(p + 2); extra[std::string((const char *)p + 4, a)].assign((const char *)p + 4 + a, b); p += 4 + a + b; count++; }
++        return journal && jlen ? replay(journal, jlen) : Status::Ok;
++    }
++    void openEmpty() { Writer w(1); base = assemble(w, {}, {}, {}); Bytes b = std::move(base); open(std::move(b)); }
++
++    // -- 저장. 마지막 저장 뒤 바뀐 것만 담은 묶음을 돌려준다(처음이면 저널 머리도). 없으면 빈 배열.
++    //    부른 쪽이 덧붙이기에 성공하면 committed(), 실패하면 아무것도 하지 않고 다음에 다시 부르면 된다.
++    Bytes journalBatch() {
++        Bytes o; u32 n = 0; Bytes b;
++        for (auto &[h, c] : changes) if (c.queued) {
++            n++;
++            if (c.gone) { b.push_back(3); raw(b, h); continue; }
++            const Slot *s = lookup(h); std::string r; putRec(r, Table::rec(s)); if (Table::text(s)) r += texts[h];
++            if (c.isNew) { b.push_back(2); b.push_back(c.rule); b.push_back(c.s); b.push_back(u8(c.key.size())); b.insert(b.end(), c.key.begin(), c.key.end()); }
++            else { b.push_back(1); raw(b, h); }
++            raw(b, u16(r.size())); b.insert(b.end(), r.begin(), r.end());
++        }
++        for (auto &[k, live] : extraDirty) { n++; b.push_back(live ? 4 : 5); raw(b, u16(k.size())); b.insert(b.end(), k.begin(), k.end()); if (live) { const auto &r = extra[k]; raw(b, u16(r.size())); b.insert(b.end(), r.begin(), r.end()); } }
++        if (!n) return o;
++        if (!journalSize) { raw(o, JournalMagic); raw(o, u32(1)); raw(o, id); }
++        const u32 head[3] = {BatchMagic, u32(b.size()), n};
++        raw(o, head); raw(o, XXH64(b.data(), b.size(), id ^ n)); o.insert(o.end(), b.begin(), b.end());
++        lastBatch = o.size();
++        return o;
++    }
++    void committed() { journalSize += lastBatch; lastBatch = 0; for (auto &[h, c] : changes) c.queued = false; extraDirty.clear(); }
++
++    // -- 접기. 새 본 파일을 돌려준다(실패하면 빈 배열, 지금 상태는 그대로). 저장이 끝나면 부른 쪽이 adopt().
++    Bytes compact(int level = 9);
++    void adopt(Bytes file) {
++        Header h; readHeader(file.data(), file.size(), h); base = std::move(file); id = h.id; changes.clear(); extraDirty.clear(); journalSize = lastBatch = 0; ghosts.swap(newGhosts); newGhosts.clear();
++        if (tabs[1].cap) { Bytes b = std::move(base); open(std::move(b)); }
++    }
++    /// 모든 국면을 yixindb 키 · 기록 바이트로 넘긴다(저장하지 않은 것도 포함). 순서는 정해져 있지 않다.
++    template <class F> bool each(F &&f) const { return each(f, [](int, int, int) { return true; }); }
++    /// want(규칙, 줄 수, 돌 수)가 거짓이면 키를 만들지 않고 건너뛴다. 따로 둔 국면(extra)은 늘 넘긴다.
++    template <class F, class W> bool each(F &&f, W &&want) const {
++        std::string k, r; Pos p; u32 seen = 0; bool all = true; std::vector<BB> bs(size_t(MaxDepth + 1) * 8);
++        const auto emit = [&](u64 h, const Slot *s) { r.clear(); putRec(r, Table::rec(s)); if (Table::text(s)) { auto it = texts.find(h); if (it != texts.end()) r += it->second; } f(k, r); };
++        const bool ok = walk(base.data(), base.size(), [&](u32, const Node &n) {
++            const Level &L = n.cur(); BB *b = &bs[size_t(n.depth) * 8];
++            if (n.depth) memcpy(b, b - 8, 8 * sizeof(BB)), place(b, L.s, !(L.n & 1), L.mv);
++            else { memset(b, 0, 8 * sizeof(BB)); for (int i = 0; i < L.n; i++) place(b, L.s, i >= (L.n + 1) / 2, n.root[i]); }
++            if (!want(L.rule, L.s + 1, L.n)) { all = false; return; }
++            const u64 h = n.hash(); const Slot *s = lookup(h); if (!s) return;
++            seen++;
++            boardKey(b, L.rule, L.s, k); emit(h, s);
++        });
++        for (auto &[h, c] : changes) if (c.isNew && !c.gone) { p.rule = c.rule, p.s = c.s, p.n = u16(c.key.size()); memcpy(p.st, c.key.data(), p.n); if (!want(p.rule, p.s + 1, p.n)) { all = false; continue; } seen++; canonicalKey(p, k); emit(h, lookup(h)); }
++        for (auto &[a, b] : extra) f(a, b), seen++;
++        return ok && (!all || seen == count);  // 건너뛴 것이 있으면 수를 견줄 수 없다
++    }
++    const Bytes &file() const { return base; }
++    /// 옛 yixindb(LZ4 를 푼 흐름이나 압축 파일)를 옮긴다. 같은 키가 겹치면 처음 것을 쓴다.
++    static Bytes importLegacy(const u8 *f, size_t len, int level, std::string &error, u32 *countOut = nullptr);
++
++private:
++    struct Change { std::string key; u8 rule = 0, s = 0; bool isNew = false, gone = false, queued = false, inBase = false; };
++    /// 색인 채우기: 자리를 256구역으로 나눠 모아 넣어 캐시와 TLB 를 아낀다.
++    struct Filler {
++        static constexpr u32 Parts = 256, Cap = 2048;
++        struct E { u64 h; u32 b, c; };
++        Table &t; volatile u32 sink = 0; std::vector<E> buf; std::vector<u32> n;
++        explicit Filler(Table &t) : t(t), buf(size_t(Parts) * Cap), n(Parts) {}
++        void drain(u32 p) { E *e = &buf[size_t(p) * Cap]; const u32 m = n[p]; for (u32 i = 0; i < m; i++) { if (!(i & 15)) { u32 x = 0; for (u32 j = i; j < i + 16 && j < m; j++) x |= t.t[t.home(e[j].h)].b; sink = x; } bool hit; Slot *s = t.find(e[i].h, hit); s->a = u32(e[i].h); s->b = u32(e[i].h >> 32) << 16 | e[i].b; s->c = e[i].c; t.n += !hit; } n[p] = 0; }
++        void add(u64 h, const Rec &r, bool text) { const u32 p = u32(h >> 56); Slot x; Table::put(&x, 0, r, text); buf[size_t(p) * Cap + n[p]] = {h, x.b, x.c}; if (++n[p] == Cap) drain(p); }
++        void finish() { for (u32 p = 0; p < Parts; p++) drain(p); }
++    };
++    static u64 hashOf(const Pos &p) { return mix(minOf(p.vec()), p.rule, p.s); }
++    Slot *lookup(u64 h) const { bool hit; for (auto &t : tabs) if (t.cap) { Slot *s = t.find(h, hit); if (hit) return s; } return nullptr; }
++    /// 새 국면이 들어갈 칸. 첫 표가 차면 둘째 표를 쓴다(접으면 하나로 합친다).
++    Slot *room(u64 h) {
++        bool hit;
++        if (!tabs[0].full()) { tabs[0].n++; return tabs[0].find(h, hit); }
++        if (!tabs[1].cap && !tabs[1].init(std::max<u64>(tabs[0].cap / 4, 1 << 16))) return nullptr;
++        if (tabs[1].n >= tabs[1].cap - tabs[1].cap / 12 && !grow()) return nullptr;
++        tabs[1].n++; return tabs[1].find(h, hit);
++    }
++    /// 둘째 표도 차면 두 배로 늘린다. 칸에는 해시 일부만 있어 바뀐 목록(둘째 표의 국면은 모두 새 국면)에서 다시 만든다.
++    bool grow() {
++        Table n; if (!n.init(u64(tabs[1].cap) * 2)) return false;
++        for (auto &[h, c] : changes) { bool hit; if (c.gone) continue; Slot *s = tabs[1].find(h, hit); if (!hit) continue; bool no; Slot *d = n.find(h, no); const Slot v = *s; *d = v; n.n++; }
++        std::swap(n.t, tabs[1].t); std::swap(n.cap, tabs[1].cap); std::swap(n.n, tabs[1].n); return true;
++    }
++    void put(Slot *s, u64 h, const Rec &r, const char *text, size_t len) { Table::put(s, h, r, len > 0); if (len) texts[h].assign(text, len); else texts.erase(h); }
++    /// 지운 칸을 뒤 칸으로 메운다. 칸에 해시가 다 없어 제자리를 모르므로, 이어진 칸들은 지문만으로 옮길 수 없다 → 묘비를 둔다.
++    void erase(Table &, Slot *s) { s->a = 0; s->b = Tomb; s->c = 0; }
++    static constexpr u32 Tomb = 1u | 7u << 2;  // 지문 0 · 길이 7: 어떤 조회와도 맞지 않게 lookup 이 거른다
++    void clear() { base.clear(); texts.clear(); extra.clear(); ghosts.clear(); changes.clear(); extraDirty.clear(); for (auto &t : tabs) { free(t.t); t.t = nullptr; t.cap = t.n = 0; } count = 0; journalSize = lastBatch = 0; validJournal = 0; }
++    Status replay(const u8 *j, size_t len);
++    static Bytes assemble(Writer &w, const Bytes &roots, const Bytes &texts, const Bytes &extra);
++    Bytes base; Table tabs[2]; std::unordered_map<u64, std::string> texts; std::map<std::string, std::string> extra; std::unordered_map<u64, Change> changes; std::unordered_set<u64> ghosts, newGhosts; std::map<std::string, bool> extraDirty;
++    size_t count = 0, journalSize = 0, lastBatch = 0; u64 id = 0;
++public:
++    size_t validJournal = 0;
++};
++
++inline Bytes Store::assemble(Writer &w, const Bytes &roots, const Bytes &texts, const Bytes &extra) {
++    w.flush();
++    const auto pack = [&](const Bytes &x) { Bytes z(ZSTD_compressBound(x.size())); const size_t k = x.empty() ? 0 : ZSTD_compress(z.data(), z.size(), x.data(), x.size(), 9); if (ZSTD_isError(k)) w.bad = true; z.resize(w.bad ? 0 : k); return z; };
++    const Bytes t = pack(texts), e = pack(extra);
++    if (w.bad) return {};
++    Header h{FileMagic, 1, w.nodes, u32(roots.size()), u32(texts.size()), u32(t.size()), u32(extra.size()), u32(e.size()), 0, 0, 0};
++    h.size = HeaderSize + roots.size() + t.size() + e.size() + 8 + w.out.size();
++    Bytes o; o.reserve(size_t(h.size)); o.resize(HeaderSize);
++    o.insert(o.end(), roots.begin(), roots.end()); o.insert(o.end(), t.begin(), t.end()); o.insert(o.end(), e.begin(), e.end());
++    raw(o, u64(XXH64(o.data() + HeaderSize, o.size() - HeaderSize, 2)));
++    o.insert(o.end(), w.out.begin(), w.out.end());
++    h.id = XXH64(o.data() + HeaderSize, o.size() - HeaderSize, 3) | 1;
++    memcpy(o.data(), &h, HeaderSize); h.sum = XXH64(o.data(), HeaderSize - 8, 1); memcpy(o.data(), &h, HeaderSize);
++    return o;
++}
++
++inline Status Store::replay(const u8 *j, size_t len) {
++    if (len < 16 || rd<u32>(j) != JournalMagic || rd<u32>(j + 4) != 1 || rd<u64>(j + 8) != id) return Status::JournalMismatch;
++    size_t at = 16;
++    while (len - at >= 20) {
++        const u8 *p = j + at; const u32 size = rd<u32>(p + 4), n = rd<u32>(p + 8);
++        if (rd<u32>(p) != BatchMagic || size > len - at - 20 || XXH64(p + 20, size, id ^ n) != rd<u64>(p + 12)) break;
++        const u8 *q = p + 20;
++        for (u32 i = 0; i < n; i++) {
++            const u8 op = *q++; u64 h = 0; Pos k;
++            if (op >= 4) { const u16 a = rd<u16>(q); const std::string key((const char *)q + 2, a); q += 2 + a; if (op == 5) { count -= extra.erase(key); continue; } const u16 b = rd<u16>(q); count += !extra.count(key); extra[key].assign((const char *)q + 2, b); q += 2 + b; continue; }
++            if (op == 2) { k.rule = q[0], k.s = q[1], k.n = q[2]; memcpy(k.st, q + 3, k.n); q += 3 + k.n; h = hashOf(k); } else { h = rd<u64>(q); q += 8; }
++            Slot *s = lookup(h);
++            if (op == 3 && !s) continue;  // 저장하기 전에 넣었다 지운 국면
++            Change &c = changes[h];
++            if (op == 3) { if (s) erase(tabs[0], s), count--; texts.erase(h); if (!c.isNew) c.inBase = true; c.gone = true; continue; }
++            const u16 rl = rd<u16>(q); const u8 *r = q + 2; q += 2 + rl;
++            if (!s) { if (!(s = room(h))) return Status::NoMemory; count++; if (op == 2) { c.isNew = true; c.rule = k.rule, c.s = k.s; c.key.assign((const char *)k.st, k.n); } else c.inBase = true; }
++            c.gone = false; put(s, h, parseRec(r, rl), (const char *)r + 5, rl > 5 ? rl - 5 : 0);
++        }
++        at += 20 + size;
++    }
++    validJournal = journalSize = at;
++    return Status::Ok;
++}
++
++inline Bytes Store::compact(int level) {
++    struct Kid { u64 h; u8 cell; };
++    std::unordered_map<u64, std::vector<Kid>> kids; std::vector<u64> roots;
++    std::vector<u64> bloom(1 << 18); const auto mark = [&](u64 h) { bloom[h >> 46] |= 1ull << (h >> 40 & 63); }; const auto maybe = [&](u64 h) { return bloom[h >> 46] >> (h >> 40 & 63) & 1; };
++    bool removed = !ghosts.empty();
++    for (auto &[h, c] : changes) {
++        mark(h); if (c.gone) { removed |= c.inBase; continue; } if (!c.isNew) continue;
++        // 부모 찾기: 이번에 새로 든 국면보다 본 파일에 있던 국면을 먼저 쓴다
++        Pos p; p.rule = c.rule, p.s = c.s, p.n = u16(c.key.size()); memcpy(p.st, c.key.data(), p.n);
++        const Vec v = p.vec(); const int col = !(p.n & 1); u64 best = 0; u8 cell = 0; bool found = false;
++        for (int i = 0; i < p.n; i++) { if (p.colorOf(i) != col) continue; Vec w = v; flip(w, col, p.st[i], p.s); const u64 x = mix(minOf(w), p.rule, p.s); if (!lookup(x)) continue; auto it = changes.find(x); const bool fresh = it != changes.end() && it->second.isNew; if (!found || !fresh) best = x, cell = p.st[i], found = true; if (!fresh) break; }
++        if (found) kids[best].push_back({h, cell}), mark(best); else roots.push_back(h);
++    }
++    // 지운 국면이 있으면 먼저 훑어, 자식이 하나도 남지 않는 것은 버리고 남는 자식 수를 다시 센다
++    std::vector<u64> drop; std::unordered_map<u32, u32> fewer;
++    if (removed) {
++        struct F { u32 i, all, left; bool live; }; std::vector<F> st; Header hd; readHeader(base.data(), base.size(), hd); drop.resize(hd.nodes / 64 + 1);
++        const auto pop = [&] { const F f = st.back(); st.pop_back(); const bool keep = f.live || f.left; if (!keep) drop[f.i >> 6] |= 1ull << (f.i & 63); else if (f.left != f.all) fewer[f.i] = f.left; if (keep && !st.empty()) st.back().left++; };
++        if (!walk(base.data(), base.size(), [&](u32 i, const Node &n) { while (int(st.size()) > n.depth) pop(); const u64 h = n.hash(); st.push_back({i, n.kids, 0, lookup(h) != nullptr || (maybe(h) && kids.count(h))}); })) return {};
++        while (!st.empty()) pop();
++    }
++    Writer w(level); Bytes rt, tx, ex; Vec vs[MaxDepth + 2]; std::vector<Ctx> cs(MaxDepth + 2); newGhosts.clear();
++    const auto text = [&](u64 h) { auto it = texts.find(h); if (it == texts.end()) return; raw(tx, w.nodes); raw(tx, u16(it->second.size())); tx.insert(tx.end(), it->second.begin(), it->second.end()); };
++    // d 단계의 국면 h 를 적고, 새로 붙은 자식들을 이어 적는다(본 파일의 자식은 부르는 쪽이 뒤이어 적는다)
++    const auto emit = [&](auto &self, u64 h, u8 mv, int d, int n, int rule, int s, u32 baseKids, bool probe, const Rec &old) -> void {
++        auto it = probe ? kids.find(h) : kids.end(); const u32 k = baseKids + (it == kids.end() ? 0 : u32(it->second.size()));
++        Rec r = old; if (probe) { const Slot *x = lookup(h); if (x) r = Table::rec(x); else r = Rec{0, Ghost, 0, 0}; }
++        if (r.len == Ghost) newGhosts.insert(h); else text(h);
++        const Ctx top; const Ctx &p = d ? cs[d - 1] : top; w.node(r, mv, k, p); cs[d] = below(p, r, k);
++        if (it != kids.end()) for (const Kid &c : it->second) {
++            const Change &ch = changes.find(c.h)->second; Pos q; q.rule = ch.rule, q.s = ch.s, q.n = u16(ch.key.size()); memcpy(q.st, ch.key.data(), q.n);
++            Vec v = q.vec(); flip(v, n & 1, c.cell, s); int t = 0; while (t < 7 && v.h[t] != vs[d].h[0]) t++;
++            const u8 cell = tables().cell[s][t][c.cell]; vs[d + 1] = vs[d]; flip(vs[d + 1], n & 1, cell, s);
++            self(self, c.h, cell, d + 1, n + 1, rule, s, 0, true, Rec{});
++        }
++    };
++    const bool hasText = !texts.empty();
++    bool ok = walk(base.data(), base.size(), [&](u32 i, const Node &n) {
++        if (removed && drop[i >> 6] >> (i & 63) & 1) return;
++        const Level &L = n.cur(); const u64 h = n.hash(); const bool probe = maybe(h) || L.r.len == Ghost;
++        if (!n.depth) { rt.push_back(L.rule), rt.push_back(L.s), rt.push_back(u8(L.n)); rt.insert(rt.end(), n.root, n.root + L.n); }
++        u32 k = n.kids; if (removed) { auto f = fewer.find(i); if (f != fewer.end()) k = f->second; else if (k) { /* 그대로 */ } }
++        if (!probe) { if (hasText && n.text) text(h); const Ctx top; const Ctx &p = n.depth ? cs[n.depth - 1] : top; w.node(L.r, L.mv, k, p); cs[n.depth] = below(p, L.r, k); return; }
++        vs[n.depth] = L.v; emit(emit, h, L.mv, n.depth, L.n, L.rule, L.s, k, true, L.r);
++    });
++    for (u64 h : roots) { const Change &c = changes.find(h)->second; Pos p; p.rule = c.rule, p.s = c.s, p.n = u16(c.key.size()); memcpy(p.st, c.key.data(), p.n); rt.push_back(p.rule), rt.push_back(p.s), rt.push_back(u8(p.n)); rt.insert(rt.end(), p.st, p.st + p.n); vs[0] = p.vec(); emit(emit, h, 0, 0, p.n, p.rule, p.s, 0, true, Rec{}); }
++    if (!ok || w.nodes != count - extra.size() + newGhosts.size()) return {};
++    for (auto &[a, b] : extra) { raw(ex, u16(a.size())), raw(ex, u16(b.size())); ex.insert(ex.end(), a.begin(), a.end()); ex.insert(ex.end(), b.begin(), b.end()); }
++    return assemble(w, rt, tx, ex);
++}
++
++// ── yixindb 읽기 ─────────────────────────────────────────────────
++/// LZ4 프레임(또는 압축하지 않은 파일)을 흘려 읽는다. 모든 길이를 검사한다.
++class LegacyReader {
++public:
++    LegacyReader(const u8 *f, size_t n) : p(f), e(f + n) {
++        if (n >= 7 && rd<u32>(p) == 0x184d2204) { lz4 = true; const u8 g = p[4]; sums = g & 16; const size_t h = 7 + (g & 8 ? 8 : 0) + (g & 1 ? 4 : 0); if (n < h) bad = true; else p += h; win.resize(Win64 + (4 << 20) + 64); }
++    }
++    bool bad = false;
++    /// 앞으로 n 바이트를 이어서 볼 수 있게 한다.
++    const u8 *need(size_t n) {
++        if (!lz4) { if (size_t(e - p) < n) return nullptr; const u8 *r = p; p += n; return r; }
++        while (buf.size() - bp < n) { if (!more()) return nullptr; }
++        const u8 *r = buf.data() + bp; bp += n; return r;
++    }
++private:
++    static constexpr size_t Win64 = 65536;
++    bool more() {
++        if (bad || done) return false;
++        if (len) memmove(win.data(), win.data() + len, Win64);
++        if (e - p < 4) return !(bad = true);
++        const u32 bs = rd<u32>(p), n = bs & 0x7fffffff; p += 4;
++        if (!bs) { done = true; return false; }
++        if (n > size_t(e - p) || n > (4u << 20)) return !(bad = true);
++        const u8 *q = p + n; u8 *o = win.data() + Win64, *b = o, *oe = win.data() + win.size() - 64;
++        if (bs >> 31) memcpy(o, p, n), o += n;
++        else while (p < q) {
++            const u8 t = *p++; size_t l = t >> 4; u8 x;
++            if (l == 15) do { if (p >= q) return !(bad = true); l += x = *p++; } while (x == 255);
++            if (l > size_t(q - p) || l > size_t(oe - o)) return !(bad = true);
++            memcpy(o, p, l), o += l, p += l;
++            if (p >= q) break;
++            if (q - p < 2) return !(bad = true);
++            const size_t of = p[0] | p[1] << 8; p += 2; size_t m = t & 15;
++            if (m == 15) do { if (p >= q) return !(bad = true); m += x = *p++; } while (x == 255);
++            m += 4;
++            if (!of || of > size_t(o - win.data()) || m > size_t(oe - o)) return !(bad = true);
++            const u8 *s = o - of;
++            if (of >= m) memcpy(o, s, m), o += m; else while (m--) *o++ = *s++;
++        }
++        p = q; if (sums) { if (e - p < 4) return !(bad = true); p += 4; }
++        len = size_t(o - b);
++        buf.erase(buf.begin(), buf.begin() + long(bp)); bp = 0; buf.insert(buf.end(), b, o);
++        return true;
++    }
++    const u8 *p, *e; bool lz4 = false, sums = false, done = false; Bytes win, buf; size_t bp = 0, len = 0;
++};
++/// f(키, 키 길이, 기록, 기록 길이). 메타 기록(크기 0)도 넘긴다.
++template <class F> bool readLegacy(const u8 *f, size_t n, F &&fn) {
++    LegacyReader r(f, n); const u8 *c = r.need(4); if (!c) return false;
++    const u32 N = rd<u32>(c); u8 key[65536];
++    for (u32 i = 0; i < N; i++) {
++        const u8 *a = r.need(2); if (!a) return false; const u16 kl = rd<u16>(a);
++        const u8 *k = r.need(kl); if (!k) return false; memcpy(key, k, kl);
++        const u8 *b = r.need(2); if (!b) return false; const u16 rl = rd<u16>(b); const u8 *v = r.need(rl); if (!v) return false;
++        if (kl) fn(key, kl, v, rl);
++    }
++    return true;
++}
++inline Bytes Store::importLegacy(const u8 *f, size_t len, int level, std::string &error, u32 *countOut) {
++    u32 N; { LegacyReader r(f, len); const u8 *c = r.need(4); if (!c) { error = "yixindb 파일이 아니에요"; return {}; } N = rd<u32>(c); }
++    if (N > len * 255ull) { error = "국면 수가 파일 크기와 맞지 않아요"; return {}; }
++    int ib = 1; while ((u64(1) << ib) <= N) ib++;
++    const u32 cap = u32(std::min<u64>(u64(N) * 5 / 4 + 1024, 0xfffffff0u)); const u64 fm = ~0ull << ib;
++    std::vector<u64> tab(cap); std::vector<Rec> rec; rec.reserve(N); Bytes tp; tp.reserve(N); Bytes ex; std::map<std::string, std::string> extra; std::unordered_map<u32, std::string> texts;
++    const auto find = [&](u64 h, bool &hit) -> u64 & { for (u32 i = u32((h >> 32) * cap >> 32);; i = i + 1 == cap ? 0 : i + 1) { u64 &x = tab[i]; if (!x) { hit = false; return x; } if (!((x ^ (h << ib)) & fm)) { hit = true; return x; } } };
++    constexpr u8 Dup = 6; u32 dups = 0; Pos p;
++    if (!readLegacy(f, len, [&](const u8 *k, size_t kl, const u8 *r, size_t rl) {
++            if (kl >= 3 && !k[1] && !k[2]) return;
++            if (!parseKey(k, kl, p)) { if (!extra.emplace(std::string((const char *)k, kl), std::string((const char *)r, rl)).second) dups++; return; }
++            const Vec v = p.vec(); const int m = argMin(v); bool hit; const u32 i = u32(rec.size()); u64 &x = find(mix(v.h[m], p.rule, p.s), hit); Rec c = parseRec(r, rl);
++            if (hit) c.len = Dup, dups++; else { x = (mix(v.h[m], p.rule, p.s) << ib) | (i + 1); if (rl > 5) texts[i].assign((const char *)r + 5, rl - 5); }
++            rec.push_back(c), tp.push_back(u8(m));
++        })) { error = "파일이 중간에 잘렸거나 깨졌어요"; return {}; }
++    const u32 n = u32(rec.size()); std::vector<u32> par(n), kd; Bytes ms(n), ct(n); std::unordered_map<u32, std::string> rootKeys; u32 i = 0;
++    // 없는 부모를 캐시 안에서 먼저 거르는 4MB 비트표
++    std::vector<u32> seen(1 << 20); for (u32 j = 0; j < cap; j++) if (const u64 x = tab[j]) { const u32 q = u32((x >> ib) & 0x1ffffff); seen[q >> 5] |= 1u << (q & 31); }
++    readLegacy(f, len, [&](const u8 *k, size_t kl, const u8 *, size_t) {
++        if (!parseKey(k, kl, p)) return;
++        const u32 me = i++; par[me] = ~0u; if (rec[me].len == Dup) return;
++        const Vec v = p.vec(); const int col = !(p.n & 1); int bd = 1 << 30;
++        const int j0 = col ? p.black() : 0, je = col ? p.n : p.black(); u64 hs[256], first[256]; u8 mm[256];
++        for (int j = j0; j < je; j++) { Vec w = v; flip(w, col, p.st[j], p.s); const int m = argMin(w); mm[j] = u8(m), hs[j] = mix(w.h[m], p.rule, p.s); }
++        for (int j = j0; j < je; j++) { const u32 q = u32(hs[j]) & 0x1ffffff; first[j] = seen[q >> 5] >> (q & 31) & 1; }
++        for (int j = j0; j < je; j++) if (first[j]) first[j] = tab[u32((hs[j] >> 32) * cap >> 32)];  // 대기를 겹치려고 먼저 모두 읽는다
++        for (int j = j0; j < je; j++) {
++            if (!first[j]) continue;
++            const int m = mm[j]; bool hit; const u64 x = find(hs[j], hit); if (!hit) continue;
++            const u32 q = u32(x & ~fm) - 1; const Rec &a = rec[me], &b = rec[q]; const int d = b.len < 5 ? 1 << 20 : b.blank() != a.blank() ? 1 << 18 : std::abs(a.value + b.value);
++            if (d < bd) bd = d, par[me] = q, ms[me] = p.st[j], ct[me] = tables().comp[tables().inv[tp[q]]][m];
++            if (d <= 1) break;
++        }
++        if (par[me] == ~0u) { std::string r; r += char(p.rule), r += char(p.s), r += char(p.n); r.append((const char *)p.st, p.n); rootKeys[me] = std::move(r); }
++        else ct[me] |= u8(p.s << 4);
++    });
++    std::vector<u64>().swap(tab); Bytes().swap(tp);
++    std::vector<u32> cn(size_t(n) + 2); for (u32 j = 0; j < n; j++) if (par[j] != ~0u) cn[size_t(par[j]) + 2]++;
++    for (u32 j = 0; j < n; j++) cn[j + 2] += cn[j + 1];
++    kd.resize(cn[size_t(n) + 1]); for (u32 j = 0; j < n; j++) if (par[j] != ~0u) kd[cn[size_t(par[j]) + 1]++] = j;
++    std::vector<u32>().swap(par);
++    Writer w(level); Bytes rt, tx; struct F { u32 id, at; }; std::vector<F> st; std::vector<Ctx> cs(MaxDepth + 2); const Ctx top;
++    // ct = 줄 수(위 4비트) + 자식 키 좌표계에서 부모 키 좌표계로 가는 변환. 내려가며 트리 좌표계로 가는 변환으로 바꾸고 ms 도 옮긴다
++    const auto enter = [&](u32 id, u8 mine) {
++        const u32 a = cn[id], b = cn[id + 1];
++        for (u32 c = a; c < b; c++) { const u32 k = kd[c]; const u8 t = tables().comp[mine][ct[k] & 7]; ms[k] = tables().cell[ct[k] >> 4][t][ms[k]]; ct[k] = u8((ct[k] & 0xf0) | t); }
++        if (b - a > 1) std::sort(kd.begin() + a, kd.begin() + b, [&](u32 x, u32 y) { return ms[x] < ms[y]; });
++        if (!texts.empty()) { auto t = texts.find(id); if (t != texts.end()) { raw(tx, w.nodes); raw(tx, u16(t->second.size())); tx.insert(tx.end(), t->second.begin(), t->second.end()); } }
++        const size_t d = st.size(); const Ctx &pc = d ? cs[d - 1] : top; w.node(rec[id], d ? ms[id] : 0, b - a, pc); cs[d] = below(pc, rec[id], b - a); st.push_back({id, a});
++    };
++    for (u32 r = 0; r < n; r++) {
++        auto it = rootKeys.find(r); if (it == rootKeys.end()) continue;
++        rt.insert(rt.end(), it->second.begin(), it->second.end()); enter(r, 0);
++        while (!st.empty()) { F &t = st.back(); if (t.at == cn[t.id + 1]) { st.pop_back(); continue; } const u32 k = kd[t.at++]; enter(k, ct[k] & 7); }
++    }
++    for (auto &[a, b] : extra) { raw(ex, u16(a.size())), raw(ex, u16(b.size())); ex.insert(ex.end(), a.begin(), a.end()); ex.insert(ex.end(), b.begin(), b.end()); }
++    if (w.nodes + dups != n + 0u + (dups - std::min(dups, u32(std::count_if(rec.begin(), rec.end(), [](const Rec &x) { return x.len == Dup; }))))) { error = "옮긴 국면 수가 맞지 않아요"; return {}; }
++    if (countOut) *countOut = w.nodes + u32(extra.size());
++    return assemble(w, rt, tx, ex);
++}
++}  // namespace zdb
+diff --git a/Rapfi/database/zdbstorage.cpp b/Rapfi/database/zdbstorage.cpp
+new file mode 100644
+index 0000000..6c91a31
+--- /dev/null
++++ b/Rapfi/database/zdbstorage.cpp
+@@ -0,0 +1,591 @@
++/*
++ *  Rapfi, a Gomoku/Renju playing engine supporting piskvork protocol.
++ *  Copyright (C) 2022  Rapfi developers
++ *
++ *  This program is free software: you can redistribute it and/or modify
++ *  it under the terms of the GNU General Public License as published by
++ *  the Free Software Foundation, either version 3 of the License, or
++ *  (at your option) any later version.
++ *
++ *  This program is distributed in the hope that it will be useful,
++ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
++ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ *  GNU General Public License for more details.
++ *
++ *  You should have received a copy of the GNU General Public License
++ *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
++ */
++
++#include "zdbstorage.h"
++
++#include "../core/compressor.h"
++#include "../core/iohelper.h"
++#include "../core/utils.h"
++#include "dbconfig.h"
++#include "yxdbstorage.h"
++#include "zdb.hpp"
++
++#include <cstring>
++#include <fstream>
++#include <map>
++
++namespace Database {
++
++namespace {
++
++    using zdb::Bytes;
++
++    constexpr char Utf8Metadata[] = "charset=\"UTF-8\"";
++    constexpr size_t ScanBudget   = size_t(96) << 20;
++
++    bool readAll(const std::filesystem::path &path, Bytes &out)
++    {
++        std::ifstream file(path, std::ios::binary | std::ios::ate);
++        if (!file)
++            return false;
++        const std::streamoff size = file.tellg();
++        if (size < 0)
++            return false;
++        out.resize(size_t(size));
++        file.seekg(0);
++        file.read(reinterpret_cast<char *>(out.data()), size);
++        return bool(file);
++    }
++
++    bool writeAll(const std::filesystem::path &path, const Bytes &data, bool append)
++    {
++        std::ofstream file(path, std::ios::binary | (append ? std::ios::app : std::ios::trunc));
++        if (!file)
++            return false;
++        file.write(reinterpret_cast<const char *>(data.data()), std::streamsize(data.size()));
++        file.close();
++        return !file.fail();
++    }
++
++    /// Whether the side to move disagrees with stone parity: such keys carry a pass slot.
++    bool hasPass(const DBKey &key)
++    {
++        return (key.numStones() % 2 == 0 ? BLACK : WHITE) != key.sideToMove;
++    }
++
++    /// An ordinary position on a square board up to 16x16. Others are stored by their key bytes.
++    bool toPos(const DBKey &key, zdb::Pos &p)
++    {
++        const int n = key.numStones();
++        if (key.boardWidth != key.boardHeight || key.boardWidth < 1 || key.boardWidth > 16 || n > 255
++            || key.numBlackStones != (n + 1) / 2 || hasPass(key))
++            return false;
++        p.rule = uint8_t(key.rule), p.s = uint8_t(key.boardWidth - 1), p.n = uint16_t(n);
++        for (int i = 0; i < n; i++)
++            p.st[i] = uint8_t(key.stones[i].x << 4 | key.stones[i].y);
++        return true;
++    }
++
++    /// The key bytes of the yixindb format (YXDBStorage::putKey).
++    std::string toBytes(const DBKey &key)
++    {
++        std::string s {char(key.rule), char(key.boardWidth), char(key.boardHeight)};
++        const char *stones = reinterpret_cast<const char *>(key.stones);
++        const bool  pass   = hasPass(key);
++        const bool  black  = pass && key.numStones() % 2 == 0;
++        s.append(stones, key.numBlackStones * 2);
++        if (black)
++            s.append(2, char(-1));
++        s.append(stones + key.numBlackStones * 2, key.numWhiteStones * 2);
++        if (pass && !black)
++            s.append(2, char(-1));
++        return s;
++    }
++
++    /// Inverse of toBytes(), reading pass slots like YXDBStorage::load().
++    bool fromBytes(const std::string &s, DBKey &key)
++    {
++        if (s.size() < 3 || uint8_t(s[0]) >= RULE_NB)
++            return false;
++        const size_t slots = (s.size() - 3) / 2;
++        if (slots > MAX_MOVES)
++            return false;
++        key.rule = Rule(s[0]), key.boardWidth = s[1], key.boardHeight = s[2];
++        const size_t blacks = (slots + 1) / 2;
++        key.sideToMove      = blacks == slots / 2 ? BLACK : WHITE;
++        size_t n            = 0;
++        auto   read         = [&](size_t from, size_t to) {
++            const size_t before = n;
++            for (size_t i = from; i < to; i++) {
++                const int8_t x = s[3 + 2 * i], y = s[4 + 2 * i];
++                if (x == -1 && y == -1)
++                    break;
++                key.stones[n++] = {x, y};
++            }
++            return uint16_t(n - before);
++        };
++        key.numBlackStones = read(0, blacks);
++        key.numWhiteStones = read(blacks, slots);
++        return true;
++    }
++
++    /// Bytes that sort like databaseKeyCompare(): class (rule, size, stones), stones, side,
++    /// then the black count, which only makes the key readable again.
++    std::string classOf(int rule, int width, int height, int stones)
++    {
++        return {char(rule), char(width), char(height), char(stones >> 8), char(stones)};
++    }
++    std::string sortKey(const DBKey &key)
++    {
++        std::string s = classOf(key.rule, key.boardWidth, key.boardHeight, key.numStones());
++        s.append(reinterpret_cast<const char *>(key.stones), key.numStones() * 2);
++        s += char(key.sideToMove);
++        s += char(key.numBlackStones >> 8), s += char(key.numBlackStones);
++        return s;
++    }
++    DBKey fromSortKey(const char *s)
++    {
++        DBKey key;
++        key.rule = Rule(s[0]), key.boardWidth = s[1], key.boardHeight = s[2];
++        const int n = uint8_t(s[3]) << 8 | uint8_t(s[4]);
++        std::memcpy(static_cast<void *>(key.stones), s + 5, size_t(n) * 2);
++        const char *t      = s + 5 + n * 2;
++        key.sideToMove     = Color(t[0]);
++        key.numBlackStones = uint16_t(uint8_t(t[1]) << 8 | uint8_t(t[2]));
++        key.numWhiteStones = uint16_t(n - key.numBlackStones);
++        return key;
++    }
++
++    std::string bodyOf(const DBRecord &r)
++    {
++        std::string s;
++        if (r.isNull())
++            return s;
++        s.append(reinterpret_cast<const char *>(&r.label), 1);
++        s.append(reinterpret_cast<const char *>(&r.value), 2);
++        s.append(reinterpret_cast<const char *>(&r.depthbound), 2);
++        s.append(r.text, 0, UINT16_MAX - 5);
++        return s;
++    }
++    DBRecord toRecord(const zdb::Rec &r, std::string text = {})
++    {
++        return DBRecord {DBLabel(r.label), r.value, r.depth, std::move(text)};
++    }
++
++    /// Reads just enough of a yixindb file to tell whether its texts are UTF-8.
++    bool isUtf8Legacy(const Bytes &file, bool &hasText)
++    {
++        bool utf8 = false;
++        hasText   = false;
++        zdb::LegacyReader r(file.data(), file.size());
++        const uint8_t    *c = r.need(4);
++        if (!c)
++            return false;
++        const uint32_t n = zdb::rd<uint32_t>(c);
++        for (uint32_t i = 0; i < n; i++) {
++            const uint8_t *a = r.need(2);
++            if (!a)
++                break;
++            const uint16_t kl = zdb::rd<uint16_t>(a);
++            if (!kl)
++                continue;
++            const uint8_t *k = r.need(kl);
++            if (!k)
++                break;
++            const bool meta = kl >= 3 && !k[1] && !k[2];
++            if (!(a = r.need(2)))
++                break;
++            const uint16_t rl = zdb::rd<uint16_t>(a);
++            const uint8_t *v  = r.need(rl);
++            if (!v)
++                break;
++            constexpr size_t M = sizeof(Utf8Metadata) - 1;
++            if (meta && rl >= 5 + M && !std::memcmp(v + 5, Utf8Metadata, M))
++                return true;  // written first by every UTF-8 writer
++            hasText |= !meta && rl > 5;
++        }
++        return utf8;
++    }
++
++}  // namespace
++
++std::filesystem::path ZDBStorage::sibling(const char *suffix) const
++{
++    std::filesystem::path p = filePath;
++    p += suffix;
++    return p;
++}
++
++ZDBStorage::ZDBStorage(std::filesystem::path path, bool saveOnClose)
++    : filePath(std::move(path))
++    , store(std::make_unique<zdb::Store>())
++    , saveOnClose(saveOnClose)
++{
++    std::error_code ec;
++    std::filesystem::remove(sibling(".tmp"), ec);
++    if (!std::filesystem::exists(filePath)) {
++        store->openEmpty();
++        journalStale = true;
++        return;
++    }
++
++    MESSAGEL("DATABASE LOAD START " + pathToConsoleString(filePath));
++    const std::string name = pathToConsoleString(filePath);
++    Bytes             file;
++    if (!readAll(filePath, file))
++        throw DBStorageError("Failed to open database file at " + name);
++
++    if (file.size() >= 4 && zdb::rd<uint32_t>(file.data()) == zdb::FileMagic) {
++        Bytes journal;
++        if (std::filesystem::exists(sibling(".journal")) && !readAll(sibling(".journal"), journal))
++            throw DBStorageError("Failed to read the journal of " + name);
++        switch (store->open(std::move(file), journal.data(), journal.size())) {
++        case zdb::Status::Ok: break;
++        case zdb::Status::JournalMismatch: break;  // written against another base: ignored
++        case zdb::Status::NoMemory: throw DBStorageError("Not enough memory to open " + name);
++        case zdb::Status::BadFile: throw DBStorageError("Corrupted database file " + name);
++        }
++        journalStale = journal.size() != store->journalBytes();
++    }
++    else {
++        // A yixindb journal, or texts in a legacy code page: let the yixindb code fold it
++        // into its own file first. Both are rare, the common file converts directly.
++        bool       hasText = false;
++        const bool utf8    = isUtf8Legacy(file, hasText);
++        if (std::filesystem::exists(sibling(".journal")) || (!utf8 && hasText)) {
++            Bytes().swap(file);
++            {
++                YXDBStorage legacy(filePath, true, false, 1, false, true);
++                if (!legacy.compact())
++                    throw DBStorageError("Failed to fold the journal of " + name);
++            }
++            if (!readAll(filePath, file))
++                throw DBStorageError("Failed to open database file at " + name);
++        }
++        std::string error;
++        uint32_t    count = 0;
++        Bytes z = zdb::Store::importLegacy(file.data(), file.size(), 9, error, &count);
++        Bytes().swap(file);
++        if (z.empty())
++            throw DBStorageError("Failed to convert " + name + ": " + error);
++        if (store->open(std::move(z)) != zdb::Status::Ok || store->size() != count)
++            throw DBStorageError("Converted database failed its check: " + name);
++        converted = journalStale = true;
++        MESSAGEL("DATABASE CONVERTED " << count);
++    }
++    MESSAGEL("DATABASE LOAD DONE");
++}
++
++ZDBStorage::~ZDBStorage()
++{
++    if (saveOnClose)
++        flush();
++}
++
++bool ZDBStorage::get(const DBKey &key, DBRecord &record, DBRecordMask mask) noexcept
++{
++    std::shared_lock<std::shared_mutex> lock(mutex);
++    zdb::Pos                            p;
++    std::string                         text;
++    if (toPos(key, p)) {
++        zdb::Rec r;
++        if (!store->get(p, r, mask & RECORD_MASK_TEXT ? &text : nullptr))
++            return false;
++        if (mask)
++            record.update(toRecord(r, std::move(text)), mask);
++        return true;
++    }
++    const std::string k = toBytes(key);
++    std::string       body;
++    if (!store->getKey(reinterpret_cast<const uint8_t *>(k.data()), k.size(), body))
++        return false;
++    const zdb::Rec r = zdb::parseRec(reinterpret_cast<const uint8_t *>(body.data()), body.size());
++    record.update(toRecord(r, body.size() > 5 ? body.substr(5) : std::string {}), mask);
++    return true;
++}
++
++void ZDBStorage::set(const DBKey &key, const DBRecord &record, DBRecordMask mask) noexcept
++{
++    std::unique_lock<std::shared_mutex> lock(mutex);
++    edits++;
++    zdb::Pos                            p;
++    std::string                         body;
++    if (toPos(key, p)) {
++        zdb::Rec    r;
++        std::string text;
++        if (store->get(p, r, &text)) {
++            DBRecord merged = toRecord(r, std::move(text));
++            merged.update(record, mask);
++            body = bodyOf(merged);
++        }
++        else
++            body = bodyOf(record);
++        const auto *b = reinterpret_cast<const uint8_t *>(body.data());
++        if (!store->set(p, zdb::parseRec(b, body.size()), body.data() + std::min<size_t>(5, body.size()), body.size() > 5 ? body.size() - 5 : 0))
++            ERRORL("Database is full, a record was dropped.");
++        return;
++    }
++    const std::string k  = toBytes(key);
++    const auto       *kb = reinterpret_cast<const uint8_t *>(k.data());
++    if (store->getKey(kb, k.size(), body)) {
++        DBRecord merged = toRecord(zdb::parseRec(reinterpret_cast<const uint8_t *>(body.data()), body.size()),
++                                   body.size() > 5 ? body.substr(5) : std::string {});
++        merged.update(record, mask);
++        body = bodyOf(merged);
++    }
++    else
++        body = bodyOf(record);
++    store->setKey(kb, k.size(), reinterpret_cast<const uint8_t *>(body.data()), body.size());
++}
++
++void ZDBStorage::del(const DBKey &key) noexcept
++{
++    std::unique_lock<std::shared_mutex> lock(mutex);
++    edits++;
++    zdb::Pos                            p;
++    if (toPos(key, p)) {
++        store->del(p);
++        return;
++    }
++    const std::string k = toBytes(key);
++    store->delKey(reinterpret_cast<const uint8_t *>(k.data()), k.size());
++}
++
++size_t ZDBStorage::size() noexcept
++{
++    std::shared_lock<std::shared_mutex> lock(mutex);
++    return store->size();
++}
++
++bool ZDBStorage::flush() noexcept
++{
++    std::unique_lock<std::shared_mutex> lock(mutex);
++    if (converted || !std::filesystem::exists(filePath))
++        return fullSave();
++
++    const Bytes batch = store->journalBatch();
++    if (batch.empty())
++        return true;
++    // Cut whatever is not a valid prefix (torn tail, another base) before appending.
++    std::error_code ec;
++    if (journalStale || store->journalBytes() == 0) {
++        if (store->journalBytes())
++            std::filesystem::resize_file(sibling(".journal"), store->journalBytes(), ec);
++        else
++            std::filesystem::remove(sibling(".journal"), ec);
++        if (ec)
++            return fullSave();
++        journalStale = false;
++    }
++    if (!writeAll(sibling(".journal"), batch, true)) {
++        journalStale = true;
++        ERRORL("Failed to append to the database journal");
++        return false;
++    }
++    store->committed();
++    return store->shouldCompact() ? fullSave() : true;
++}
++
++bool ZDBStorage::compact() noexcept
++{
++    std::unique_lock<std::shared_mutex> lock(mutex);
++    if (!converted && !store->pending() && !store->journalBytes() && std::filesystem::exists(filePath))
++        return true;
++    return fullSave();
++}
++
++/// Rewrites the whole file. Caller holds the unique lock.
++bool ZDBStorage::fullSave()
++{
++    MESSAGEL("DATABASE SAVE START " + pathToConsoleString(filePath));
++    Bytes           file = store->compact();
++    const auto      tmp  = sibling(".tmp");
++    std::error_code ec;
++    bool            ok = !file.empty() && writeAll(tmp, file, false);
++    if (ok && converted && std::filesystem::exists(filePath)) {
++        // Keep the yixindb original: the user may still want it for other programs.
++        const auto keep = sibling(".yixindb");
++        if (std::filesystem::exists(keep))
++            std::filesystem::remove(filePath, ec);
++        else
++            std::filesystem::rename(filePath, keep, ec);
++        ok = !ec;
++    }
++    if (ok) {
++        std::filesystem::rename(tmp, filePath, ec);
++        if (ec) {  // some Windows runtimes refuse to rename over an existing file
++            std::error_code ec2;
++            std::filesystem::remove(filePath, ec2);
++            std::filesystem::rename(tmp, filePath, ec);
++        }
++        ok = !ec;
++    }
++    if (!ok) {
++        std::filesystem::remove(tmp, ec);
++        ERRORL("Failed to save database file at " + pathToConsoleString(filePath));
++        return false;
++    }
++    // A journal of the old base no longer matches the new one, so a crash here loses nothing.
++    std::filesystem::remove(sibling(".journal"), ec);
++    store->adopt(std::move(file));
++    converted = journalStale = false;
++    MESSAGEL("DATABASE SAVE DONE");
++    return true;
++}
++
++/// Materializes the classes from `fromClass` on, as many as fit the budget (at least one).
++bool ZDBStorage::fillScan(const std::string &fromClass, bool recount)
++{
++    auto &classes = scanClasses;
++    DBKey key;
++    if (recount)
++        classes.clear();
++    const auto                    add  = [&](const std::string &c, int stones) {
++        classes[c] += size_t(stones) * 2 + 24;
++    };
++    bool ok = !recount || store->each(
++        [&](const std::string &k, const std::string &) {
++            if (fromBytes(k, key))
++                add(classOf(key.rule, key.boardWidth, key.boardHeight, key.numStones()), key.numStones());
++        },
++        [&](int rule, int s, int n) { return add(classOf(rule, s, s, n), n), false; });
++    scanBytes.clear(), scanKeys.clear(), scanLimit.clear();
++    size_t      total = 0;
++    std::string last;
++    for (auto &[c, bytes] : classes) {
++        if (c < fromClass)
++            continue;
++        if (!last.empty() && total + bytes > ScanBudget) {
++            scanLimit = c;
++            break;
++        }
++        total += bytes, last = c;
++    }
++    if (!ok || last.empty())
++        return ok;
++    scanBytes.reserve(total);
++    const auto wanted = [&](const std::string &c) { return c >= fromClass && c <= last; };
++    ok = store->each(
++        [&](const std::string &k, const std::string &r) {
++            if (!fromBytes(k, key))
++                return;
++            const std::string s = sortKey(key);
++            if (!wanted(s.substr(0, 5)))
++                return;
++            scanKeys.push_back(uint32_t(scanBytes.size()));
++            scanBytes += char(s.size() >> 8), scanBytes += char(s.size());
++            scanBytes += s;
++            scanBytes += char(r.size() >> 8), scanBytes += char(r.size());
++            scanBytes += r;
++        },
++        [&](int rule, int s, int n) { return wanted(classOf(rule, s, s, n)); });
++    const auto view = [&](uint32_t o) {
++        const auto *b = reinterpret_cast<const uint8_t *>(scanBytes.data()) + o;
++        return std::string_view(scanBytes.data() + o + 2, size_t(b[0]) << 8 | b[1]);
++    };
++    std::sort(scanKeys.begin(), scanKeys.end(), [&](uint32_t a, uint32_t b) { return view(a) < view(b); });
++    return ok;
++}
++
++ZDBStorage::Cursor ZDBStorage::scan(Cursor                                   cursor,
++                                    size_t                                   count,
++                                    std::vector<std::pair<DBKey, DBRecord>> &out) noexcept
++{
++    std::lock_guard<std::mutex> scanLock(scanMutex);
++    const std::string           after = cursor ? sortKey(cursor.lastKey) : std::string {};
++    const auto                  view  = [&](uint32_t o) {
++        const auto *b = reinterpret_cast<const uint8_t *>(scanBytes.data()) + o;
++        return std::string_view(scanBytes.data() + o + 2, size_t(b[0]) << 8 | b[1]);
++    };
++    const auto fill = [&](const std::string &from) {
++        std::shared_lock<std::shared_mutex> lock(mutex);
++        scanReady = fillScan(from, !cursor || !scanReady || scanEdits != edits);
++        scanNext  = from;
++        scanEdits = edits;
++        return scanReady;
++    };
++    // The cached range serves the cursor when it lies inside [scanNext, scanLimit).
++    const std::string at = after.substr(0, 5);
++    if (!cursor || !scanReady || at < scanNext || (!scanLimit.empty() && at >= scanLimit))
++        if (!fill(at)) {
++            ERRORL("Failed to read the database file during a scan");
++            return Cursor {};
++        }
++
++    size_t i = cursor ? size_t(std::upper_bound(scanKeys.begin(), scanKeys.end(), std::string_view(after),
++                                                [&](std::string_view a, uint32_t b) { return a < view(b); })
++                               - scanKeys.begin())
++                      : 0;
++    const auto fresh = [&] {
++        std::shared_lock<std::shared_mutex> lock(mutex);
++        return scanEdits == edits;
++    };
++    while (count > 0) {
++        if (i == scanKeys.size()) {
++            if (scanLimit.empty())
++                break;
++            if (!fill(std::string(scanLimit)))
++                break;
++            i = 0;
++            continue;
++        }
++        const auto k = view(scanKeys[i++]);
++        cursor       = Cursor {fromSortKey(k.data())};
++        DBRecord record {};
++        bool     found = fresh();
++        if (found) {
++            const auto  *r = reinterpret_cast<const uint8_t *>(k.data() + k.size());
++            const size_t n = size_t(r[0]) << 8 | r[1];
++            record = toRecord(zdb::parseRec(r + 2, n), n > 5 ? std::string(k.data() + k.size() + 7, n - 5) : std::string {});
++        }
++        else
++            found = get(cursor.lastKey, record, RECORD_MASK_ALL);
++        if (found) {  // skips keys deleted meanwhile
++            out.emplace_back(cursor.lastKey, std::move(record));
++            count--;
++        }
++    }
++    if (i == scanKeys.size() && scanLimit.empty()) {
++        std::string().swap(scanBytes);
++        std::vector<uint32_t>().swap(scanKeys);
++        scanClasses.clear();
++        scanReady = false;
++        return Cursor {};
++    }
++    return cursor;
++}
++
++bool exportYixinDatabase(DBStorage &storage, const std::filesystem::path &path)
++{
++    std::ofstream file(path, std::ios::binary | std::ios::trunc);
++    if (!file.is_open())
++        return false;
++    {
++        Compressor    compressor(static_cast<std::ostream &>(file), Compressor::Type::LZ4_DEFAULT);
++        std::ostream *os = compressor.openOutputStream();
++        if (!os || !*os)
++            return false;
++        std::string chunk;
++        const auto  put = [&chunk](const std::string &key, const std::string &body) {
++            const uint16_t kl = uint16_t(key.size()), rl = uint16_t(body.size());
++            chunk.append(reinterpret_cast<const char *>(&kl), 2).append(key);
++            chunk.append(reinterpret_cast<const char *>(&rl), 2).append(body);
++        };
++        const uint32_t total = uint32_t(storage.size() + 1);
++        chunk.append(reinterpret_cast<const char *>(&total), 4);
++        put(std::string(3, '\0'), std::string(5, '\0') + Utf8Metadata);
++
++        std::vector<std::pair<DBKey, DBRecord>> batch;
++        DBStorage::Cursor                       cursor;
++        size_t                                  written = 1;
++        do {
++            batch.clear();
++            cursor = storage.scan(cursor, 4000, batch);
++            for (auto &[key, record] : batch)
++                put(toBytes(key), bodyOf(record)), written++;
++            os->write(chunk.data(), std::streamsize(chunk.size()));
++            chunk.clear();
++        } while (cursor);
++        if (!*os || written != total)
++            return false;
++    }
++    file.close();
++    return !file.fail();
++}
++
++}  // namespace Database
+diff --git a/Rapfi/database/zdbstorage.h b/Rapfi/database/zdbstorage.h
+new file mode 100644
+index 0000000..7bbf7fe
+--- /dev/null
++++ b/Rapfi/database/zdbstorage.h
+@@ -0,0 +1,86 @@
++/*
++ *  Rapfi, a Gomoku/Renju playing engine supporting piskvork protocol.
++ *  Copyright (C) 2026  Rapfi developers
++ *
++ *  This program is free software: you can redistribute it and/or modify
++ *  it under the terms of the GNU General Public License as published by
++ *  the Free Software Foundation, either version 3 of the License, or
++ *  (at your option) any later version.
++ *
++ *  This program is distributed in the hope that it will be useful,
++ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
++ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ *  GNU General Public License for more details.
++ *
++ *  You should have received a copy of the GNU General Public License
++ *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
++ */
++
++#pragma once
++
++#include "dbstorage.h"
++
++#include <filesystem>
++#include <map>
++#include <memory>
++#include <mutex>
++#include <shared_mutex>
++#include <string>
++#include <vector>
++
++namespace zdb {
++class Store;
++}
++
++namespace Database {
++
++/// ZDBStorage keeps positions as a tree of (parent, move) nodes in one compressed file plus an
++/// append-only <db>.journal (see zdb.hpp). Memory holds a 12-byte index slot per position.
++///
++/// Opening a yixindb file converts it. The file is only replaced at the first save, and then
++/// the original is kept next to it as <db>.yixindb.
++class ZDBStorage : public DBStorage
++{
++public:
++    /// @note Throws DBStorageError if the file exists but cannot be read.
++    ZDBStorage(std::filesystem::path filePath, bool saveOnClose);
++    ~ZDBStorage() override;
++
++    bool   get(const DBKey &key, DBRecord &record, DBRecordMask mask) noexcept override;
++    void   set(const DBKey &key, const DBRecord &record, DBRecordMask mask) noexcept override;
++    void   del(const DBKey &key) noexcept override;
++    bool   flush() noexcept override;
++    bool   compact() noexcept override;
++    size_t size() noexcept override;
++    /// Ascending key order. Keys added while a scan is running may be missed.
++    Cursor scan(Cursor                                   cursor,
++                size_t                                   count,
++                std::vector<std::pair<DBKey, DBRecord>> &out) noexcept override;
++
++private:
++    std::filesystem::path       filePath;
++    std::unique_ptr<zdb::Store> store;
++    std::shared_mutex           mutex;
++    bool                        saveOnClose;
++    bool                        converted    = false;  // opened from yixindb, not saved yet
++    bool                        journalStale = false;  // the journal file must be cut before use
++
++    // Scan: positions are grouped by (rule, size, stones); one group range at a time is
++    // materialized and sorted, so the order costs a bounded amount of memory.
++    std::mutex            scanMutex;
++    std::string           scanBytes;
++    std::vector<uint32_t> scanKeys;             // offsets of length-prefixed sort keys
++    std::string           scanNext, scanLimit;  // classes [scanNext, scanLimit) are materialized
++    std::map<std::string, size_t> scanClasses;  // bytes per class, counted once per scan
++    uint64_t                      edits = 0, scanEdits = 0;  // guarded by mutex
++    bool                  scanReady = false;
++
++    std::filesystem::path sibling(const char *suffix) const;
++    bool                  fullSave();
++    bool                  fillScan(const std::string &fromClass, bool recount);
++};
++
++/// Writes every record of a storage to a yixindb file other programs can open.
++bool exportYixinDatabase(DBStorage &storage, const std::filesystem::path &path);
++
++}  // namespace Database
+diff --git a/Rapfi/external/zstd/CMakeLists.txt b/Rapfi/external/zstd/CMakeLists.txt
+new file mode 100644
+index 0000000..6f5caf5
+--- /dev/null
++++ b/Rapfi/external/zstd/CMakeLists.txt
+@@ -0,0 +1,12 @@
++cmake_minimum_required(VERSION 3.18)
++
++project(zstd C)
++
++# lib/ is the lib folder of the zstd release (tools/build_engine_wasm.sh fetches it).
++file(GLOB ZSTD_SOURCES lib/common/*.c lib/compress/*.c lib/decompress/*.c)
++if(NOT ZSTD_SOURCES)
++    message(FATAL_ERROR "external/zstd/lib is missing")
++endif()
++add_library(zstd STATIC ${ZSTD_SOURCES})
++target_compile_definitions(zstd PUBLIC XXH_NAMESPACE=ZSTD_ PRIVATE ZSTD_DISABLE_ASM=1)
++target_include_directories(zstd PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/lib>)

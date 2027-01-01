@@ -20,6 +20,10 @@
 - 도중에 멈춘 리뷰는 같은 설정이면 멈춘 국면부터 이어 갑니다.
 - 판, 정확도, 승률 곡선을 한 장에 담은 «공유 카드»를 이미지로 저장할 수 있습니다.
 
+## 엔진과 데이터베이스
+- 엔진을 Rapfi 0.45.3 으로 올렸습니다.
+- 이 기기의 DB 를 작고 빨리 열리는 새 형식으로 옮깁니다. DB 마다 처음 한 번, 큰 DB 는 시간이 걸릴 수 있습니다. 폴더의 .db 는 그대로이고 내보내기도 .db 로 나옵니다.
+
 ## 연구와 정석
 - RenjuNet 자료가 없으면 두 보드의 판과 리뷰한 기보로 오프닝과 랭킹을 채웁니다.
 - 내 정석을 제목 · 분류 · 태그 · 메모로 찾고, 정석에 태그를 달 수 있습니다.
@@ -34,6 +38,10 @@
 - A review that was stopped goes on from the position it reached, as long as the settings are the same.
 - A «Share card» puts the board, the accuracy and the win-rate curve in one image to save.
 
+## Engine and databases
+- The engine is now Rapfi 0.45.3.
+- Databases on this device move to a smaller format that opens faster, once each; a large one can take a while. .db files in folders stay as they are, and exports are still .db.
+
 ## Research and joseki
 - With no RenjuNet data, the openings and rankings are filled from your two boards and the games you reviewed.
 - Find your own joseki by title, class, tag or note, and give them tags.
@@ -47,6 +55,10 @@
 - 完成的复盘会保存在手机上，可在复盘页面的「历史复盘」中再次打开。
 - 中途停止的复盘，只要设置相同，就会从停下的局面继续。
 - 可以把棋盘、准确度和胜率曲线合成一张「分享卡片」图片保存。
+
+## 引擎与数据库
+- 引擎升级到 Rapfi 0.45.3。
+- 本机的数据库会转换为更小、打开更快的新格式，每个只需一次，较大的可能需要一些时间。文件夹中的 .db 保持不变，导出仍为 .db。
 
 ## 研究与定式
 - 没有 RenjuNet 数据时，会用两个棋盘和已复盘的棋谱来填充开局和排行。

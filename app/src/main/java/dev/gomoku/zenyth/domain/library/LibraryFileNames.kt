@@ -7,7 +7,8 @@ import java.text.Normalizer
  * desktop (`library.rs`) — a folder must read the same in all three apps.
  */
 object LibraryFileNames {
-    private const val EXT = ".db"
+    const val DB_EXT = ".db"
+    private const val EXT = DB_EXT
     private const val MAX_BYTES = 255
     private val RESERVED = Regex("^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\\..*)?$", RegexOption.IGNORE_CASE)
     private val FORBIDDEN = Regex("[<>:\"/\\\\|?*\\u0000-\\u001f]")
@@ -30,6 +31,9 @@ object LibraryFileNames {
     /** Can this folder file be an item — `.db`, not hidden, not a lock/temp file. */
     fun isDbFileName(name: String): Boolean =
         DB.containsMatchIn(name) && !name.startsWith(".") && !name.startsWith("~")
+
+    /** Can this app-storage file be an item — a `.db`, or the engine's compact `.zdb`. */
+    fun isAppFileName(name: String): Boolean = isDbFileName(name) || (ZdbFiles.isZdb(name) && !name.startsWith("."))
 
     /** In-flight names of an atomic replace or a case-only rename. */
     fun isInFlight(name: String): Boolean = name.endsWith(TMP) || name.endsWith(OLD) || name.endsWith(RENAME)

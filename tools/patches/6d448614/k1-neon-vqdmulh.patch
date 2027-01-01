@@ -1,0 +1,93 @@
+diff --git a/Rapfi/eval/mixcommon.h b/Rapfi/eval/mixcommon.h
+index 5f16ab3..de932d8 100644
+--- a/Rapfi/eval/mixcommon.h
++++ b/Rapfi/eval/mixcommon.h
+@@ -298,7 +298,7 @@ struct MixAccumulatorState
+                     const auto w      = I16LS::load(weights + offset);
+                     // Round the two products independently before subtracting.
+                     const auto change =
+-                        I16Op::sub(I16Op::mulhi(w, after[b]), I16Op::mulhi(w, before[b]));
++                        I16Op::sub(I16Op::mulhi2x(w, after[b]), I16Op::mulhi2x(w, before[b]));
+                     I16LS::store(out + offset, I16Op::add(I16LS::load(out + offset), change));
+                 }
+             }
+@@ -316,8 +316,8 @@ struct MixAccumulatorState
+         using FeatB = Batch<FeatureDim, int16_t>;
+         using ConvB = Batch<FeatDWConvDim, int16_t>;
+         for (int b = 0; b < ConvB::NumBatch; ++b) {
+-            before[b] = I16Op::slli<2>(before[b]);
+-            after[b]  = I16Op::slli<2>(after[b]);
++            before[b] = I16Op::slli<1>(before[b]);  // mul 2, mulhi2x doubles again
++            after[b]  = I16Op::slli<1>(after[b]);
+         }
+ 
+         auto *const conv = mapConv;
+@@ -412,7 +412,7 @@ struct MixAccumulatorState
+                 for (int b = 0; b < ConvB::NumBatch; b++) {
+                     auto feature = I16LS::load(mapSum[innerIdx].data() + b * FeatB::RegWidth);
+                     feature      = I16Op::max(feature, I16Op::setzero());
+-                    feature      = I16Op::slli<2>(feature);  // mul 4
++                    feature      = I16Op::slli<1>(feature);  // mul 2, mulhi2x doubles again
+                     // Apply feature depthwise conv
+                     for (int dy = 0; dy <= 2; dy++) {
+                         int yi = y + dy;
+@@ -422,7 +422,7 @@ struct MixAccumulatorState
+ 
+                             auto *convWeightBase = w.feature_dwconv_weight[8 - dy * 3 - dx];
+                             auto  convW     = I16LS::load(convWeightBase + b * ConvB::RegWidth);
+-                            auto  deltaFeat = I16Op::mulhi(convW, feature);
++                            auto  deltaFeat = I16Op::mulhi2x(convW, feature);
+                             auto  convPtr   = mapConv[outerIdx].data() + b * FeatB::RegWidth;
+                             auto  convFeat  = I16LS::load(convPtr);
+                             convFeat        = I16Op::add(convFeat, deltaFeat);
+diff --git a/Rapfi/eval/simd/vec.h b/Rapfi/eval/simd/vec.h
+index 49f2dcb..3456a73 100644
+--- a/Rapfi/eval/simd/vec.h
++++ b/Rapfi/eval/simd/vec.h
+@@ -1202,6 +1202,8 @@ namespace detail {
+         static FORCE_INLINE R add(R a, R b) { return simde_mm_add_epi16(a, b); }
+         static FORCE_INLINE R sub(R a, R b) { return simde_mm_sub_epi16(a, b); }
+         static FORCE_INLINE R mulhi(R a, R b) { return simde_mm_mulhi_epi16(a, b); }
++        /// mulhi(a, 2 * b). Bit-identical to mulhi(a, slli<1>(b)); NEON does it in one instruction.
++        static FORCE_INLINE R mulhi2x(R a, R b) { return mulhi(a, slli<1>(b)); }
+         static FORCE_INLINE R min(R a, R b) { return simde_mm_min_epi16(a, b); }
+         static FORCE_INLINE R max(R a, R b) { return simde_mm_max_epi16(a, b); }
+         static FORCE_INLINE R avg(R a, R b) { return simde_mm_avg_epu16(a, b); }
+@@ -1226,6 +1228,8 @@ namespace detail {
+         static FORCE_INLINE R add(R a, R b) { return simde_mm256_add_epi16(a, b); }
+         static FORCE_INLINE R sub(R a, R b) { return simde_mm256_sub_epi16(a, b); }
+         static FORCE_INLINE R mulhi(R a, R b) { return simde_mm256_mulhi_epi16(a, b); }
++        /// mulhi(a, 2 * b). Bit-identical to mulhi(a, slli<1>(b)); NEON does it in one instruction.
++        static FORCE_INLINE R mulhi2x(R a, R b) { return mulhi(a, slli<1>(b)); }
+         static FORCE_INLINE R min(R a, R b) { return simde_mm256_min_epi16(a, b); }
+         static FORCE_INLINE R max(R a, R b) { return simde_mm256_max_epi16(a, b); }
+         static FORCE_INLINE R avg(R a, R b) { return simde_mm256_avg_epu16(a, b); }
+@@ -1263,6 +1267,8 @@ namespace detail {
+         static FORCE_INLINE R add(R a, R b) { return _mm512_add_epi16(a, b); }
+         static FORCE_INLINE R sub(R a, R b) { return _mm512_sub_epi16(a, b); }
+         static FORCE_INLINE R mulhi(R a, R b) { return _mm512_mulhi_epi16(a, b); }
++        /// mulhi(a, 2 * b). Bit-identical to mulhi(a, slli<1>(b)); NEON does it in one instruction.
++        static FORCE_INLINE R mulhi2x(R a, R b) { return mulhi(a, slli<1>(b)); }
+         static FORCE_INLINE R min(R a, R b) { return _mm512_min_epi16(a, b); }
+         static FORCE_INLINE R max(R a, R b) { return _mm512_max_epi16(a, b); }
+         static FORCE_INLINE R avg(R a, R b) { return _mm512_avg_epu16(a, b); }
+@@ -1298,6 +1304,10 @@ namespace detail {
+             int32x4_t ab7654 = vmull_high_s16(a, b);
+             return vuzp2q_s16(vreinterpretq_s16_s32(ab3210), vreinterpretq_s16_s32(ab7654));
+         }
++        /// mulhi(a, 2 * b) as one sqdmulh: sat((2 * a * b) >> 16) == mulhi(a, slli<1>(b)) whenever
++        /// slli<1>(b) does not overflow, i.e. b in [-16384, 16383] (saturation needs a == b == INT16_MIN).
++        /// Replaces mulhi's vmull_s16 + vmull_high_s16 + vuzp2q_s16.
++        static FORCE_INLINE R mulhi2x(R a, R b) { return vqdmulhq_s16(a, b); }
+         static FORCE_INLINE R min(R a, R b) { return vminq_s16(a, b); }
+         static FORCE_INLINE R max(R a, R b) { return vmaxq_s16(a, b); }
+         static FORCE_INLINE R avg(R a, R b)
+@@ -1338,6 +1348,8 @@ namespace detail {
+             const R hi = wasm_i32x4_extmul_high_i16x8(a, b);
+             return wasm_i16x8_shuffle(lo, hi, 1, 3, 5, 7, 9, 11, 13, 15);
+         }
++        /// mulhi(a, 2 * b). Bit-identical to mulhi(a, slli<1>(b)); NEON does it in one instruction.
++        static FORCE_INLINE R mulhi2x(R a, R b) { return mulhi(a, slli<1>(b)); }
+         static FORCE_INLINE R min(R a, R b) { return wasm_i16x8_min(a, b); }
+         static FORCE_INLINE R max(R a, R b) { return wasm_i16x8_max(a, b); }
+         static FORCE_INLINE R avg(R a, R b) { return wasm_u16x8_avgr(a, b); }

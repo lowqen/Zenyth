@@ -256,7 +256,7 @@ of engine parameters came across rather than a mobile subset.
 <br>
 
 Rapfi's search does not depend on the instruction set it was compiled for (upstream builds
-with `-ffp-contract=off`), so the `BENCH` command must print the same hash `e240ab16` on the
+with `-ffp-contract=off`), so the `BENCH` command must print the same hash `9557e5ec` on the
 phone as on an x86 host. The [build script](tools/build_engine_android.sh) refuses to emit a
 binary that is not aarch64, that depends on `libc++_shared`, or that lost those flags. CI
 rebuilds the engine from source and checks it against the committed binary.
@@ -412,8 +412,8 @@ which is **GPL-3.0-or-later**, so the package as a whole is conveyed under GPL-3
 
 The corresponding source for the engine in each release is
 **[lowqen/rapfi](https://github.com/lowqen/rapfi)**, branch `android`, tag `zenyth-v<version>`:
-upstream `3c94c2a9`, two blocks in `Rapfi/CMakeLists.txt` for the Android build, and
-result-invariant speed patches, one commit each. Full third-party notices are in
+upstream `3e4856ad` (0.45.3), two blocks in `Rapfi/CMakeLists.txt` for the Android build,
+result-invariant speed patches and the ZDB database storage, one commit each. Full third-party notices are in
 [LICENSES.md](LICENSES.md); the GPL-3.0 and BSD-2-Clause texts ship inside the app under
 Settings ▸ About ▸ Licences.
 

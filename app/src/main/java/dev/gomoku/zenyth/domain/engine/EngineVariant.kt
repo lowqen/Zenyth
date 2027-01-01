@@ -2,7 +2,7 @@ package dev.gomoku.zenyth.domain.engine
 
 /**
  * The two builds of the on-device engine. Both search the **same tree** — the
- * `BENCH` hash is `e240ab16` for either — so picking one changes how fast the
+ * `BENCH` hash is `9557e5ec` for either — so picking one changes how fast the
  * phone analyses, never what it concludes.
  *
  *  - [DOTPROD] is built for ARMv8.2 (`-march=armv8.2-a+dotprod`): the NNUE's

@@ -29,11 +29,12 @@ object Reconciler {
         fingerprint: suspend (String) -> Fingerprint?,
         takenIds: Set<String> = emptySet(),
         now: Long = System.currentTimeMillis(),
+        isItem: (String) -> Boolean = LibraryFileNames::isDbFileName,
     ): Result {
         var changed = false
         val key = LibraryFileNames::key
         val lowerNames = files.mapTo(HashSet()) { key(it.name) }
-        val dbFiles = files.filter { LibraryFileNames.isDbFileName(it.name) && !LibraryFileNames.isEngineBackup(it.name, lowerNames) }
+        val dbFiles = files.filter { isItem(it.name) && !LibraryFileNames.isEngineBackup(it.name, lowerNames) }
         val byName = HashMap<String, FileStat>()
         for (f in dbFiles) byName[key(f.name)] = f
         val claimed = HashSet<String>()
@@ -114,7 +115,7 @@ object Reconciler {
 
         // 4. New files.
         for (f in free()) {
-            val title = Regex("\\.db$", RegexOption.IGNORE_CASE).replace(f.name, "").ifEmpty { f.name }
+            val title = Regex("\\.z?db$", RegexOption.IGNORE_CASE).replace(f.name, "").ifEmpty { f.name }
             var row = LibraryEntries.newEntry(title, f.name, LibraryCover.AUTO, now)
             if (row.id in takenIds) row = row.copy(id = LibraryEntries.newId())
             val fp = fpOf(f.name)

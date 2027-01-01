@@ -54,6 +54,8 @@ class LocalEngineTransport(
             )
         }
 
+        LocalEngineProcesses.started(process)
+
         // The dotprod build's safety net. Its CPU check reads /proc/cpuinfo, and
         // a CPU (or emulator) that reports a feature it cannot execute kills the
         // engine with SIGILL — at the first atomic, or at the first NNUE

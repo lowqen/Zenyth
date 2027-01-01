@@ -1,0 +1,74 @@
+diff --git a/Rapfi/search/searchengine.cpp b/Rapfi/search/searchengine.cpp
+index 550343c..c5b5931 100644
+--- a/Rapfi/search/searchengine.cpp
++++ b/Rapfi/search/searchengine.cpp
+@@ -187,6 +187,7 @@ void SearchContext::reset(const SearchOptions &opts, bool ponder)
+     options                  = opts;
+     inPonder                 = ponder;
+     callsCnt                 = 0;
++    lastStatsPrint           = 0;
+     startPonderAfterThinking = false;
+     resultAction             = ActionType::Move;
+     bestMove                 = Pos::NONE;
+@@ -212,6 +213,17 @@ void SearchContext::checkExit(uint32_t elapsedCalls)
+     if (inPonder.load(std::memory_order_relaxed))
+         return;
+ 
++    // Periodically report node counters: a deep iteration can go seconds without any other count.
++    // Output only: the search itself is unaffected.
++    if (options.infoMode & SearchOptions::INFO_DETAIL) {
++        constexpr Time StatsPrintInterval = 500;
++        Time           elapsed            = timectl.elapsed();
++        if (elapsed - lastStatsPrint >= StatsPrintInterval) {
++            lastStatsPrint = elapsed;
++            printer.printSearchStats(engine->nodesSearched(), elapsed);
++        }
++    }
++
+     // Check if we have reached node/time limits
+     if (options.maxNodes && engine->nodesSearched() >= options.maxNodes
+         || options.timeLimit && engine->searcher()->checkTimeupCondition(timectl)) {
+diff --git a/Rapfi/search/searchengine.h b/Rapfi/search/searchengine.h
+index 06ec7cf..1d2a359 100644
+--- a/Rapfi/search/searchengine.h
++++ b/Rapfi/search/searchengine.h
+@@ -99,6 +99,8 @@ struct SearchContext
+     SearchPrinter printer;
+     /// Calls count before exit condition check (main search thread only)
+     uint32_t callsCnt;
++    /// Elapsed time of the last periodic node-count print (main search thread only)
++    Time lastStatsPrint;
+     /// Should we start pondering after finishing this move?
+     /// (set during search, read by the protocol thread)
+     std::atomic_bool startPonderAfterThinking;
+diff --git a/Rapfi/search/searchoutput.cpp b/Rapfi/search/searchoutput.cpp
+index 0cb08df..435c3cf 100644
+--- a/Rapfi/search/searchoutput.cpp
++++ b/Rapfi/search/searchoutput.cpp
+@@ -148,6 +148,13 @@ void SearchPrinter::printPvCompletes(SearchThread      &th,
+     }
+ }
+ 
++void SearchPrinter::printSearchStats(uint64_t nodes, int64_t elapsed)
++{
++    INFO("TOTALNODES", nodes);
++    INFO("TOTALTIME", elapsed);
++    INFO("SPEED", nodes * 1000 / std::max<int64_t>(elapsed, 1));
++}
++
+ void SearchPrinter::printDepthCompletes(SearchThread &th, const TimeControl &tc, int rootDepth)
+ {
+     if (Config::GeneralCfg.messageMode == MsgMode::NORMAL) {
+diff --git a/Rapfi/search/searchoutput.h b/Rapfi/search/searchoutput.h
+index 3f1f891..6240966 100644
+--- a/Rapfi/search/searchoutput.h
++++ b/Rapfi/search/searchoutput.h
+@@ -66,6 +66,8 @@ struct SearchPrinter
+                           uint64_t           pvNodes);
+     /// Print when one iterative depth completes.
+     void printDepthCompletes(SearchThread &th, const TimeControl &tc, int rootDepth);
++    /// Print running node counters (periodically, from the exit-condition check).
++    void printSearchStats(uint64_t nodes, int64_t elapsed);
+     /// Print root moves after some visits completed. (MCTS)
+     void printRootMoves(SearchThread &th, const TimeControl &tc, size_t numRootMovesToDisplay);
+     /// Print when search finishes.
