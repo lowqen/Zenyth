@@ -220,6 +220,8 @@ internal fun SetupContent(
     val topInset = WindowInsets.safeDrawing.getTop(density)
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val sideways = maxWidth > maxHeight
+        // At the largest fonts the words scroll; they never push the button out.
+        val room = if (sideways) maxHeight - 130.dp else maxHeight * 0.64f
         val width = constraints.maxWidth.toFloat()
         val height = constraints.maxHeight.toFloat()
         // Where each step's words begin, and how tall the notification is: the
@@ -254,8 +256,6 @@ internal fun SetupContent(
                 .fillMaxWidth()
                 .padding(horizontal = 28.dp),
         ) {
-            // At the largest fonts the words scroll; they never push the button out.
-            val room = if (sideways) maxHeight - 130.dp else maxHeight * 0.64f
             AnimatedContent(
                 targetState = index,
                 modifier = Modifier.fillMaxWidth(),
