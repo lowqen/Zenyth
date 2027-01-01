@@ -12,15 +12,12 @@ class WhatsNewTest {
 
     @Test
     fun onlyAfterAnUpdateAndOnlyOnce() {
-        // A fresh install has nothing to compare with.
-        assertThat(WhatsNew.shouldShow(seen = 0, current = 22, freshInstall = true)).isFalse()
         // An update from before this feature existed.
-        assertThat(WhatsNew.shouldShow(seen = 0, current = 22, freshInstall = false)).isTrue()
+        assertThat(WhatsNew.shouldShow(seen = 0, current = 22)).isTrue()
         // An update from a version that already recorded its notes.
-        assertThat(WhatsNew.shouldShow(seen = 21, current = 22, freshInstall = false)).isTrue()
-        assertThat(WhatsNew.shouldShow(seen = 21, current = 22, freshInstall = true)).isTrue()
-        // Seen: never again.
-        assertThat(WhatsNew.shouldShow(seen = 22, current = 22, freshInstall = false)).isFalse()
+        assertThat(WhatsNew.shouldShow(seen = 21, current = 22)).isTrue()
+        // Seen, or a first launch (`FirstRunTest`): never again.
+        assertThat(WhatsNew.shouldShow(seen = 22, current = 22)).isFalse()
     }
 
     @Test

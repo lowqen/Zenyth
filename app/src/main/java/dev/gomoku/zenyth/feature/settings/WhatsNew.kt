@@ -43,7 +43,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import dev.gomoku.zenyth.BuildConfig
-import dev.gomoku.zenyth.core.common.isFreshInstall
 import dev.gomoku.zenyth.core.designsystem.component.LocalUiPrefs
 import dev.gomoku.zenyth.core.designsystem.component.ZenythMark
 import dev.gomoku.zenyth.core.designsystem.component.rememberCalmFling
@@ -82,12 +81,11 @@ object WhatsNew {
     const val RELEASES_URL = "https://github.com/lowqen/Zenyth/releases"
 
     /**
-     * Whether to show the notes now. Nothing seen yet means either a fresh
-     * install or an update from a version older than this feature; Android's
-     * install and update times tell the two apart.
+     * Whether to show the notes now. Nothing seen yet means an update from a
+     * version older than this feature: a first launch is marked as having seen
+     * its own version ([dev.gomoku.zenyth.data.prefs.FirstRun]).
      */
-    fun shouldShow(seen: Int, current: Int, freshInstall: Boolean): Boolean =
-        seen < current && !(seen == 0 && freshInstall)
+    fun shouldShow(seen: Int, current: Int): Boolean = seen < current
 
     /**
      * `[ko]` / `[en]` / `[zh]` sections. Inside one: `> ` is the welcome
@@ -138,7 +136,7 @@ object WhatsNew {
     /** Decides off the main thread; null = nothing to show (and the version is marked seen). */
     internal suspend fun pending(context: Context, seen: Int): ReleaseNotes? = withContext(Dispatchers.IO) {
         val current = BuildConfig.VERSION_CODE
-        if (!shouldShow(seen, current, isFreshInstall(context))) return@withContext null
+        if (!shouldShow(seen, current)) return@withContext null
         load(context, current).takeUnless { it.isEmpty }
     }
 }

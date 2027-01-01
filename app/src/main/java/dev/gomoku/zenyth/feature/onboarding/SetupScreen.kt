@@ -484,7 +484,7 @@ private fun LanguageRow(greeting: Greeting, selected: Boolean, onClick: () -> Un
 /** The permission, asked with its reason on screen rather than by Android's bare window. */
 @Composable
 private fun NotificationsWords() {
-    Title(tr("나가 있어도\n분석은 이어집니다", "Analysis goes on\nwhile you're away", "离开应用\n分析仍会继续"))
+    Title(tr("앱을 나가도\n분석은 이어집니다", "Analysis goes on\nwhile you're away", "离开应用\n分析仍会继续"))
     Body(
         tr(
             "그동안 엔진 상태를 알림으로 보여 드립니다",
