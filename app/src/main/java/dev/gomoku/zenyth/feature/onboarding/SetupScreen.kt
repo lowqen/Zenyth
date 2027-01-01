@@ -221,7 +221,11 @@ internal fun SetupContent(
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val sideways = maxWidth > maxHeight
         // At the largest fonts the words scroll; they never push the button out.
-        val room = if (sideways) maxHeight - 130.dp else maxHeight * 0.64f
+        val insets = with(density) { (topInset + WindowInsets.safeDrawing.getBottom(density)).toDp() }
+        // Turned over there is little height: less air around the button.
+        val air = if (sideways) 16.dp else 28.dp
+        val asking = step == SetupStep.Notifications && !notificationsOn
+        val room = if (sideways) maxHeight - insets - (if (asking) 140.dp else 92.dp) else maxHeight * 0.64f
         val width = constraints.maxWidth.toFloat()
         val height = constraints.maxHeight.toFloat()
         // Where each step's words begin, and how tall the notification is: the
@@ -277,8 +281,7 @@ internal fun SetupContent(
                     }
                 }
             }
-            Spacer(Modifier.height(28.dp))
-            val asking = step == SetupStep.Notifications && !notificationsOn
+            Spacer(Modifier.height(air))
             SetupButton(
                 when {
                     asking && notificationsBlocked -> tr("설정에서 켜기", "Turn on in Settings", "在设置中开启")
@@ -302,7 +305,7 @@ internal fun SetupContent(
                     Text(tr("건너뛰기", "Skip", "跳过"), style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp))
                 }
             }
-            Spacer(Modifier.height(if (asking) 8.dp else 28.dp))
+            Spacer(Modifier.height(if (asking) 8.dp else air))
         }
 
         // The notification itself, come down over the board.

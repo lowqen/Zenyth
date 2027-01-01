@@ -83,7 +83,7 @@ private class View(val x: Float, val y: Float, val cell: Float, val hue: Float, 
 private val Views = mapOf(
     SetupStep.Welcome to View(x = 0.75f, y = -0.5f, cell = 62f, hue = 298f, hue2 = 265f),
     SetupStep.Language to View(x = 0.5f, y = -0.5f, cell = 46f, hue = 272f, hue2 = 308f),
-    SetupStep.Notifications to View(x = 0.5f, y = 0f, cell = 54f, hue = 322f, hue2 = 288f),
+    SetupStep.Notifications to View(x = 0.5f, y = 0f, cell = 54f, hue = 312f, hue2 = 284f),
 )
 
 /** Movement is off where the system asks for that, and in the screenshot tests. */
@@ -278,7 +278,7 @@ private fun DrawScope.drawWash(first: Color, second: Color, page: Color) {
             0f to second.copy(alpha = 0.9f),
             1f to second.copy(alpha = 0f),
             center = Offset(size.width * 0.86f, size.height * 0.14f),
-            radius = maxOf(size.width * 0.85f, size.height * 0.4f),
+            radius = if (size.width > size.height) size.height else maxOf(size.width * 0.85f, size.height * 0.4f),
         ),
     )
 }
