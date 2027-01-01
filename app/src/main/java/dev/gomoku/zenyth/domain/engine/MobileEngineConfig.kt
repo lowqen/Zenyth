@@ -45,6 +45,18 @@ object MobileEngineConfig {
     }
 
     /**
+     * The config of the bots' engine: one thread, the 16 MB table the bot ratings were
+     * measured with, no database, and the weights one folder up.
+     */
+    fun renderForBots(template: String): String {
+        val out = replaceScalar(replaceScalar(template, TT_KEY, "16384"), THREADS_KEY, "1")
+        requireCoordModeNone(out)
+        val files = Regex("^([ \\t]*(?:binary_file|weight_file\\w*)[ \\t]*=[ \\t]*\")", RegexOption.MULTILINE)
+        require(files.containsMatchIn(out)) { "config.toml template names no weights" }
+        return files.replace(out) { it.value + "../" }
+    }
+
+    /**
      * Only the `url` inside `[database]` — another table may grow a key of the
      * same name. Written as a TOML basic string.
      */

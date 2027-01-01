@@ -82,7 +82,19 @@ class LocalEngineInstaller @Inject constructor(
      * the APK changing; the 40 MB of weights are only re-extracted when the
      * install itself changed, which is the only thing that can change them.
      */
-    fun prepare(profile: LocalEngineProfile, variant: EngineVariant, databaseUrl: String? = null): File {
+    fun prepare(profile: LocalEngineProfile, variant: EngineVariant, databaseUrl: String? = null): File =
+        install(variant, "") { MobileEngineConfig.render(it, profile, databaseUrl) }
+
+    /**
+     * The same for the bots' own engine: a folder inside the engine's that holds
+     * nothing but a `config.toml` pointing at the shared weights.
+     */
+    fun prepareForBots(variant: EngineVariant): File =
+        install(variant, BOT_DIR, MobileEngineConfig::renderForBots)
+
+    /** Synchronized: both engines may start at once, and the weights are extracted only once. */
+    @Synchronized
+    private fun install(variant: EngineVariant, subdir: String, config: (template: String) -> String): File {
         val exe = binaryFor(variant)
         val name = variant.binaryName
         if (!exe.exists()) {
@@ -113,7 +125,9 @@ class LocalEngineInstaller @Inject constructor(
             val template = context.assets.open("$ASSET_DIR/$CONFIG_NAME")
                 .use { it.readBytes() }
                 .decodeToString()
-            File(dir, CONFIG_NAME).writeText(MobileEngineConfig.render(template, profile, databaseUrl))
+            val home = File(dir, subdir).apply { mkdirs() }
+            File(home, CONFIG_NAME).writeText(config(template))
+            return home
         } catch (e: LocalEngineUnavailable) {
             throw e
         } catch (e: Exception) {
@@ -122,7 +136,6 @@ class LocalEngineInstaller @Inject constructor(
                 e,
             )
         }
-        return dir
     }
 
     private fun extractAssets(dir: File) {
@@ -152,6 +165,7 @@ class LocalEngineInstaller @Inject constructor(
 
     private companion object {
         const val ENGINE_DIR = "engine"
+        const val BOT_DIR = "bots"
         const val ASSET_DIR = "engine"
         const val CONFIG_NAME = "config.toml"
         const val STAMP_NAME = ".installed"
