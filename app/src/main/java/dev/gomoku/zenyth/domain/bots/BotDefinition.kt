@@ -1,5 +1,6 @@
 package dev.gomoku.zenyth.domain.bots
 
+import dev.gomoku.zenyth.core.i18n.tr
 import kotlinx.serialization.Serializable
 
 /**
@@ -13,7 +14,10 @@ import kotlinx.serialization.Serializable
 enum class BotTier { L, M, H }
 
 @Serializable
-data class BotText(val ko: String, val en: String, val zh: String? = null)
+data class BotText(val ko: String, val en: String, val zh: String? = null) {
+    /** In the app's language. */
+    val text: String get() = tr(ko, en, zh ?: en)
+}
 
 @Serializable
 data class BotDefinition(

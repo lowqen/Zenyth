@@ -15,12 +15,20 @@ class BotCatalog(val characters: List<BotDefinition>, val levels: List<BotDefini
     companion object {
         private val json = Json { ignoreUnknownKeys = true }
 
-        /** [roster] and [engineLevels] are the web's `content/bots` files, unchanged. */
-        fun parse(roster: String, engineLevels: String): BotCatalog {
+        /**
+         * [roster] and [engineLevels] are the web's `content/bots` files, unchanged. They
+         * hold no Chinese, so [chinese] adds it: bot id → `name`, `blurb`.
+         */
+        fun parse(roster: String, engineLevels: String, chinese: String = "{}"): BotCatalog {
+            val zh = json.decodeFromString<Map<String, Map<String, String>>>(chinese)
+            fun BotDefinition.withChinese(): BotDefinition {
+                val t = zh[id] ?: return this
+                return copy(name = name.copy(zh = t["name"]), blurb = blurb?.copy(zh = t["blurb"]))
+            }
             fun list(file: String, key: String) =
                 json.parseToJsonElement(file).jsonObject.getValue(key).jsonArray
             return BotCatalog(
-                characters = list(roster, "bots").map { json.decodeFromJsonElement<BotDefinition>(it) },
+                characters = list(roster, "bots").map { json.decodeFromJsonElement<BotDefinition>(it).withChinese() },
                 levels = list(engineLevels, "levels")
                     .map { json.decodeFromJsonElement<BotDefinition>(it.jsonObject.getValue("bot")) },
             )

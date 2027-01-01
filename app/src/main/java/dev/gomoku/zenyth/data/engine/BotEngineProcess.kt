@@ -3,12 +3,12 @@ package dev.gomoku.zenyth.data.engine
 import dev.gomoku.zenyth.core.model.Move
 import dev.gomoku.zenyth.core.model.Placement
 import dev.gomoku.zenyth.domain.bots.BotCandidate
-import dev.gomoku.zenyth.domain.bots.BotEngine
 import dev.gomoku.zenyth.domain.bots.BotSearchReader
 import dev.gomoku.zenyth.domain.engine.CoordMapper
 import dev.gomoku.zenyth.domain.engine.EngineCommand
 import dev.gomoku.zenyth.domain.engine.EngineResponse
 import dev.gomoku.zenyth.domain.engine.ResponseParser
+import dev.gomoku.zenyth.domain.play.PlayEngine
 import java.io.IOException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -35,7 +35,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 class BotEngineProcess(
     private val transport: EngineTransport,
     private val io: CoroutineDispatcher,
-) : BotEngine, AutoCloseable {
+) : PlayEngine {
 
     private val coord = CoordMapper()
     private val scope = CoroutineScope(SupervisorJob() + io)
@@ -75,8 +75,9 @@ class BotEngineProcess(
             // An engine the system killed between two moves is started again once.
             try {
                 attempt(block)
-            } catch (_: IOException) {
+            } catch (e: IOException) {
                 drop()
+                if (closed) throw e
                 attempt(block)
             }
         }
@@ -94,6 +95,10 @@ class BotEngineProcess(
 
     private suspend fun start(): Session {
         val channel = transport.open()
+        if (closed) {
+            channel.close()
+            throw IOException("bot engine closed")
+        }
         val lines = Channel<String>(Channel.UNLIMITED)
         scope.launch {
             val end = runCatching {

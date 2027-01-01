@@ -60,6 +60,7 @@ import dev.gomoku.zenyth.core.model.EngineTarget
 import dev.gomoku.zenyth.data.prefs.EndpointStore
 import dev.gomoku.zenyth.data.prefs.UiPrefs
 import dev.gomoku.zenyth.domain.repository.EngineRepository
+import dev.gomoku.zenyth.domain.repository.GameRepository
 import dev.gomoku.zenyth.domain.repository.SettingsRepository
 import dev.gomoku.zenyth.feature.board.BoardScreen
 import dev.gomoku.zenyth.feature.connection.ConnectionViewModel
@@ -68,10 +69,13 @@ import dev.gomoku.zenyth.feature.library.LibraryDetailScreen
 import dev.gomoku.zenyth.feature.library.LibraryScreen
 import dev.gomoku.zenyth.feature.library.LibraryViewModel
 import dev.gomoku.zenyth.feature.joseki.JosekiScreen
+import dev.gomoku.zenyth.feature.play.PlayScreen
 import dev.gomoku.zenyth.feature.settings.SettingsScreen
 import javax.inject.Inject
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -90,10 +94,11 @@ import kotlinx.coroutines.launch
 @HiltViewModel
 class ShellViewModel @Inject constructor(
     private val engine: EngineRepository,
-    links: IncomingLinks,
+    private val links: IncomingLinks,
     private val endpoints: EndpointStore,
     private val settings: SettingsRepository,
     private val ui: UiPrefs,
+    game: GameRepository,
 ) : ViewModel() {
     val state: StateFlow<ConnectionState> = engine.state
     val thermalThreads: StateFlow<Int?> = engine.thermalThreads
@@ -101,10 +106,35 @@ class ShellViewModel @Inject constructor(
     /** A curriculum link waiting: the shell moves to the joseki tab, which opens it. */
     val lessonLink = links.lesson
 
+    private val _playing = MutableStateFlow(false)
+
+    /** «봇과 대국» is open in the board tab's place. */
+    val playing: StateFlow<Boolean> = _playing.asStateFlow()
+
+    val reviewLink = links.review
+
+    fun reviewOpened() {
+        links.consumeReview()
+        _playing.value = false
+    }
+
+    fun openPlay(open: Boolean) {
+        _playing.value = open
+    }
+
     val dark: StateFlow<Boolean> = settings.settings.map { it.darkMode }
         .stateIn(viewModelScope, SharingStarted.Eagerly, settings.settings.value.darkMode)
 
     init {
+        // A line put on the board from elsewhere — a link, a joseki, a review — wants the
+        // board seen. One more stone is only that board's own engine answering.
+        viewModelScope.launch {
+            var shown = game.position.value.moves
+            game.position.collect { now ->
+                if (now.moves != shown && now.moves.dropLast(1) != shown) _playing.value = false
+                shown = now.moves
+            }
+        }
         if (ui.autoStartEngine.value && engine.state.value == ConnectionState.Disconnected) start()
     }
 
@@ -143,6 +173,7 @@ fun ZenythRoot() {
     val thermalThreads by shell.thermalThreads.collectAsStateWithLifecycle()
     val dark by shell.dark.collectAsStateWithLifecycle()
     val lessonLink by shell.lessonLink.collectAsStateWithLifecycle()
+    val playing by shell.playing.collectAsStateWithLifecycle()
     LaunchedEffect(lessonLink) {
         if (lessonLink != null && currentRoute?.route != Destination.Joseki.route) {
             navController.navigate(Destination.Joseki.route) {
@@ -179,6 +210,18 @@ fun ZenythRoot() {
             launchSingleTop = true
             restoreState = true
         }
+    }
+    val reviewLink by shell.reviewLink.collectAsStateWithLifecycle()
+    LaunchedEffect(reviewLink) {
+        if (reviewLink) {
+            shell.reviewOpened()
+            onSelect(Destination.Research)
+        }
+    }
+    // To the board itself, not to a bot game open in its place.
+    val onBoard: () -> Unit = {
+        shell.openPlay(false)
+        onSelect(Destination.Board)
     }
     // The same five tabs in either mode (L5-5): expert mode guards dangerous
     // writes now, not whole screens — the DB editor is the library's, for all.
@@ -238,7 +281,7 @@ fun ZenythRoot() {
                             if (!rail) {
                                 // The board's engine at work, seen from the other tabs (M5).
                                 if (selected != Destination.Board) {
-                                    BoardMiniBar(navController, onOpen = { onSelect(Destination.Board) })
+                                    BoardMiniBar(navController, onOpen = onBoard)
                                 }
                                 ZenythBottomBar(selected = selected, onSelect = onSelect, destinations = destinations)
                             }
@@ -256,7 +299,16 @@ fun ZenythRoot() {
                         popEnterTransition = { fadeIn(tween(MOTION_QUICK)) },
                         popExitTransition = { fadeOut(tween(MOTION_QUICK)) },
                     ) {
-                        composable(Destination.Board.route) { BoardScreen(engineLog = hiltViewModel<ConnectionViewModel>()) }
+                        composable(Destination.Board.route) {
+                            if (playing) {
+                                PlayScreen(onBack = { shell.openPlay(false) })
+                            } else {
+                                BoardScreen(
+                                    engineLog = hiltViewModel<ConnectionViewModel>(),
+                                    onPlay = { shell.openPlay(true) },
+                                )
+                            }
+                        }
                         composable(Destination.Research.route) { ResearchScreen() }
                         composable(Destination.Joseki.route) { JosekiScreen() }
                         // The library tab's own graph, so a page under it keeps the
@@ -269,7 +321,7 @@ fun ZenythRoot() {
                                 LibraryScreen(
                                     viewModel = vm,
                                     onOpenDetail = { id -> navController.navigate(Routes.libraryDetail(id)) },
-                                    onBoard = { onSelect(Destination.Board) },
+                                    onBoard = onBoard,
                                     onEditor = { navController.navigate(Routes.LIBRARY_EDIT) },
                                 )
                             }
@@ -288,7 +340,7 @@ fun ZenythRoot() {
                                     onBack = {
                                         if (navController.currentBackStackEntry?.id == entry.id) navController.popBackStack()
                                     },
-                                    onBoard = { onSelect(Destination.Board) },
+                                    onBoard = onBoard,
                                     onEditor = { navController.navigate(Routes.LIBRARY_EDIT) },
                                 )
                             }
@@ -305,7 +357,7 @@ fun ZenythRoot() {
                         composable(Routes.LEGACY_CONNECT) {
                             LaunchedEffect(Unit) {
                                 shell.showEngineLog()
-                                onSelect(Destination.Board)
+                                onBoard()
                             }
                         }
                     }
