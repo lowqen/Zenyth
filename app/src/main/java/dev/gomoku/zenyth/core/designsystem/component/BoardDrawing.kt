@@ -483,7 +483,7 @@ private fun DrawScope.drawValueText(
  * The rim is [hair], not 1px: the PNG export draws this same stone four times
  * larger, where a one-pixel rim disappears.
  */
-private fun DrawScope.drawStone(
+internal fun DrawScope.drawStone(
     cx: Float,
     cy: Float,
     r: Float,

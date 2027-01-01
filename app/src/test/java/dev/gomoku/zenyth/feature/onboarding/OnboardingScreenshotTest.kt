@@ -49,20 +49,16 @@ class OnboardingScreenshotTest(private val variant: Variant) {
 
     private val steps = SetupStep.entries
 
-    /*
-     * The setup's sky is the same in both themes, so it is photographed in the
-     * light one only — and once in the dark, to hold it to that.
-     */
+    /** On a shorter phone, the size of the board's own shots: the README stands them side by side. */
+    @Test
+    fun welcome() = screen("setup_welcome", height = 771) { setup(SetupStep.Welcome) }
 
     @Test
-    fun welcome() = setupShot("setup_welcome") { setup(SetupStep.Welcome) }
-
-    @Test
-    fun language() = setupShot("setup_language") { setup(SetupStep.Language) }
+    fun language() = screen("setup_language") { setup(SetupStep.Language) }
 
     /** Waiting for an answer: «알림 켜기» and «건너뛰기». */
     @Test
-    fun notificationsAsk() = setupShot("setup_notifications") { setup(SetupStep.Notifications) }
+    fun notificationsAsk() = screen("setup_notifications") { setup(SetupStep.Notifications) }
 
     /** Granted outside the setup: one button, «시작하기». */
     @Test
@@ -72,20 +68,19 @@ class OnboardingScreenshotTest(private val variant: Variant) {
     @Test
     fun notificationsBlocked() = once("setup_notifications_blocked") { setup(SetupStep.Notifications, blocked = true) }
 
-    @Test
-    fun welcomeInTheDarkTheme() {
-        assumeTrue(variant.dark && variant.fontScale == 1f)
-        screen("setup_welcome_dark", fileTag = null) { setup(SetupStep.Welcome) }
-    }
-
     /** Android 12 and below: the welcome alone, without dots. */
     @Test
     fun welcomeAlone() = once("setup_welcome_alone") { setup(SetupStep.Welcome, steps = listOf(SetupStep.Welcome)) }
 
-    /** A phone turned over, and a tablet: whole clouds, words beside or below. */
+    /** A phone turned over, and a tablet: the words beside the board, or below it. */
     @Test
     @Config(qualifiers = "+w900dp-h420dp-land")
     fun languageSideways() = once("setup_language_sideways", width = 860, height = 400) { setup(SetupStep.Language) }
+
+    @Test
+    @Config(qualifiers = "+w900dp-h420dp-land")
+    fun notificationsSideways() =
+        once("setup_notifications_sideways", width = 860, height = 400) { setup(SetupStep.Notifications) }
 
     @Test
     @Config(qualifiers = "+w840dp-h1280dp")
@@ -145,6 +140,10 @@ class OnboardingScreenshotTest(private val variant: Variant) {
     fun languageLargestFont() = once("setup_language_200", fontScale = 2f) { setup(SetupStep.Language) }
 
     @Test
+    fun notificationsLargestFont() =
+        once("setup_notifications_200", fontScale = 2f) { setup(SetupStep.Notifications) }
+
+    @Test
     fun tourEngineLargestFont() = once("tour_engine_200", fontScale = 2f) { tour(TourPage.Engine) }
 
     private fun once(
@@ -156,11 +155,6 @@ class OnboardingScreenshotTest(private val variant: Variant) {
     ) {
         assumeTrue(!variant.dark && variant.fontScale == 1f)
         screen(name, width = width, height = height, fontScale = fontScale, fileTag = null, content = content)
-    }
-
-    private fun setupShot(name: String, content: @Composable () -> Unit) {
-        assumeTrue(!variant.dark)
-        screen(name, fileTag = (variant.fontScale * 100).toInt().toString(), content = content)
     }
 
     @Composable

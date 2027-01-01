@@ -52,8 +52,8 @@ import dev.gomoku.zenyth.feature.settings.CheckMark
  * What the tour, the game-data prompt and the first-run setup share, after
  * Mornye's (docs/engineering-notes.md §6): the icon in a pale circle, the big
  * heavy title, and the card a done step turns into. Colours are this app's
- * roles in the places Mornye uses its own; the setup itself wears its own sky
- * ([SetupScreen]).
+ * roles in the places Mornye uses its own; the setup itself stands
+ * on a board of its own ([SetupBoard]).
  */
 
 /**
