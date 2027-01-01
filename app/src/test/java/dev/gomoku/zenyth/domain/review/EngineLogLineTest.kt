@@ -12,7 +12,7 @@ import org.junit.Test
 class EngineLogLineTest {
 
     private val read = AnalysisSnapshot(
-        pvs = listOf(PvSnapshot(index = 0)),
+        pvs = listOf(PvSnapshot(index = 0, depth = 14, winRate = 0.7, mate = null, eval = null, line = emptyList())),
         stats = SearchStats(depth = 14, selDepth = 22, nodes = 1_250_000, timeMs = 1002, speed = 1_247_000),
     )
 
