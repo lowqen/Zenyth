@@ -121,7 +121,8 @@ class Taraguchi10Test {
     fun `the fifth-move table leads the early moves`() = runTest {
         val table = FifthMoveTable(listOf((four + m("J8")) to 0, (four + m("J7")) to 4))
         assertThat(table.grade(four + m("J7"))).isEqualTo(4)
-        assertThat(player(table).zoneMove(four.take(2))).isEqualTo(m("I9"))
+        // The first two stones are symmetric, so the mirror image is the same line.
+        assertThat(player(table).zoneMove(four.take(2))).isIn(listOf(m("I9"), m("G9")))
         assertThat(player(table).zoneMove(four)).isEqualTo(m("J8"))
     }
 }
