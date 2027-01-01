@@ -1,5 +1,6 @@
 package dev.gomoku.zenyth.feature.play
 
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -7,6 +8,7 @@ import dev.gomoku.zenyth.core.common.IncomingLinks
 import dev.gomoku.zenyth.core.i18n.tr
 import dev.gomoku.zenyth.core.model.Move
 import dev.gomoku.zenyth.core.model.ReviewBudget
+import dev.gomoku.zenyth.data.game.GameFileIo
 import dev.gomoku.zenyth.data.play.di.PlayDataSource
 import dev.gomoku.zenyth.data.play.di.PlayEngines
 import dev.gomoku.zenyth.domain.play.PLAY_SIZE
@@ -37,6 +39,7 @@ class PlayViewModel @Inject constructor(
     private val review: ReviewRepository,
     private val settings: SettingsRepository,
     private val links: IncomingLinks,
+    private val files: GameFileIo,
 ) : ViewModel() {
 
     val session = PlaySession(viewModelScope, store, newEngine = engines::open, loadData = data::load)
@@ -90,6 +93,38 @@ class PlayViewModel @Inject constructor(
             // game and its start button, which says why.
             review.start(ReviewBudget(byDepth = s.reviewByDepth, depth = s.reviewDepth))
             links.offerReview()
+        }
+    }
+
+    fun onExport(uri: Uri) = export(uri) { session.exportRecords() }
+
+    fun onExportReference(uri: Uri) = export(uri) { session.exportReference() }
+
+    private fun export(uri: Uri, text: () -> String?) {
+        viewModelScope.launch {
+            val body = text() ?: return@launch
+            _notice.value = if (runCatching { files.write(uri, body.encodeToByteArray()) }.isSuccess) {
+                tr("파일로 저장했습니다", "Saved to the file", "已保存到文件")
+            } else {
+                tr("파일로 저장하지 못했습니다", "Could not save the file", "未能保存文件")
+            }
+        }
+    }
+
+    fun onImport(uri: Uri) {
+        viewModelScope.launch {
+            val text = files.read(uri.toString())?.decodeToString()
+            val result = text?.let { session.importRecords(it) }
+            _notice.value = when {
+                text == null -> tr("파일을 읽지 못했습니다", "Could not read the file", "未能读取文件")
+                result == null -> tr("봇 대국 기록 파일이 아닙니다", "That is no file of bot games", "这不是机器人对局记录文件")
+                result.failed -> tr("기록을 가져오지 못했습니다", "The games could not be added", "未能导入记录")
+                else -> tr(
+                    "${result.added}판을 가져왔습니다 · 건너뛴 판 ${result.skipped}",
+                    "${result.added} games added · ${result.skipped} skipped",
+                    "已导入 ${result.added} 局 · 跳过 ${result.skipped} 局",
+                )
+            }
         }
     }
 

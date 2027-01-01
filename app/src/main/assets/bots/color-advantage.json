@@ -1,0 +1,173 @@
+{
+  "method": "docs/봇-대국-설계.md §8 «4단계» P4, scripts/arena/p4.ts",
+  "status": "p4",
+  "note": "레이팅대는 두 봇 표시 레이팅의 평균. use 는 95% 범위가 0 을 걸치면 0, 아니면 잰 값(한쪽이 다 이겼으면 95% 경계). 봇끼리 협상한 값이라 사람이 교환을 판단하는 솜씨는 들어 있지 않다.",
+  "scale": {
+    "a": 1.0668,
+    "b": -31.8,
+    "a95": [0.9739, 1.1554],
+    "b95": [-217.4, 157.2]
+  },
+  "free": {
+    "games": 3823,
+    "dropped": {
+      "unknownBot": 0,
+      "duplicate": 97
+    },
+    "bands": [
+      {
+        "from": 0,
+        "to": 1000,
+        "games": 800,
+        "blackScore": 0.54875,
+        "measured": 37,
+        "ci95": 25,
+        "use": 37
+      },
+      {
+        "from": 1000,
+        "to": 1500,
+        "games": 800,
+        "blackScore": 0.483125,
+        "measured": -12,
+        "ci95": 23,
+        "use": 0
+      },
+      {
+        "from": 1500,
+        "to": 2000,
+        "games": 800,
+        "blackScore": 0.6,
+        "measured": 73,
+        "ci95": 26,
+        "use": 73
+      },
+      {
+        "from": 2000,
+        "to": 2400,
+        "games": 720,
+        "blackScore": 0.6506944444444445,
+        "measured": 112,
+        "ci95": 27,
+        "use": 112
+      },
+      {
+        "from": 2400,
+        "to": 9999,
+        "games": 703,
+        "blackScore": 0.7275960170697012,
+        "measured": 177,
+        "ci95": 28,
+        "use": 177
+      }
+    ]
+  },
+  "swapFirst": {
+    "games": 3826,
+    "dropped": {
+      "unknownBot": 0,
+      "duplicate": 94
+    },
+    "bands": [
+      {
+        "from": 0,
+        "to": 1000,
+        "games": 800,
+        "blackScore": 0.50625,
+        "measured": 5,
+        "ci95": 26,
+        "use": 0
+      },
+      {
+        "from": 1000,
+        "to": 1500,
+        "games": 800,
+        "blackScore": 0.4725,
+        "measured": -20,
+        "ci95": 24,
+        "use": 0
+      },
+      {
+        "from": 1500,
+        "to": 2000,
+        "games": 800,
+        "blackScore": 0.48,
+        "measured": -14,
+        "ci95": 24,
+        "use": 0
+      },
+      {
+        "from": 2000,
+        "to": 2400,
+        "games": 720,
+        "blackScore": 0.47291666666666665,
+        "measured": -20,
+        "ci95": 26,
+        "use": 0
+      },
+      {
+        "from": 2400,
+        "to": 9999,
+        "games": 706,
+        "blackScore": 0.4157223796033994,
+        "measured": -61,
+        "ci95": 27,
+        "use": -61
+      }
+    ]
+  },
+  "t10": {
+    "games": 3917,
+    "dropped": {
+      "unknownBot": 0,
+      "duplicate": 3
+    },
+    "bands": [
+      {
+        "from": 0,
+        "to": 1000,
+        "games": 800,
+        "blackScore": 0.50875,
+        "measured": 6,
+        "ci95": 26,
+        "use": 0
+      },
+      {
+        "from": 1000,
+        "to": 1500,
+        "games": 800,
+        "blackScore": 0.5,
+        "measured": -7,
+        "ci95": 25,
+        "use": 0
+      },
+      {
+        "from": 1500,
+        "to": 2000,
+        "games": 800,
+        "blackScore": 0.543125,
+        "measured": 27,
+        "ci95": 25,
+        "use": 27
+      },
+      {
+        "from": 2000,
+        "to": 2400,
+        "games": 720,
+        "blackScore": 0.5493055555555556,
+        "measured": 38,
+        "ci95": 27,
+        "use": 38
+      },
+      {
+        "from": 2400,
+        "to": 9999,
+        "games": 797,
+        "blackScore": 0.5006273525721455,
+        "measured": 5,
+        "ci95": 25,
+        "use": 0
+      }
+    ]
+  }
+}

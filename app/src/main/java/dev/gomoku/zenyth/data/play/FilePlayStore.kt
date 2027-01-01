@@ -6,6 +6,7 @@ import dev.gomoku.zenyth.domain.play.PlayOpening
 import dev.gomoku.zenyth.domain.play.PlayRecord
 import dev.gomoku.zenyth.domain.play.PlaySetup
 import dev.gomoku.zenyth.domain.play.PlayStore
+import dev.gomoku.zenyth.domain.play.ReferenceState
 import dev.gomoku.zenyth.domain.play.SavedPlay
 import java.io.File
 import java.io.IOException
@@ -19,7 +20,7 @@ import kotlinx.serialization.json.Json
 /**
  * `setup.json`, `game.json` (only while there is a game) and `records.jsonl`, one
  * finished game a line: appending never rewrites older results, and a damaged line costs
- * only itself. The lock keeps writes in the order they were asked for.
+ * only itself. `reference.json` is for the reference games. The lock keeps writes in the order they were asked for.
  */
 class FilePlayStore(private val dir: File, private val io: CoroutineDispatcher) : PlayStore {
     private val json = Json { ignoreUnknownKeys = true }
@@ -27,6 +28,7 @@ class FilePlayStore(private val dir: File, private val io: CoroutineDispatcher) 
     private val setupFile = File(dir, "setup.json")
     private val gameFile = File(dir, "game.json")
     private val recordsFile = File(dir, "records.jsonl")
+    private val referenceFile = File(dir, "reference.json")
 
     override suspend fun load(): SavedPlay = onDisk {
         val setup = runCatching { json.decodeFromString<PlaySetup>(setupFile.readText()) }.getOrNull() ?: PlaySetup()
@@ -53,7 +55,7 @@ class FilePlayStore(private val dir: File, private val io: CoroutineDispatcher) 
             } catch (_: SerializationException) {
                 null
             }
-        }
+        }.sortedBy { it.date }
     }
 
     override suspend fun append(record: PlayRecord): Boolean = onDisk {
@@ -66,6 +68,27 @@ class FilePlayStore(private val dir: File, private val io: CoroutineDispatcher) 
         } catch (_: IOException) {
             false
         }
+    }
+
+    override suspend fun addAll(records: List<PlayRecord>): Boolean = onDisk {
+        try {
+            val old = if (recordsFile.isFile) recordsFile.readText() else ""
+            val lead = if (old.isEmpty() || old.endsWith("\n")) "" else "\n"
+            replace(recordsFile, old + lead + records.joinToString("") { json.encodeToString(it) + "\n" })
+            true
+        } catch (_: IOException) {
+            false
+        }
+    }
+
+    override suspend fun reference(): ReferenceState = onDisk {
+        runCatching { json.decodeFromString<ReferenceState>(referenceFile.readText()) }.getOrNull()
+            ?.takeIf { it.round >= 0 && it.profile?.valid != false } ?: ReferenceState()
+    }
+
+    override suspend fun saveReference(state: ReferenceState) = onDisk {
+        runCatching { replace(referenceFile, json.encodeToString(state)) }
+        Unit
     }
 
     private suspend fun <T> onDisk(block: () -> T): T = lock.withLock { withContext(io) { block() } }

@@ -18,6 +18,7 @@
 ## 대국
 - 봇과 대국을 더했습니다. 캐릭터 31종, 내 실력에 맞춰 세기가 바뀌는 적응형 5종, 엔진 25단계 중에서 고르고, 도전 · 친선 · 도움 모두로 둡니다. 둔 판은 기록에 남습니다.
 - 봇은 두면서 한마디씩 하고, 타라구치-10 으로도 둡니다. 최근 몇 수만 보이는 «블라인드»도 있습니다.
+- 봇과 둔 판으로 «내 렌주 레이팅»을 추정합니다. 95% 범위와 그래프, 다음에 둘 만한 봇을 보여 주고, 기록을 파일로 옮길 수 있습니다.
 - 오프닝 규칙에 타라구치-10 을 더했습니다. 엔진과도, 한 폰에서 둘이서도 둘 수 있습니다.
 - 렌주에서 흑의 금수 자리가 판에 표시되지 않던 문제를 고쳤습니다.
 
@@ -42,6 +43,7 @@
 ## Playing
 - Play a bot: 31 characters, 5 that adapt to your strength and 25 engine levels, with no help, a little or all of it. Every game is kept.
 - Bots comment as they play, and know Taraguchi-10. «Blindfold» shows only the latest stones.
+- «My Renju rating» is estimated from your bot games, with its 95% range, a chart and bots to play next. The records can be moved as a file.
 - Taraguchi-10 joins the opening rules, against the engine or for two people on one phone.
 - In Renju, Black's forbidden points are marked on the board again.
 
@@ -66,6 +68,7 @@
 ## 对局
 - 新增与机器人对局：可选 31 个角色、5 个会随你的水平调整强度的机器人和 25 个引擎等级，并可选择挑战、友谊或全部辅助。对局会保存记录。
 - 机器人会在对局中说话，也能下塔拉山口-10。还有只显示最近几手的「盲棋」。
+- 根据与机器人的对局估算「我的连珠等级分」，显示 95% 区间、曲线和推荐机器人，记录可导出为文件转移。
 - 开局规则新增塔拉山口-10，可与引擎对局，也可两人共用一部手机对局。
 - 修复了连珠规则下棋盘不显示黑方禁手点的问题。
 

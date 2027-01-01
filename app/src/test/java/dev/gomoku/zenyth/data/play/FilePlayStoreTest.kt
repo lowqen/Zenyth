@@ -9,6 +9,8 @@ import dev.gomoku.zenyth.domain.play.PlayMode
 import dev.gomoku.zenyth.domain.play.PlayOpening
 import dev.gomoku.zenyth.domain.play.PlayRecord
 import dev.gomoku.zenyth.domain.play.PlaySetup
+import dev.gomoku.zenyth.domain.play.ReferenceProfile
+import dev.gomoku.zenyth.domain.play.ReferenceState
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
@@ -58,5 +60,22 @@ class FilePlayStoreTest {
         File(dir, "records.jsonl").appendText("{\"gameId\":\"b")
         assertThat(store.append(record("c"))).isTrue()
         assertThat(store.records()).containsExactly(record("a"), record("c")).inOrder()
+    }
+
+    @Test
+    fun `games added together keep the old ones and come back by date`() = runTest {
+        store.append(record("b").copy(date = 2))
+        File(dir, "records.jsonl").appendText("{\"gameId\":\"cut")
+        assertThat(store.addAll(listOf(record("a"), record("c").copy(date = 3)))).isTrue()
+        assertThat(store.records().map { it.gameId }).containsExactly("a", "b", "c").inOrder()
+    }
+
+    @Test
+    fun `the reference profile is kept, and a broken one dropped`() = runTest {
+        val state = ReferenceState(ReferenceProfile(1850.0, 60.0, "2026-05-03"), 7)
+        store.saveReference(state)
+        assertThat(store.reference()).isEqualTo(state)
+        File(dir, "reference.json").writeText("""{"profile":{"rating":9000},"round":1}""")
+        assertThat(store.reference()).isEqualTo(ReferenceState())
     }
 }

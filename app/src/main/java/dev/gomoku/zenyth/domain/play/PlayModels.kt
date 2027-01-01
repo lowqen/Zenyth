@@ -13,7 +13,12 @@ import kotlinx.serialization.Serializable
 const val PLAY_SIZE = Move.DEFAULT_SIZE
 
 @Serializable
-enum class PlayOpening { NONE, SWAP_FIRST, TARAGUCHI10 }
+enum class PlayOpening {
+    NONE, SWAP_FIRST, TARAGUCHI10,
+
+    /** Five stones already down, about even: the reference games' ([Reference]). */
+    BALANCED,
+}
 
 @Serializable
 enum class ColorChoice { BLACK, WHITE, RANDOM }
@@ -25,13 +30,21 @@ enum class PlayMode(val hints: Int, val undos: Int) {
     FRIENDLY(3, 3),
     /** Everything, with the evaluation and the bot's threats on show. */
     CUSTOM(Int.MAX_VALUE, Int.MAX_VALUE),
+    /** A reference game: no help, and opening and colour are set ([Reference]). */
+    REFERENCE(0, 0),
 }
 
 /** A blindfold game draws only the latest [shown] stones until it ends; null draws them all. */
 @Serializable
 enum class PlayBlind(val shown: Int?) { OFF(null), EIGHT(8), FOUR(4), TWO(2), ALL(0) }
 
-/** What is picked before a game. [category] is a roster category, [ENGINE] for the 25 levels, or adaptive. */
+/**
+ * The engine this app's bots play with, by its upstream commit (`ENGINE_VERSION.txt`).
+ * Games played with another engine say nothing about these bots' ratings.
+ */
+const val BOT_ENGINE = "android:3e4856ad"
+
+/** What is picked before a game. [category] is a roster category, [ENGINE] for the 25 levels, [REFERENCE], or adaptive. */
 @Serializable
 data class PlaySetup(
     val category: String = ENGINE,
@@ -45,6 +58,9 @@ data class PlaySetup(
 ) {
     companion object {
         const val ENGINE = "engine"
+
+        /** Engine levels again, for reference games. */
+        const val REFERENCE = "reference"
     }
 }
 
@@ -78,6 +94,15 @@ data class PlayT10(val decided: Int = 0, val option: Int? = null, val offers: Li
 internal fun List<Int>.toMoves(): List<Move> = map { Move(it % PLAY_SIZE, it / PLAY_SIZE) }
 internal fun Move.toCell(): Int = y * PLAY_SIZE + x
 
+/** What a reference game keeps of its player — the public rating, no name — and its opening. */
+@Serializable
+data class GameReference(
+    val rating: Double,
+    val uncertainty: Double?,
+    val lastOfficial: String?,
+    val opening: String,
+)
+
 /** One game against a bot, complete enough to go on with after the app was closed. */
 @Serializable
 data class PlayGame(
@@ -102,6 +127,8 @@ data class PlayGame(
     val talk: BotTalk = BotTalk(),
     /** Set for adaptive bots and no others. */
     val adaptive: AdaptState? = null,
+    /** Set for reference games and no others. */
+    val reference: GameReference? = null,
     val undoStack: List<BotSnapshot> = emptyList(),
     val hints: Int = 0,
     val undos: Int = 0,
@@ -137,6 +164,12 @@ data class PlayRecord(
     /** An adaptive bot's level at each of its moves, and the one its next game starts at. */
     val adaptiveLevels: List<Int> = emptyList(),
     val nextLevel: Int? = null,
+    /**
+     * The engine the bot played with: [BOT_ENGINE] then, or the web's in games brought from
+     * there. The default is for records older than this field and never changes.
+     */
+    val engine: String = "android:3e4856ad",
+    val reference: GameReference? = null,
 ) {
     val moves: List<Move> get() = cells.toMoves()
 }

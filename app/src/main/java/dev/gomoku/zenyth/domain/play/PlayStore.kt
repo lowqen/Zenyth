@@ -21,10 +21,23 @@ interface PlayStore {
 
     /** False when it could not be written. */
     suspend fun append(record: PlayRecord): Boolean
+
+    /** All of them or, when that fails, none. */
+    suspend fun addAll(records: List<PlayRecord>): Boolean
+
+    suspend fun reference(): ReferenceState
+    suspend fun saveReference(state: ReferenceState)
 }
 
 /** The bots and what they know, read from the assets once. */
-class PlayData(val catalog: BotCatalog, val openings: BotOpenings)
+class PlayData(
+    val catalog: BotCatalog,
+    val openings: BotOpenings,
+    ratings: RatingTables,
+    val references: List<ReferenceOpening>,
+) {
+    val rating = RatingModel(catalog, ratings)
+}
 
 /** An engine for one sitting; closing it ends its process. */
 interface PlayEngine : BotEngine, AutoCloseable

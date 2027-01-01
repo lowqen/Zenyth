@@ -5,6 +5,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 /**
  * The bots: characters and the engine's 25 levels (weak to strong), all with a measured
@@ -14,6 +15,8 @@ class BotCatalog(
     val characters: List<BotDefinition>,
     val levels: List<BotDefinition>,
     val adaptive: List<AdaptiveBot> = emptyList(),
+    /** SHA-256 of the web's bot engine, the one the ratings were measured with. */
+    val arenaEngine: String = "",
 ) {
     private val byId = (characters + levels + adaptive.map { at(it, it.startLevel(null)) }).associateBy { it.id }
 
@@ -55,8 +58,12 @@ class BotCatalog(
                 characters = list(roster, "bots").map { json.decodeFromJsonElement<BotDefinition>(it) }.map { b ->
                     zh[b.id]?.let { b.copy(name = b.name.copy(zh = it.name), blurb = b.blurb?.copy(zh = it.blurb), lines = it.lines(b.lines)) } ?: b
                 },
-                levels = list(engineLevels, "levels")
-                    .map { json.decodeFromJsonElement<BotDefinition>(it.jsonObject.getValue("bot")) },
+                levels = list(engineLevels, "levels").map { level ->
+                    json.decodeFromJsonElement<BotDefinition>(level.jsonObject.getValue("bot"))
+                        .copy(arenaBot = level.jsonObject["arenaBot"]?.jsonPrimitive?.content)
+                },
+                arenaEngine = json.parseToJsonElement(engineLevels).jsonObject["engine"]
+                    ?.jsonObject?.get("sha256")?.jsonPrimitive?.content.orEmpty(),
                 adaptive = list(adaptive, "bots").map { json.decodeFromJsonElement<AdaptiveBot>(it) }.map { b ->
                     zh[b.id]?.let { b.copy(name = b.name.copy(zh = it.name), blurb = b.blurb.copy(zh = it.blurb), lines = it.lines(b.lines)) } ?: b
                 },

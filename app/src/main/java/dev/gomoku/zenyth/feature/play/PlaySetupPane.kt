@@ -29,6 +29,7 @@ import dev.gomoku.zenyth.core.designsystem.component.CardTitle
 import dev.gomoku.zenyth.core.designsystem.component.ChoiceChips
 import dev.gomoku.zenyth.core.designsystem.component.FieldRow
 import dev.gomoku.zenyth.core.designsystem.component.Hint
+import dev.gomoku.zenyth.core.designsystem.component.OutlinedButton
 import dev.gomoku.zenyth.core.designsystem.theme.tabular
 import dev.gomoku.zenyth.core.i18n.tr
 import dev.gomoku.zenyth.domain.bots.AdaptiveBot
@@ -41,6 +42,7 @@ import dev.gomoku.zenyth.domain.play.PlayMode
 import dev.gomoku.zenyth.domain.play.PlayOpening
 import dev.gomoku.zenyth.domain.play.PlaySetup
 import dev.gomoku.zenyth.domain.play.PlayState
+import dev.gomoku.zenyth.domain.play.REFERENCE_LEVELS
 import dev.gomoku.zenyth.domain.play.chosen
 import dev.gomoku.zenyth.domain.play.inCategory
 import kotlin.math.roundToInt
@@ -50,6 +52,7 @@ internal val PlayMode.label: String
         PlayMode.CHALLENGE -> tr("도전", "Challenge", "挑战")
         PlayMode.FRIENDLY -> tr("친선", "Friendly", "友谊")
         PlayMode.CUSTOM -> tr("도움 모두", "All help", "全部辅助")
+        PlayMode.REFERENCE -> tr("기준 대국", "Reference game", "基准对局")
     }
 
 private fun categoryLabel(category: String) = when (category) {
@@ -66,7 +69,7 @@ private fun categoryNote(category: String) = when (category) {
     "beginner" -> tr("띈 3이나 멀리 떨어진 위협을 가끔 놓칩니다.", "They sometimes miss split threes and distant threats.", "有时会漏看跳三或较远的威胁。")
     "intermediate" -> tr("바로 보이는 위협은 막지만 긴 공격은 내다보지 못합니다.", "They stop plain threats but do not foresee long attacks.", "能挡住明显的威胁，但看不到较长的攻击。")
     "style" -> tr("두는 방식에 저마다 성격이 있습니다.", "Each has a manner of its own.", "各有自己的棋风。")
-    AdaptiveBot.CATEGORY -> tr("지고 있으면 세게, 이기고 있으면 느슨하게 둡니다. 다음 판은 지난 결과에 맞춰 시작합니다.", "Stronger when losing, gentler when winning. The next game starts from how the last one went.", "落后时更强，领先时更缓。下一局会根据上一局的结果开始。")
+    AdaptiveBot.CATEGORY -> tr("지고 있으면 세게, 이기고 있으면 느슨하게 둡니다. 시작 세기는 내 렌주 레이팅에 맞추고, 아직 없으면 지난 결과를 따릅니다.", "Stronger when losing, gentler when winning. It starts near your Renju rating, or while there is none, from how the last game went.", "落后时更强，领先时更缓。起始棋力参照我的连珠等级分，尚无等级分时参照上一局的结果。")
     else -> tr("성격 없이 세기만 다른 25단계입니다.", "Twenty-five levels that differ in strength alone.", "没有性格、只有棋力差异的 25 个等级。")
 }
 
@@ -98,6 +101,11 @@ internal fun PlaySetupPane(state: PlayState, catalog: BotCatalog, actions: PlayA
             Text(tr("대국 시작", "Start", "开始对局"))
         }
     }
+    if (setup.category == PlaySetup.REFERENCE) {
+        ReferenceSetupCard(state, catalog, set)
+        return
+    }
+    MyRatingCard(state.rating, onOpen = { actions.onRating(true) })
     CalmCard {
         CardTitle(tr("봇 고르기", "Choose a bot", "选择机器人"))
         ChoiceChips(
@@ -107,7 +115,7 @@ internal fun PlaySetupPane(state: PlayState, catalog: BotCatalog, actions: PlayA
         )
         Hint(categoryNote(setup.category))
         if (setup.category == PlaySetup.ENGINE) {
-            LevelSlider(catalog, setup.level) { set(setup.copy(level = it)) }
+            LevelSlider(catalog, setup.level, 1..catalog.levels.size) { set(setup.copy(level = it)) }
         } else {
             Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 catalog.inCategory(setup.category).forEach { b ->
@@ -144,16 +152,18 @@ internal fun PlaySetupPane(state: PlayState, catalog: BotCatalog, actions: PlayA
                 when (setup.opening) {
                     PlayOpening.NONE -> tr("자유 렌주는 흑이 유리합니다. 고르게 두려면 타라구치-10을 고르세요.", "Free Renju favours Black. Taraguchi-10 is the even one.", "自由连珠对黑方有利，想要均衡请选择塔拉山口-10。")
                     PlayOpening.SWAP_FIRST -> tr("흑이 첫 수를 두면 백이 색을 바꿀지 정합니다.", "After Black's first move White may swap colours.", "黑方下第一手后，由白方决定是否交换。")
+                    PlayOpening.BALANCED -> ""
                     PlayOpening.TARAGUCHI10 -> tr("5수까지 번갈아 색을 바꿀 수 있어 두 쪽이 고릅니다.", "Colours may change hands up to move 5, which keeps it even.", "到第五手为止双方可轮流交换执子，较为均衡。")
                 },
             )
         }
         FieldRow(tr("모드", "Mode", "模式")) {
-            ChoiceChips(options = PlayMode.entries.map { it to it.label }, selected = setup.mode, onSelect = { set(setup.copy(mode = it)) })
+            ChoiceChips(options = PlayMode.entries.filter { it != PlayMode.REFERENCE }.map { it to it.label }, selected = setup.mode, onSelect = { set(setup.copy(mode = it)) })
             Hint(
                 when (setup.mode) {
                     PlayMode.CHALLENGE -> tr("힌트와 무르기 없이 둡니다. 내 수를 두 번 이상 두고 그만두면 진 것으로 기록됩니다.", "No hints, no undo. Stopping after two moves of yours counts as a loss.", "没有提示和悔棋。自己下过两手后中途结束记为负。")
                     PlayMode.FRIENDLY -> tr("힌트 3번, 무르기 3번을 쓸 수 있습니다.", "Three hints and three undos.", "可使用 3 次提示和 3 次悔棋。")
+                    PlayMode.REFERENCE -> ""
                     PlayMode.CUSTOM -> tr("힌트와 무르기가 무제한이고, 승률과 봇의 위협을 보여 줍니다.", "Unlimited hints and undos, with the win rate and the bot's threats on show.", "提示和悔棋不限次数，并显示胜率和机器人的威胁。")
                 },
             )
@@ -177,6 +187,34 @@ internal fun PlaySetupPane(state: PlayState, catalog: BotCatalog, actions: PlayA
 private val PlayBlind.label: String
     get() = shown?.let { if (it == 0) tr("모두 숨김", "All hidden", "全部隐藏") else tr("${it}수", "Last $it", "最近 $it 手") }
         ?: tr("끔", "Off", "关")
+
+/** A reference game leaves only the level to choose. */
+@Composable
+private fun ReferenceSetupCard(state: PlayState, catalog: BotCatalog, set: (PlaySetup) -> Unit) {
+    val setup = state.setup
+    val black = state.reference.round % 2 == 0
+    CalmCard {
+        CardTitle(tr("기준 대국", "Reference game", "基准对局"))
+        LevelSlider(catalog, setup.level.coerceIn(REFERENCE_LEVELS), REFERENCE_LEVELS) { set(setup.copy(level = it)) }
+        Hint(
+            tr(
+                "균형 잡힌 다섯 수가 놓인 채로 시작하고, 색은 판마다 바뀝니다. 이번 판은 ${if (black) "흑" else "백"}입니다.",
+                "It starts with five balanced stones, and colours alternate. This time you are ${if (black) "Black" else "White"}.",
+                "从均衡的五手开始，每局交换执子。本局执${if (black) "黑" else "白"}。",
+            ),
+        )
+        Hint(
+            tr(
+                "힌트와 무르기 없이 둡니다. 내 수를 두 번 이상 두고 그만두면 진 것으로 기록됩니다.",
+                "No hints, no undo. Stopping after two moves of yours counts as a loss.",
+                "没有提示和悔棋。自己下过两手后中途结束记为负。",
+            ),
+        )
+        OutlinedButton(onClick = { set(setup.copy(category = PlaySetup.ENGINE)) }) {
+            Text(tr("보통 대국으로", "Back to ordinary games", "返回普通对局"))
+        }
+    }
+}
 
 @Composable
 private fun BotRow(bot: BotDefinition, catalog: BotCatalog, chosen: Boolean, tally: String?, onClick: () -> Unit) {
@@ -212,24 +250,24 @@ private fun BotRow(bot: BotDefinition, catalog: BotCatalog, chosen: Boolean, tal
 }
 
 @Composable
-private fun LevelSlider(catalog: BotCatalog, level: Int, onLevel: (Int) -> Unit) {
-    val last = catalog.levels.size
+private fun LevelSlider(catalog: BotCatalog, level: Int, range: IntRange, onLevel: (Int) -> Unit) {
+    val (first, last) = range.first to range.last
     val name = tr("엔진 단계", "Engine level", "引擎等级")
     val rating = catalog.ratingOf(catalog.chosen(PlaySetup(level = level)))
     Column {
         Slider(
             value = level.toFloat(),
             onValueChange = { v -> v.roundToInt().let { if (it != level) onLevel(it) } },
-            valueRange = 1f..last.toFloat(),
-            steps = last - 2,
+            valueRange = first.toFloat()..last.toFloat(),
+            steps = last - first - 1,
             modifier = Modifier.semantics {
                 contentDescription = name
                 stateDescription = "$level, $rating"
             },
         )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Hint(tr("1단계 · ", "Level 1 · ", "1 级 · ") + catalog.ratingOf(catalog.levels.first()))
-            Hint(tr("${last}단계 · ", "Level $last · ", "$last 级 · ") + catalog.ratingOf(catalog.levels.last()))
+            Hint(tr("${first}단계 · ", "Level $first · ", "$first 级 · ") + catalog.ratingOf(catalog.levels[first - 1]))
+            Hint(tr("${last}단계 · ", "Level $last · ", "$last 级 · ") + catalog.ratingOf(catalog.levels[last - 1]))
         }
     }
 }
