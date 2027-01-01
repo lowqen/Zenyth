@@ -10,10 +10,10 @@
 ## 엔진이 더 빨라졌어요
 - 같은 시간에 더 많은 수를 읽어요.
 ## DB를 한곳에 모았어요
-- «라이브러리»에서 열고, 합치고, 나눠 보세요. 처음 열 때 한 번, 작은 형식으로 바꾸느라 잠시 걸릴 수 있어요.
+- «라이브러리»에서 열고, 합치고, 나눠 보세요. 처음 한 번은 여는 데 잠시 걸릴 수 있어요.
 ## 리뷰가 사라지지 않아요
 - 멈춘 곳부터 이어 하고, 결과는 카드 한 장으로 자랑해 보세요.
-## 설정은 여기로 옮겼어요
+## 설정 자리가 바뀌었어요
 - 오른쪽 위 톱니바퀴를 눌러 보세요.
 
 [en]
@@ -23,7 +23,7 @@
 ## A faster engine
 - It reads more moves in the same time.
 ## Your databases in one place
-- Open, merge and split them in the Library. The first time, each is converted to a smaller format, which can take a moment.
+- Open, merge and split them in the Library. The first opening can take a moment.
 ## Reviews that stay
 - Pick up where you stopped, and share the result as a card.
 ## Settings have moved
@@ -36,8 +36,8 @@
 ## 引擎更快了
 - 同样的时间，能算更多的棋。
 ## 棋谱库集中在一处
-- 在“资料库”里打开、合并、拆分。首次打开时会转换为更小的格式，可能需要稍等片刻。
+- 在“资料库”里打开、合并、拆分。第一次打开可能需要稍等片刻。
 ## 复盘不会丢失
 - 可以从停下的地方继续，还能把结果做成一张卡片分享。
-## 设置搬到这里了
+## 设置换了位置
 - 点一下右上角的齿轮。

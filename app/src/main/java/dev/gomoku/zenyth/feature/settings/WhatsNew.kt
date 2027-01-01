@@ -341,7 +341,11 @@ private fun scallop(center: Offset, radius: Float, degrees: Float): Path = Path(
 @Composable
 private fun NotesBody(notes: ReleaseNotes, scroll: ScrollState) {
     val scheme = MaterialTheme.colorScheme
-    val body = MaterialTheme.typography.bodyLarge.copy(lineHeight = 25.sp)
+    val body = MaterialTheme.typography.bodyLarge.copy(
+        lineHeight = 25.sp,
+        // Whole words: Korean otherwise breaks anywhere.
+        lineBreak = LineBreak(LineBreak.Strategy.HighQuality, LineBreak.Strictness.Strict, LineBreak.WordBreak.Phrase),
+    )
     Column(
         Modifier.verticalScroll(scroll, flingBehavior = rememberCalmFling()),
         verticalArrangement = Arrangement.spacedBy(18.dp),

@@ -382,6 +382,15 @@ class DesignSystemScreenshotTest(private val variant: Variant) {
     @Test
     fun settingsRoot() = shot("settings_root") { SettingsPageShot(SettingsPage.Root, SettingsUiState(advanced = true)) }
 
+    /** What the picture above has no room for: the last tiles and the rows under them. */
+    @Test
+    fun settingsRootRest() = shot("settings_root_rest") {
+        val prefs = UiPrefs(LocalContext.current.applicationContext)
+        CompositionLocalProvider(LocalUiPrefs provides prefs) {
+            settingsSections(SettingsPage.Root, SettingsUiState(), SettingsActions(), pro = true, prefs = prefs).drop(3).forEach { it.content() }
+        }
+    }
+
     /**
      * M7's far ends, once each rather than per variant: the board screen on a
      * black (AMOLED) page, and the largest font Android offers (2.0) on the

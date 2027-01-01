@@ -347,7 +347,7 @@ internal fun DataArt() {
         val side = 54.dp.toPx()
         val step = side + 8.dp.toPx()
         clipRect {
-            for (row in 0..2) for (col in 0..4) {
+            for (row in 0..2) for (col in 0..(size.width / step).toInt() + 1) {
                 val x = col * step - (if (row % 2 == 0) 0.25f else 0.7f) * side
                 val y = row * step - 0.42f * side
                 translate(x, y) { drawPosition(Positions[(row * 2 + col) % Positions.size], faces[(row + col) % 3], scheme.onSurface, skin, side) }
