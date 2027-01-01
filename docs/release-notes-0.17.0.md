@@ -1,0 +1,86 @@
+## Zenyth 0.17.0
+
+**Bots to play, a library for your databases, and a faster engine.** This
+release brings over most of what Zenyth Web had and the app did not.
+
+### Play a bot
+
+* **36 characters and 25 engine levels.** 31 characters with a style and a
+  rating of their own, 5 that adapt to how the game is going, and plain engine
+  levels. They run on a separate engine, so your analysis settings and database
+  do not change how strong they are.
+* **Three ways to play:** *challenge* without help, *friendly* with three hints
+  and three take-backs, or everything on. Blindfold shows only the latest
+  stones, or none.
+* **My Renju rating.** An estimate from your bot games with its 95 % range, a
+  chart, what it rests on and who to play next. It is not an official rating.
+  Game records can be exported and imported, in the form Zenyth Web uses.
+* **Taraguchi-10**, against the engine, a bot, or another person on the same
+  phone: the swaps, the limited areas and the ten offered fifth moves.
+
+### Library
+
+* **A tab for your databases**, with covers, stats and the openings they hold.
+  Open one, rename it, merge several or split one by opening. Deleted ones stay
+  in a trash for 30 days. The database you had moves in by itself.
+* **Connect a folder** on the phone to use the `.db` files in it directly.
+* **A smaller format (ZDB)** for databases kept in the app. A database of 8.17
+  million positions went from 79 MB to 9 MB on a Galaxy A16. Each is converted
+  once, when the engine first opens it; that one took about 70 seconds. The
+  original is replaced only after every record has been read back and compared.
+  Folder files stay `.db`, and so do exports.
+
+### Reviews, research and joseki
+
+* Finished reviews are kept, and a stopped one goes on from where it was.
+* A share card: the board, the accuracy and the win-rate curve in one image.
+* A redrawn evaluation graph. Gold points mark the moves that swung the game;
+  drag along it to go to a move.
+* A review or a proof shows its work on the board and its progress in a bar.
+* A new joseki home: a learning path, an opening atlas and all courses. Your
+  own joseki can be tagged and searched.
+* The opening explorer shows the game count of every next move. Without the
+  RenjuNet data, openings and rankings are filled from your own games.
+
+### Engine
+
+* **Rapfi 0.45.3.** On a Galaxy A16 the dot-product build reads about a third
+  more positions a second than 0.16.0's (an approximate figure: the two
+  versions' benchmarks search different trees). `BENCH 9557e5ec`, the same on
+  the phone as on a PC.
+* **Saving a database** writes only what changed, and can happen during a
+  search.
+* **An analysis left running in the background now stops 30 minutes after you
+  leave the app.** Settings ▸ Engine changes the time or turns this off.
+
+### Fixes
+
+* In Renju, Black's forbidden points were not marked on the board and could be
+  played. Both are fixed.
+* The engine could be closed by Android for using the processor in the
+  background, because its service had stopped too early.
+
+### Upgrading
+
+* Installs over 0.16.0 with your settings, database and game files intact.
+* **0.16.0 cannot open a converted database.** Before updating, export any
+  database you may want to take back to an older version.
+* A fresh install starts with a short setup and follows the phone's light or
+  dark theme. An update keeps the theme you had.
+* The APK is about 2 MB larger than 0.16.0's.
+
+### Licence and source
+
+The engine is **Rapfi, GPL-3.0-or-later**. The corresponding source for the
+engine in this APK is **https://github.com/lowqen/rapfi**, tag
+`zenyth-v0.17.0` (branch `android`): upstream `3e4856ad` (0.45.3), two blocks
+in `Rapfi/CMakeLists.txt` for the Android build, the result-invariant patches
+and the ZDB storage as one commit each, and Zstandard 1.6.0 (BSD-3-Clause);
+`android/` holds the build options and the profile the dot-product build was
+optimised with.
+
+The app itself is BSD-2-Clause and its interface is a port of Yixin-Board
+(BSD-2-Clause, copyright 2009 to 2017 Kai Sun). The network weights and the
+opening evaluation grades are CC0 1.0. Full notices:
+[LICENSES.md](https://github.com/lowqen/Zenyth/blob/main/LICENSES.md), and
+inside the app under Settings ▸ About ▸ Licences.

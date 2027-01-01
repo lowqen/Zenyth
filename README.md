@@ -103,12 +103,13 @@
           <source media="(prefers-color-scheme: dark)" srcset="docs/readme/features/play-dark.svg">
           <img src="docs/readme/features/play-light.svg" width="56" height="56" alt="">
         </picture>
-        <br><b>Play the engine</b>
+        <br><b>Play bots or the engine</b>
       </p>
       <p>
-        Pick colours, rules and a time control, and five strength levels set by
-        nodes. "Move now" when the engine thinks without a limit, plus undo,
-        redo and branch navigation.
+        36 bots with characters of their own and 25 engine levels, with hints,
+        blindfold games and an estimate of your Renju rating. Or play the full
+        engine with your own rules, time control and openings, Taraguchi-10
+        included.
       </p>
     </td>
     <td width="50%" valign="top">
@@ -181,8 +182,8 @@
         <br><b>Yours, offline</b>
       </p>
       <p>
-        Works in airplane mode. The engine keeps what it learns in a database on
-        your phone. Open and save <code>.psq</code> / <code>.sav</code>, and
+        Works in airplane mode. The engine keeps what it learns in databases on
+        your phone, and a library opens, merges and splits them. Open and save <code>.psq</code> / <code>.sav</code>, and
         bring over the desktop's <code>settings.txt</code>: all 67 Yixin-Board
         settings are here.
       </p>

@@ -23,8 +23,8 @@ android {
         targetSdk = 35
         // versionCode only ever goes up (18 was the withdrawn 0.15.3 test build,
         // 19 and 20 the two 0.15.0 builds).
-        versionCode = 21
-        versionName = "0.16.0"
+        versionCode = 22
+        versionName = "0.17.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

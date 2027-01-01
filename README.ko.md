@@ -101,11 +101,11 @@
           <source media="(prefers-color-scheme: dark)" srcset="docs/readme/features/play-dark.svg">
           <img src="docs/readme/features/play-light.svg" width="56" height="56" alt="">
         </picture>
-        <br><b>엔진과 대국</b>
+        <br><b>봇 · 엔진과 대국</b>
       </p>
       <p>
-        흑/백 · 룰 · 시간 제어, 노드로 정하는 레벨 5단. 무제한으로 생각할 때는
-        「지금 두기」, 그리고 되돌리기 · 다시 하기 · 분기 이동.
+        개성 있는 봇 36종과 엔진 25단계. 힌트와 블라인드, 내 렌주 레이팅 추정이
+        있습니다. 룰 · 시간 · 타라구치-10 같은 오프닝 규칙을 정해 최강 엔진과도 둡니다.
       </p>
     </td>
     <td width="50%" valign="top">
@@ -174,7 +174,8 @@
         <br><b>오프라인, 내 폰 안에서</b>
       </p>
       <p>
-        비행기 모드에서 동작합니다. 엔진이 배운 국면은 폰 안의 데이터베이스에 남습니다.
+        비행기 모드에서 동작합니다. 엔진이 배운 국면은 폰 안의 데이터베이스에 남고,
+        라이브러리에서 열고 합치고 나눕니다.
         <code>.psq</code> / <code>.sav</code> 열기 · 저장, 데스크톱 <code>settings.txt</code>
         가져오기 — Yixin-Board 설정 67개가 모두 있습니다.
       </p>
