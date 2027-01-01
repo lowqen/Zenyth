@@ -34,11 +34,15 @@ release brings over most of what Zenyth Web had and the app did not.
 
 * Finished reviews are kept, and a stopped one goes on from where it was.
 * A share card: the board, the accuracy and the win-rate curve in one image.
+* Reports carry the engine's log, one line for each position, on screen and in
+  the HTML file.
 * A redrawn evaluation graph. Gold points mark the moves that swung the game;
   drag along it to go to a move.
 * A review or a proof shows its work on the board and its progress in a bar.
 * A new joseki home: a learning path, an opening atlas and all courses. Your
   own joseki can be tagged and searched.
+  own joseki can be tagged, classed and searched, saved one at a time, and
+  opened in the move-order explorer.
 * The opening explorer shows the game count of every next move. Without the
   RenjuNet data, openings and rankings are filled from your own games.
 
@@ -52,11 +56,21 @@ release brings over most of what Zenyth Web had and the app did not.
   search.
 * **An analysis left running in the background now stops 30 minutes after you
   leave the app.** Settings ▸ Engine changes the time or turns this off.
+* **The engine console** shows the engine's messages or every line, filters
+  them, and saves them to a file.
+
+### Accessibility
+
+* TalkBack reads every point of the board, says each move as it is played, and
+  can play on a point. On a keyboard the arrow keys move a cursor and Enter or
+  Space plays.
 
 ### Fixes
 
 * In Renju, Black's forbidden points were not marked on the board and could be
   played. Both are fixed.
+* The board set aside when a link or a database opens is still offered after
+  the app has been closed.
 * The engine could be closed by Android for using the processor in the
   background, because its service had stopped too early.
 

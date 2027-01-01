@@ -24,6 +24,7 @@ import dev.gomoku.zenyth.core.model.ReviewCheckpoint
 import dev.gomoku.zenyth.core.model.ReviewData
 import dev.gomoku.zenyth.core.model.ReviewProgress
 import dev.gomoku.zenyth.core.model.StoneColor
+import dev.gomoku.zenyth.domain.review.EngineLogLine
 import dev.gomoku.zenyth.domain.engine.EngineCommand
 import dev.gomoku.zenyth.domain.engine.EngineResponse
 import dev.gomoku.zenyth.domain.engine.SearchAggregator
@@ -117,6 +118,7 @@ class ReviewRepositoryImpl @Inject constructor(
     private var line: List<Move> = emptyList()
     private var size: Int = Move.DEFAULT_SIZE
     private var records: MutableList<PositionRecord> = mutableListOf()
+    private val engineLog = mutableListOf<String>()
     private var index = 0
     private var total = 0
     private var budget = ReviewBudget()
@@ -206,6 +208,8 @@ class ReviewRepositoryImpl @Inject constructor(
         }
         index = resumed?.index ?: 0
         records = resumed?.records?.toMutableList() ?: MutableList(total + 1) { PositionRecord() }
+        engineLog.clear()
+        engineLog += resumed?.engineLog.orEmpty()
         this.budget = budget
         this.title = title
         omit = 0
@@ -274,6 +278,7 @@ class ReviewRepositoryImpl @Inject constructor(
                 blackWinRate = if (index % 2 == 1) 1.0 else 0.0,
                 blackMate = 0,
             )
+            engineLog += EngineLogLine.decided(index)
             index++
         }
         if (index > total) {
@@ -378,6 +383,7 @@ class ReviewRepositoryImpl @Inject constructor(
             best = move,
             gap = gap,
         )
+        engineLog += EngineLogLine.of(index, latest, records[index], size)
         index++
         _progress.update { it.copy(index = index) }
         if (index <= total) saveCheckpoint()
@@ -388,6 +394,7 @@ class ReviewRepositoryImpl @Inject constructor(
         val at = ReviewCheckpoint(
             title = title, size = size, moves = line, records = records.toList(), index = index,
             budget = budget, skipOpening = settings.skipOpening, rule = settings.engineRule,
+            engineLog = engineLog.toList(),
         )
         _checkpoint.value = at
         // A full disk costs the resume after a restart, not the review.
@@ -464,6 +471,7 @@ class ReviewRepositoryImpl @Inject constructor(
         createdAt = System.currentTimeMillis(),
         ruleName = GameReport.ruleNameOf(settings),
         id = UUID.randomUUID().toString(),
+        engineLog = engineLog.toList(),
     )
 
     private fun preset() = GradingPreset.of(settings.mqPreset)

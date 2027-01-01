@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.gomoku.zenyth.core.common.IncomingLinks
+import dev.gomoku.zenyth.core.common.ResearchPage
 import dev.gomoku.zenyth.core.i18n.tr
 import dev.gomoku.zenyth.core.model.Move
 import dev.gomoku.zenyth.core.model.ReviewBudget
@@ -92,7 +93,7 @@ class PlayViewModel @Inject constructor(
             // Refused (the engine is off, another review runs), the research tab still has the
             // game and its start button, which says why.
             review.start(ReviewBudget(byDepth = s.reviewByDepth, depth = s.reviewDepth))
-            links.offerReview()
+            links.offerResearch(ResearchPage.REVIEW)
         }
     }
 

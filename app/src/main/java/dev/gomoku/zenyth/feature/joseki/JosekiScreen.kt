@@ -57,6 +57,10 @@ fun JosekiScreen(
         if (uri != null) viewModel.onExportPsq(uri)
     }
 
+    val exportOne = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) viewModel.onExportOne(uri)
+    }
+
     val lesson = ui.lesson
     val course = ui.course
     val editing = ui.editing
@@ -85,8 +89,13 @@ fun JosekiScreen(
                 onCourse = viewModel::onOpenCourse,
                 onOpening = viewModel::onShowOpening,
             )
-            editing != null -> JosekiEditor(ui, editing, viewModel) {
-                exportPsq.launch("${editing.title.ifBlank { "joseki" }}.psq")
+            editing != null -> {
+                val name = editing.title.ifBlank { "joseki" }
+                JosekiEditor(
+                    ui, editing, viewModel,
+                    onExportPsq = { exportPsq.launch("$name.psq") },
+                    onExportJson = { exportOne.launch("$name.json") },
+                )
             }
             else -> {
                 ZenythSegmented(

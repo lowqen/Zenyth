@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -17,6 +18,7 @@ import dev.gomoku.zenyth.core.designsystem.component.ZenythTopBar
 import dev.gomoku.zenyth.core.i18n.tr
 import dev.gomoku.zenyth.feature.data.GameDataSheetOnce
 import dev.gomoku.zenyth.feature.explorer.MoveOrderSection
+import dev.gomoku.zenyth.core.common.ResearchPage
 import dev.gomoku.zenyth.feature.explorer.OpeningExplorerSection
 import dev.gomoku.zenyth.feature.rankings.RankingsScreen
 import dev.gomoku.zenyth.feature.review.ReviewScreen
@@ -31,8 +33,19 @@ import dev.gomoku.zenyth.feature.review.ReviewScreen
  * nothing and a running review is unaffected.
  */
 @Composable
-fun ResearchScreen(modifier: Modifier = Modifier) {
+fun ResearchScreen(
+    modifier: Modifier = Modifier,
+    /** A page another screen asked for; [onOpened] once it is shown. */
+    open: ResearchPage? = null,
+    onOpened: () -> Unit = {},
+) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    LaunchedEffect(open) {
+        if (open != null) {
+            tab = open.ordinal
+            onOpened()
+        }
+    }
     val titles = remember {
         listOf(
             tr("리뷰·증명", "Review", "复盘·证明"),

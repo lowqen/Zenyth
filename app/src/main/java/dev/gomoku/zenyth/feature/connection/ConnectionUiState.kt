@@ -25,6 +25,9 @@ data class ConnectionUiState(
     /** Drop / reconnect status; [LinkHealth.idle] while nothing is wrong. */
     val health: LinkHealth = LinkHealth(),
     val console: List<ConsoleLine> = emptyList(),
+    /** What the engine said to a person, kept apart: a search's machine lines push these out of [console]. */
+    val messages: List<ConsoleLine> = console.filter { isHumanMessage(it) },
+    val notice: String? = null,
     val commandDraft: String = "",
     /** settings.txt line 13 — the desktop's "show log". */
     val showLog: Boolean = true,

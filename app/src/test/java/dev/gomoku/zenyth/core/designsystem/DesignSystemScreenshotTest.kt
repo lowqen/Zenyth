@@ -259,7 +259,10 @@ class DesignSystemScreenshotTest(private val variant: Variant) {
             ConsoleLine(outbound = true, text = "BOARD"),
             ConsoleLine(outbound = true, text = "7,7,2"),
             ConsoleLine(outbound = true, text = "DONE"),
-            ConsoleLine(outbound = false, text = "MESSAGE DEPTH 18-24 EV 85 N 12.3M NPS 2.1M TM 5.8s PV h8 i9 g7"),
+            ConsoleLine(outbound = false, text = "MESSAGE Load config from config.toml"),
+            ConsoleLine(outbound = false, text = "MESSAGE Depth 16-21 | Eval 78 | Time 2310ms | H8 I9 G7"),
+            ConsoleLine(outbound = false, text = "MESSAGE Depth 18-24 | Eval 85 | Time 5804ms | H8 I9 G7"),
+            ConsoleLine(outbound = false, text = "MESSAGE Speed 2.1M | Depth 18-24 | Eval 85 | Node 12.3M | Time 5804ms"),
             ConsoleLine(outbound = false, text = "8,9"),
         ),
     )

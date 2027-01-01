@@ -494,6 +494,8 @@ class ReviewRepositoryTest {
             val data = h.review.report.value!!.data
             assertThat(data.record(0).blackWinRate).isWithin(1e-6).of(0.55)   // from before the restart
             assertThat(data.record(1).blackWinRate).isWithin(1e-6).of(0.40)
+            // One engine log line per position, the first from before the restart too.
+            assertThat(h.review.report.value!!.engineLog.map { it.substringBefore(' ') }).containsExactly("#0", "#1", "#2").inOrder()
             assertThat(h.review.checkpoint.value).isNull()
         }
     }

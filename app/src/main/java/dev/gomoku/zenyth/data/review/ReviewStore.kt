@@ -78,6 +78,7 @@ internal data class SavedReview(
     val skipOpening: Boolean,
     val createdAt: Long,
     val ruleName: String,
+    val engineLog: List<String> = emptyList(),
 ) {
     fun toReport(preset: GradingPreset): GameReport = GameReport.of(
         title = title,
@@ -88,6 +89,7 @@ internal data class SavedReview(
         createdAt = createdAt,
         ruleName = ruleName,
         id = id,
+        engineLog = engineLog,
     )
 
     companion object {
@@ -97,6 +99,7 @@ internal data class SavedReview(
             records = r.data.records.map { SavedRecord.of(it, r.size) },
             seconds = r.budget.seconds, byDepth = r.budget.byDepth, depth = r.budget.depth,
             skipOpening = r.skipOpening, createdAt = r.createdAt, ruleName = r.ruleName,
+            engineLog = r.engineLog,
         )
     }
 }
@@ -113,6 +116,7 @@ internal data class SavedCheckpoint(
     val depth: Int,
     val skipOpening: Boolean,
     val rule: Int,
+    val engineLog: List<String> = emptyList(),
 ) {
     fun toCheckpoint(): ReviewCheckpoint? = ReviewCheckpoint(
         title = title,
@@ -123,6 +127,7 @@ internal data class SavedCheckpoint(
         budget = ReviewBudget(seconds, byDepth, depth),
         skipOpening = skipOpening,
         rule = rule,
+        engineLog = engineLog,
     ).takeIf { it.records.size == it.moves.size + 1 && it.index in 1..it.moves.size }
 
     companion object {
@@ -133,6 +138,7 @@ internal data class SavedCheckpoint(
             index = c.index,
             seconds = c.budget.seconds, byDepth = c.budget.byDepth, depth = c.budget.depth,
             skipOpening = c.skipOpening, rule = c.rule,
+            engineLog = c.engineLog,
         )
     }
 }

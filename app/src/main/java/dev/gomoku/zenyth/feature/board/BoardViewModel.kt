@@ -127,10 +127,14 @@ class BoardViewModel @Inject constructor(
     private val dbWaypointsPref = uiPrefs.dbWaypoints
 
     /** The board a link (or the library) replaced, kept until the user keeps or drops it. */
-    private val linkBackup = MutableStateFlow<LinkBackup?>(null)
+    private val linkBackupPref = uiPrefs.string("board.linkbackup", "")
+    private val linkBackup = MutableStateFlow(LinkBackup.decode(linkBackupPref.value))
 
-    /** [moves] = the board that was replaced; [title] heads the card that offers it back. */
-    private data class LinkBackup(val moves: List<Move>, val title: String)
+    /** Kept in the preferences too, so the offer outlives the app. */
+    private fun keepBoard(backup: LinkBackup?) {
+        linkBackup.value = backup
+        linkBackupPref.set(backup?.encode().orEmpty())
+    }
 
     /**
      * Per-ply evaluation history — the desktop's `wrhistory`/`wrmate`/`wrvalid`
@@ -479,7 +483,7 @@ class BoardViewModel @Inject constructor(
             return
         }
         val opened = tr("링크의 국면을 열었습니다", "Opened the linked position", "已打开链接中的局面")
-        if (pos.moves.isNotEmpty() && pos.moves != moves) linkBackup.value = LinkBackup(pos.moves, opened)
+        if (pos.moves.isNotEmpty() && pos.moves != moves) keepBoard(LinkBackup(pos.moves, pos.size, opened))
         applyLine(moves)
         _notice.value = opened
     }
@@ -492,19 +496,27 @@ class BoardViewModel @Inject constructor(
     fun onOpenHandoff(handoff: BoardHandoff) {
         links.consumePosition()
         val pos = position.value
-        if (pos.moves.isNotEmpty() && pos.moves != handoff.moves) linkBackup.value = LinkBackup(pos.moves, handoff.title)
+        if (pos.moves.isNotEmpty() && pos.moves != handoff.moves) keepBoard(LinkBackup(pos.moves, pos.size, handoff.title))
         applyLine(handoff.moves)
         _notice.value = handoff.title
     }
 
     fun onRestoreLinkBackup() {
         val backup = linkBackup.value ?: return
-        linkBackup.value = null
+        if (backup.size != position.value.size) {
+            _notice.value = tr(
+                "두던 판은 ${backup.size}×${backup.size} 입니다. 판 크기를 맞추면 돌아갈 수 있습니다",
+                "That game is on a ${backup.size}×${backup.size} board; set that size to go back to it",
+                "该对局是 ${backup.size}×${backup.size} 棋盘，改为该尺寸后即可返回",
+            )
+            return
+        }
+        keepBoard(null)
         applyLine(backup.moves)
     }
 
     fun onDropLinkBackup() {
-        linkBackup.value = null
+        keepBoard(null)
     }
 
     fun onOpenFile(uri: Uri) {

@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.gomoku.zenyth.core.common.IncomingLinks
+import dev.gomoku.zenyth.core.common.ResearchPage
 import dev.gomoku.zenyth.core.i18n.tr
 import dev.gomoku.zenyth.core.joseki.CatalogView
 import dev.gomoku.zenyth.core.joseki.Course
@@ -338,6 +339,15 @@ class JosekiViewModel @Inject constructor(
         toBoard(JosekiOps.movesTo(t.root, editPath.value))
     }
 
+    /** 연구 ▸ 수순 over this line: the other orders that reach the same stones. */
+    fun onMoveOrders() {
+        val t = uiState.value.editing ?: return
+        viewModelScope.launch {
+            game.replaceLine(JosekiOps.movesTo(t.root, editPath.value))
+            links.offerResearch(ResearchPage.MOVE_ORDER)
+        }
+    }
+
     fun psqBytes(): ByteArray? {
         val t = uiState.value.editing ?: return null
         return GameFile.writePsq(JosekiOps.movesTo(t.root, editPath.value), t.boardSize)
@@ -373,9 +383,17 @@ class JosekiViewModel @Inject constructor(
         }
     }
 
-    fun onExport(uri: Uri) {
+    fun onExport(uri: Uri) = writeJson(uri, repo.exportAll())
+
+    /** The open joseki alone, in the same file format as all of them. */
+    fun onExportOne(uri: Uri) {
+        val t = uiState.value.editing ?: return
+        writeJson(uri, JosekiJson.export(listOf(t)))
+    }
+
+    private fun writeJson(uri: Uri, text: String) {
         viewModelScope.launch {
-            notice.value = runCatching { fileIo.write(uri, repo.exportAll().toByteArray()) }.fold(
+            notice.value = runCatching { fileIo.write(uri, text.toByteArray()) }.fold(
                 onSuccess = { tr("정석을 내보냈습니다", "Joseki exported", "已导出定式") },
                 onFailure = { tr("내보내지 못했습니다", "Could not export", "无法导出") },
             )

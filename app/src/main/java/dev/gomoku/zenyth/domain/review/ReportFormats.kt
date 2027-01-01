@@ -101,7 +101,7 @@ object ReportFormats {
      * object). Everything between is generated exactly as the desktop does, so
      * the same JavaScript drives both pages.
      */
-    fun html(report: GameReport, shell: ReportShell, dateStamp: String, log: String = ""): String =
+    fun html(report: GameReport, shell: ReportShell, dateStamp: String, log: String = report.engineLog.joinToString("\n")): String =
         buildString {
             append(shell.head)
             append(escapeHtml(report.title)).append(tr(" - Yixin 게임 리포트", " - Yixin game report", " - Yixin 对局报告"))

@@ -1,14 +1,18 @@
 package dev.gomoku.zenyth.feature.connection
 
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dev.gomoku.zenyth.core.i18n.tr
 import dev.gomoku.zenyth.core.model.ConnectionState
+import dev.gomoku.zenyth.core.model.ConsoleLine
 import dev.gomoku.zenyth.core.model.EngineCapabilities
 import dev.gomoku.zenyth.core.model.EngineEndpoint
 import dev.gomoku.zenyth.core.model.EngineTarget
 import dev.gomoku.zenyth.core.model.FontSpec
 import dev.gomoku.zenyth.core.model.LinkHealth
 import dev.gomoku.zenyth.core.model.LocalEngineProfile
+import dev.gomoku.zenyth.data.game.GameFileIo
 import dev.gomoku.zenyth.data.library.AttachedDbStore
 import dev.gomoku.zenyth.data.prefs.EndpointStore
 import dev.gomoku.zenyth.data.prefs.LocalEngineStore
@@ -41,9 +45,16 @@ class ConnectionViewModel @Inject constructor(
     localEngineStore: LocalEngineStore,
     settingsRepository: SettingsRepository,
     private val attachedDb: AttachedDbStore,
+    private val fileIo: GameFileIo,
 ) : ViewModel() {
 
-    private val draft = MutableStateFlow("")
+    /** What is typed, and what is to be said once. */
+    private data class Words(val draft: String = "", val notice: String? = null)
+
+    private val words = MutableStateFlow(Words())
+
+    /** The lines the user is choosing a file for. */
+    private var toSave: String = ""
     private val consoleLines = MutableStateFlow(ConsoleBuffer())
     private val dbTitle = MutableStateFlow<String?>(null)
 
@@ -80,7 +91,7 @@ class ConnectionViewModel @Inject constructor(
     ) { profile, thermal, caps, db -> Detail(profile, thermal, caps, db) }
 
     val uiState: StateFlow<ConnectionUiState> =
-        combine(link, detail, consoleLines, draft, settingsRepository.settings) { l, d, buffer, text, config ->
+        combine(link, detail, consoleLines, words, settingsRepository.settings) { l, d, buffer, said, config ->
             ConnectionUiState(
                 localMode = l.local,
                 serverEnabled = l.serverEnabled,
@@ -88,7 +99,9 @@ class ConnectionViewModel @Inject constructor(
                 state = l.state,
                 health = l.health,
                 console = buffer.lines,
-                commandDraft = text,
+                messages = buffer.messages,
+                notice = said.notice,
+                commandDraft = said.draft,
                 showLog = config.showLog,
                 logScalePercent = config.logScale,
                 logFont = FontSpec.parse(config.textLogFont),
@@ -118,7 +131,7 @@ class ConnectionViewModel @Inject constructor(
         }
     }
 
-    fun onDraftChange(value: String) { draft.value = value }
+    fun onDraftChange(value: String) = words.update { it.copy(draft = value) }
 
     /** Start whichever engine Settings ▸ 엔진 chose — the shell's start, from here. */
     fun onConnect() {
@@ -144,9 +157,9 @@ class ConnectionViewModel @Inject constructor(
     }
 
     fun onSend() {
-        val line = draft.value.trim()
+        val line = words.value.draft.trim()
         if (line.isEmpty()) return
-        draft.value = ""
+        onDraftChange("")
         viewModelScope.launch {
             runCatching { repository.send(EngineCommand.Raw(line)) }
         }
@@ -160,4 +173,21 @@ class ConnectionViewModel @Inject constructor(
     fun onClearConsole() {
         consoleLines.value = ConsoleBuffer()
     }
+
+    /** Holds the lines as shown until the document picker answers. */
+    fun onPrepareSave(lines: List<ConsoleLine>) {
+        toSave = consoleFileText(lines)
+    }
+
+    fun onSaveConsole(uri: Uri) {
+        viewModelScope.launch {
+            val said = runCatching { fileIo.write(uri, toSave.toByteArray()) }.fold(
+                onSuccess = { tr("콘솔을 저장했습니다", "Console saved", "已保存控制台") },
+                onFailure = { tr("저장하지 못했습니다", "Could not save", "无法保存") },
+            )
+            words.update { it.copy(notice = said) }
+        }
+    }
+
+    fun onNoticeShown() = words.update { it.copy(notice = null) }
 }

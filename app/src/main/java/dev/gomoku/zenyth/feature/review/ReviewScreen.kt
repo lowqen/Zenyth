@@ -1,5 +1,6 @@
 package dev.gomoku.zenyth.feature.review
 
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material.icons.Icons
@@ -170,6 +171,9 @@ fun ReviewScreen(
             ) { move ->
                 MoveRow(move, report.size) { viewModel.onJumpTo(move.index) }
             }
+        }
+        ui.report?.engineLog?.takeIf { it.isNotEmpty() }?.let { lines ->
+            item { EngineLogCard(lines) }
         }
         if (ui.reports.isNotEmpty()) {
             item {
@@ -590,6 +594,19 @@ private fun QueueRow(entry: QueueEntry, running: Boolean, onRemove: () -> Unit) 
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.error,
             )
+        }
+    }
+}
+
+/** How far the engine read each position of the open report; it is in the HTML export too. */
+@Composable
+private fun EngineLogCard(lines: List<String>) {
+    DisclosureCard(
+        id = "review-engine-log",
+        title = tr("엔진 로그 (${lines.size}국면)", "Engine log (${lines.size} positions)", "引擎日志 (${lines.size} 个局面)"),
+    ) {
+        SelectionContainer {
+            Text(lines.joinToString("\n"), style = MaterialTheme.typography.labelSmall)
         }
     }
 }

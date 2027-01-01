@@ -215,7 +215,7 @@ internal fun JosekiFindTools(
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun JosekiEditor(ui: JosekiUiState, tree: JosekiTree, vm: JosekiViewModel, onExportPsq: () -> Unit) {
+internal fun JosekiEditor(ui: JosekiUiState, tree: JosekiTree, vm: JosekiViewModel, onExportPsq: () -> Unit, onExportJson: () -> Unit) {
     val path = ui.editPath
     val node = JosekiOps.nodeAt(tree.root, path) ?: tree.root
     val moves = JosekiOps.movesTo(tree.root, path)
@@ -224,6 +224,7 @@ internal fun JosekiEditor(ui: JosekiUiState, tree: JosekiTree, vm: JosekiViewMod
     var comment by remember(tree.id, path) { mutableStateOf(node.comment) }
     var title by remember(tree.id) { mutableStateOf(tree.title) }
     var tagText by remember(tree.id) { mutableStateOf(tree.tags.joinToString(", ")) }
+    var categoryText by remember(tree.id) { mutableStateOf(tree.category) }
     var confirmDelete by remember { mutableStateOf(false) }
     val cls = JosekiOps.classify(tree)
 
@@ -308,6 +309,17 @@ internal fun JosekiEditor(ui: JosekiUiState, tree: JosekiTree, vm: JosekiViewMod
             }
         } else {
             OutlinedTextField(
+                value = categoryText,
+                onValueChange = {
+                    categoryText = it
+                    vm.onCategory(it)
+                },
+                singleLine = true,
+                label = { Text(tr("분류 (비우면 주형 이름)", "Class (blank: the opening's name)", "分类 (留空则用开局名)")) },
+                placeholder = { Text(cls.chain.lastOrNull() ?: tr("분류 없음", "Unclassified", "未分类")) },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedTextField(
                 value = tagText,
                 onValueChange = {
                     tagText = it
@@ -339,9 +351,11 @@ internal fun JosekiEditor(ui: JosekiUiState, tree: JosekiTree, vm: JosekiViewMod
         }
         Text(tr("수순", "Moves", "手顺"), style = MaterialTheme.typography.titleSmall)
         TreeView(tree.root, path, tree.boardSize, vm::onEditPath)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = vm::onEditToBoard) { Text(tr("보드에 올리기", "Put on the board", "放到棋盘上")) }
             OutlinedButton(onClick = onExportPsq, enabled = path.isNotEmpty()) { Text(tr(".psq 저장", "Save .psq", "保存 .psq")) }
+            OutlinedButton(onClick = onExportJson) { Text(tr("이 정석 JSON", "This joseki as JSON", "此定式 JSON")) }
+            OutlinedButton(onClick = vm::onMoveOrders, enabled = path.isNotEmpty()) { Text(tr("다른 수순 보기", "Other move orders", "查看其他手顺")) }
         }
         if (JosekiOps.countNodes(tree.root) > JosekiOps.NODE_WARN) {
             Hint(tr("수가 많습니다. 나누어 두면 가벼워집니다", "This is large; splitting it keeps it light", "手数较多，拆分后会更轻快"), color = MaterialTheme.colorScheme.error)

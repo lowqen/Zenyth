@@ -28,14 +28,17 @@
 - 형세 그래프를 새로 그렸습니다. 크게 뒤집힌 수가 금색 점으로 보이고, 끌어서 그 수로 갑니다.
 - 정석 첫 화면이 학습 경로 · 주형 도감 · 전체 코스로 바뀌었습니다.
 - 내 정석을 제목 · 분류 · 태그 · 메모로 찾고, 정석에 태그를 달 수 있습니다.
+- 정석의 분류를 직접 쓰고, 하나만 파일로 저장하고, 같은 돌에 이르는 다른 수순을 바로 볼 수 있습니다.
 - RenjuNet 자료가 없으면 두 보드의 판과 리뷰한 기보로 오프닝과 랭킹을 채웁니다.
 
 ## 엔진
 - 엔진을 Rapfi 0.45.3 으로 올렸습니다. 갤럭시 A16 에서 초당 읽는 국면이 약 1/3 늘었습니다.
 - 앱을 떠난 뒤에도 도는 분석은 30분 뒤에 멈춥니다. 설정 ▸ 엔진에서 시간을 바꾸거나 끌 수 있습니다.
+- 엔진 콘솔을 메시지만 보거나 낱말로 거르고, 파일로 저장할 수 있습니다. 리뷰 리포트에는 국면마다의 엔진 로그가 들어갑니다.
 
 ## 둘러보기와 고친 점
 - 설정 맨 아래의 «둘러보기»에서 앱의 기능을 네 쪽으로 훑어볼 수 있습니다.
+- 화면 읽기(TalkBack)가 판의 칸과 돌을 읽고 그 자리에 둘 수 있습니다. 키보드로는 방향키와 Enter 로 둡니다.
 - 렌주에서 흑의 금수 자리가 판에 표시되지 않고 둘 수도 있던 문제를 고쳤습니다.
 
 [en]
@@ -61,14 +64,17 @@
 - The evaluation graph is redrawn: gold points mark the moves that swung the game, and dragging along it goes to a move.
 - Joseki opens on a new home with a learning path, an opening atlas and all courses.
 - Find your own joseki by title, class, tag or note, and give them tags.
+- Name a joseki's class yourself, save one joseki to a file, and go straight to the other move orders that reach it.
 - With no RenjuNet data, the openings and rankings are filled from your two boards and the games you reviewed.
 
 ## Engine
 - The engine is now Rapfi 0.45.3. On a Galaxy A16 it reads about a third more positions a second.
 - An analysis left running after you leave the app stops after 30 minutes. Change the time or turn it off in Settings ▸ Engine.
+- The engine console can show messages only, be filtered by a word and be saved to a file. Review reports include the engine's log for each position.
 
 ## Tour and fixes
 - «Tour», at the bottom of Settings, walks through the app in four pages.
+- TalkBack reads each point of the board and can play there. On a keyboard, use the arrow keys and Enter.
 - In Renju, Black's forbidden points were not marked on the board and could be played. Both are fixed.
 
 [zh]
@@ -94,12 +100,15 @@
 - 重新绘制了形势曲线：金色圆点标出形势大幅变化的一手，拖动即可跳到该手。
 - 定式首页改为学习路线、开局图鉴和全部课程。
 - 可按标题、分类、标签和注释查找自己的定式，并为定式添加标签。
+- 可自行填写定式的分类，将单个定式保存为文件，并直接查看到达同一局面的其他手顺。
 - 没有 RenjuNet 数据时，会用两个棋盘和已复盘的棋谱来填充开局和排行。
 
 ## 引擎
 - 引擎升级到 Rapfi 0.45.3。在 Galaxy A16 上，每秒读取的局面增加约三分之一。
 - 离开应用后仍在运行的分析会在 30 分钟后停止，可在设置 ▸ 引擎中更改时间或关闭此功能。
+- 引擎控制台可只显示消息、按文字筛选，并保存为文件。复盘报告会附上每个局面的引擎日志。
 
 ## 功能导览与修复
 - 在设置最下方的「功能导览」中，用四页快速了解应用。
+- TalkBack 可朗读棋盘上的每个点并在该处落子。使用键盘时，用方向键和 Enter 落子。
 - 修复了连珠规则下棋盘不显示黑方禁手点、且仍可落子的问题。

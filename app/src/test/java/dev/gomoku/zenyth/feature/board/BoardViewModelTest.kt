@@ -434,6 +434,10 @@ class BoardViewModelTest {
 
     // ---- links and files ---------------------------------------------------
 
+    private fun savedBackup(): String =
+        org.robolectric.RuntimeEnvironment.getApplication()
+            .getSharedPreferences("ui", android.content.Context.MODE_PRIVATE).getString("board.linkbackup", "")!!
+
     @Test
     fun `a link over a board with stones keeps that board aside until decided`() = boardTest { h ->
         h.board(h8)
@@ -442,10 +446,13 @@ class BoardViewModelTest {
         assertThat(h.links.pending.value).isNull()
         assertThat(h.game.positionFlow.value.moves).containsExactly(h8, g7, i9).inOrder()
         assertThat(h.ui.linkBackup).isTrue()
+        // On disk too, for an app that is closed before the user decides.
+        assertThat(LinkBackup.decode(savedBackup())!!.moves).containsExactly(h8)
 
         h.act { onRestoreLinkBackup() }
         assertThat(h.game.positionFlow.value.moves).containsExactly(h8)
         assertThat(h.ui.linkBackup).isFalse()
+        assertThat(savedBackup()).isEmpty()
     }
 
     @Test

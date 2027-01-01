@@ -111,12 +111,9 @@ class ShellViewModel @Inject constructor(
     /** «봇과 대국» is open in the board tab's place. */
     val playing: StateFlow<Boolean> = _playing.asStateFlow()
 
-    val reviewLink = links.review
+    val researchLink = links.research
 
-    fun reviewOpened() {
-        links.consumeReview()
-        _playing.value = false
-    }
+    fun researchOpened() = links.consumeResearch()
 
     fun openPlay(open: Boolean) {
         _playing.value = open
@@ -211,10 +208,10 @@ fun ZenythRoot() {
             restoreState = true
         }
     }
-    val reviewLink by shell.reviewLink.collectAsStateWithLifecycle()
-    LaunchedEffect(reviewLink) {
-        if (reviewLink) {
-            shell.reviewOpened()
+    val researchLink by shell.researchLink.collectAsStateWithLifecycle()
+    LaunchedEffect(researchLink) {
+        if (researchLink != null) {
+            shell.openPlay(false)
             onSelect(Destination.Research)
         }
     }
@@ -309,7 +306,7 @@ fun ZenythRoot() {
                                 )
                             }
                         }
-                        composable(Destination.Research.route) { ResearchScreen() }
+                        composable(Destination.Research.route) { ResearchScreen(open = researchLink, onOpened = shell::researchOpened) }
                         composable(Destination.Joseki.route) { JosekiScreen() }
                         // The library tab's own graph, so a page under it keeps the
                         // tab lit and its stack survives a trip to another tab.
