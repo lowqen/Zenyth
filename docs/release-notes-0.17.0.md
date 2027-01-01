@@ -22,6 +22,8 @@ release brings over most of what Zenyth Web had and the app did not.
   clock, is gone. A game left there is offered on the board with *Back to my
   board*. Settings moved to the gear at the top right, which took the place of
   the light and dark switch; the theme is under Settings ▸ Design.
+* **Settings are tiles** with a picture of what each holds, a key that changes the
+  theme at once, and a search behind the key at the top right.
 
 ### Library
 
@@ -45,7 +47,6 @@ release brings over most of what Zenyth Web had and the app did not.
   drag along it to go to a move.
 * A review or a proof shows its work on the board and its progress in a bar.
 * A new joseki home: a learning path, an opening atlas and all courses. Your
-  own joseki can be tagged and searched.
   own joseki can be tagged, classed and searched, saved one at a time, and
   opened in the move-order explorer.
 * The opening explorer shows the game count of every next move. Without the
