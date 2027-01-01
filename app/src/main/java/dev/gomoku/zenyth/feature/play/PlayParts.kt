@@ -146,6 +146,7 @@ internal fun RecordsCard(
                             tr("${r.cells.size}수", "${r.cells.size} moves", "${r.cells.size} 手"),
                             r.mode.label,
                             if (r.opening == PlayOpening.TARAGUCHI10) tr("타라구치-10", "Taraguchi-10", "塔拉山口-10") else null,
+                            if (r.opening == PlayOpening.SWAP_FIRST) tr("첫 수 이후 교환", "swap after move 1", "一手交换") else null,
                             if (r.blind != null) tr("블라인드", "blindfold", "盲棋") else null,
                             if (r.continued) tr("무른 뒤", "after undo", "悔棋后") else null,
                         ).joinToString(" · "),

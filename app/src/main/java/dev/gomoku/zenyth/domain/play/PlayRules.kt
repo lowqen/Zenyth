@@ -12,6 +12,7 @@ import dev.gomoku.zenyth.domain.bots.BotGrid
 import dev.gomoku.zenyth.domain.bots.BotRng
 import dev.gomoku.zenyth.domain.bots.ThreatKind
 import dev.gomoku.zenyth.domain.bots.threatsAt
+import kotlin.math.abs
 
 /** The rules of a bot game: whose turn, when it ends, what may be undone. Port of the web's `playRules.ts`. */
 
@@ -79,7 +80,7 @@ private val PlayGame.undoFloor: Int
     get() = when (setup.opening) {
         PlayOpening.NONE -> 0
         PlayOpening.SWAP_FIRST -> 1
-        PlayOpening.TARAGUCHI10 -> Taraguchi10.LAST_PLY
+        PlayOpening.TARAGUCHI10, PlayOpening.BALANCED -> Taraguchi10.LAST_PLY
     }
 
 /**
@@ -112,11 +113,11 @@ fun PlayGame.undone(): PlayGame {
 }
 
 /**
- * Would walking away now count as a loss? In a challenge, once the player has made two
+ * Would walking away now count as a loss? In a challenge or a reference game, once the player has made two
  * moves past the opening: otherwise lost games could simply be dropped.
  */
 val PlayGame.forfeits: Boolean
-    get() = result == null && setup.mode == PlayMode.CHALLENGE && pending == null &&
+    get() = result == null && (setup.mode == PlayMode.CHALLENGE || setup.mode == PlayMode.REFERENCE) && pending == null &&
         (undoFloor until cells.size).count { colorOf(it) == humanColor } >= 2
 
 /** [adaptive] is the bot played, if it is one of those. */
@@ -132,6 +133,8 @@ fun PlayGame.record(date: Long, end: PlayResult, adaptive: AdaptiveBot? = null):
         continued = endedOnce, blind = setup.blind.shown,
         adaptiveLevels = this.adaptive?.path.orEmpty(),
         nextLevel = this.adaptive?.let { adaptive?.nextLevel(it, score) },
+        engine = BOT_ENGINE,
+        reference = reference,
     )
 }
 
@@ -150,7 +153,7 @@ val PLAY_CATEGORIES = listOf("intro", "beginner", "intermediate", "style", Adapt
 /** A category's bots, weakest first as in the roster. */
 fun BotCatalog.inCategory(category: String): List<BotDefinition> =
     when (category) {
-        PlaySetup.ENGINE -> levels
+        PlaySetup.ENGINE, PlaySetup.REFERENCE -> levels
         AdaptiveBot.CATEGORY -> adaptive.mapNotNull { get(it.id) }
         else -> characters.filter { it.category == category }
     }
@@ -162,13 +165,18 @@ fun BotCatalog.botOf(game: PlayGame): BotDefinition? {
     return at(adaptive, level)
 }
 
-/** The level an adaptive bot's next game starts at: where the last first result pointed. */
-fun List<PlayRecord>.startLevel(bot: AdaptiveBot): Int =
-    bot.startLevel(lastOrNull { it.botId == bot.id && !it.continued && it.nextLevel != null }?.nextLevel)
+/**
+ * The level an adaptive bot's next game starts at: the nearest to the player's [rating],
+ * or while that is unknown, where the last first result pointed.
+ */
+fun BotCatalog.startLevel(bot: AdaptiveBot, rating: Double?, records: List<PlayRecord>): Int =
+    if (rating != null) bot.range.minBy { abs(levels[it - 1].strength - rating) }
+    else bot.startLevel(records.lastOrNull { it.botId == bot.id && !it.continued && it.nextLevel != null }?.nextLevel)
 
 /** The bot a setup stands for; a name this version does not have falls back to its category's first. */
 fun BotCatalog.chosen(setup: PlaySetup): BotDefinition {
     if (setup.category == PlaySetup.ENGINE) return level(setup.level)
+    if (setup.category == PlaySetup.REFERENCE) return level(setup.level.coerceIn(REFERENCE_LEVELS))
     val list = inCategory(setup.category)
     return list.find { it.id == setup.botId } ?: list.firstOrNull() ?: level(setup.level)
 }
@@ -183,5 +191,6 @@ fun BotCatalog.next(setup: PlaySetup): PlaySetup? {
     val list = inCategory(setup.category)
     val i = list.indexOf(chosen(setup)) + 1
     val bot = list.getOrNull(i) ?: return null
-    return if (setup.category == PlaySetup.ENGINE) setup.copy(level = i + 1) else setup.copy(botId = bot.id)
+    if (setup.category == PlaySetup.REFERENCE && i + 1 !in REFERENCE_LEVELS) return null
+    return if (list === levels) setup.copy(level = i + 1) else setup.copy(botId = bot.id)
 }

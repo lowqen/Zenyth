@@ -37,6 +37,8 @@ data class BotDefinition(
     val think: BotThink,
     val lines: Map<String, List<BotText>> = emptyMap(),
     val blurb: BotText? = null,
+    /** An engine level's name in the web's arena, where its rating was measured. */
+    val arenaBot: String? = null,
 ) {
     /** The measured rating, or the target while the arena has not measured it. */
     val strength: Double get() = rating ?: target

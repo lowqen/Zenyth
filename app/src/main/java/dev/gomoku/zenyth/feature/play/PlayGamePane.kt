@@ -152,6 +152,7 @@ private fun ResultActions(state: PlayState, game: PlayGame, catalog: BotCatalog,
     if (state.recordFailed) {
         Hint(tr("이 판을 기록에 남기지 못했습니다.", "This game could not be recorded.", "未能记录这局对局。"), color = MaterialTheme.colorScheme.error)
     }
+    ratingLine(state.rating, game)?.let { Hint(it) }
     Button(
         onClick = { actions.onReview(game.moves, reviewTitle(catalog.nameOf(bot))) },
         enabled = game.cells.isNotEmpty(),

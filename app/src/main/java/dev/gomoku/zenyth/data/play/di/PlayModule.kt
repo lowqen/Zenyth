@@ -17,6 +17,8 @@ import dev.gomoku.zenyth.domain.bots.BotOpenings
 import dev.gomoku.zenyth.domain.play.PlayData
 import dev.gomoku.zenyth.domain.play.PlayEngine
 import dev.gomoku.zenyth.domain.play.PlayStore
+import dev.gomoku.zenyth.domain.play.RatingTables
+import dev.gomoku.zenyth.domain.play.ReferenceOpening
 import java.io.File
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineDispatcher
@@ -63,6 +65,8 @@ object PlayModule {
                         // The bundled table, not the user's copy: the ratings were measured with it.
                         OpeningTables.parseEvalLines(asset("opening_evals.txt")),
                     ),
+                    RatingTables.parse(asset("bots/arena-scale.json"), asset("bots/color-advantage.json")),
+                    ReferenceOpening.parse(asset("bots/reference-openings.json")),
                 )
             }
         }

@@ -1,6 +1,8 @@
 package dev.gomoku.zenyth.feature.play
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -26,6 +28,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,6 +51,7 @@ import dev.gomoku.zenyth.domain.play.PLAY_SIZE
 import dev.gomoku.zenyth.domain.play.PlayMode
 import dev.gomoku.zenyth.domain.play.PlaySession
 import dev.gomoku.zenyth.domain.play.PlayState
+import dev.gomoku.zenyth.domain.play.RecordFile
 import dev.gomoku.zenyth.domain.play.botThreats
 import dev.gomoku.zenyth.domain.play.forfeits
 import dev.gomoku.zenyth.domain.play.humanTurn
@@ -67,12 +71,24 @@ fun PlayScreen(onBack: () -> Unit, viewModel: PlayViewModel = hiltViewModel()) {
     val confirmReview by viewModel.confirmReview.collectAsStateWithLifecycle()
     val notice by viewModel.notice.collectAsStateWithLifecycle()
     var leaving by remember { mutableStateOf<Leaving?>(null) }
+    var rating by rememberSaveable { mutableStateOf(false) }
 
     LifecycleStartEffect(session) {
         session.attach()
         onStopOrDispose { session.detach() }
     }
     BackHandler(onBack = onBack)
+    BackHandler(enabled = rating) { rating = false }
+
+    val exportTo = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) viewModel.onExport(uri)
+    }
+    val exportReferenceTo = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) viewModel.onExportReference(uri)
+    }
+    val importFrom = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) viewModel.onImport(uri)
+    }
 
     val snackbar = LocalSnackbarHostState.current
     LaunchedEffect(notice) {
@@ -99,6 +115,7 @@ fun PlayScreen(onBack: () -> Unit, viewModel: PlayViewModel = hiltViewModel()) {
     PlayContent(
         state = state,
         showNumbers = showNumbers,
+        showRating = rating,
         actions = remember(viewModel, haptics) {
             PlayActions(
                 session = session,
@@ -115,9 +132,14 @@ fun PlayScreen(onBack: () -> Unit, viewModel: PlayViewModel = hiltViewModel()) {
                 onReview = viewModel::onReview,
                 onResign = { leaving = Leaving.RESIGN },
                 onLeave = { if (session.state.value.game?.result != null) session.leave() else leaving = Leaving.LEAVE },
+                onRating = { rating = it },
+                onExport = { exportTo.launch(RecordFile.NAME) },
+                onExportReference = { exportReferenceTo.launch(RecordFile.REFERENCE_NAME) },
+                // Some file managers know no JSON and would grey the file out.
+                onImport = { importFrom.launch(arrayOf("*/*")) },
             )
         },
-        onBack = onBack,
+        onBack = { if (rating) rating = false else onBack() },
     )
 
     leaving?.let { how ->
@@ -154,6 +176,11 @@ internal class PlayActions(
     val onReview: (List<Move>, String) -> Unit = { _, _ -> },
     val onResign: () -> Unit = {},
     val onLeave: () -> Unit = {},
+    /** Opens and closes the rating page. */
+    val onRating: (Boolean) -> Unit = {},
+    val onExport: () -> Unit = {},
+    val onExportReference: () -> Unit = {},
+    val onImport: () -> Unit = {},
 )
 
 private enum class Leaving { RESIGN, LEAVE }
@@ -189,6 +216,7 @@ internal fun PlayContent(
     actions: PlayActions,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    showRating: Boolean = false,
 ) {
     Column(modifier.fillMaxSize()) {
         ZenythTopBar(
@@ -196,7 +224,7 @@ internal fun PlayContent(
             leading = {
                 RoundBackButton(onBack)
                 Text(
-                    tr("봇과 대국", "Play a bot", "与机器人对局"),
+                    if (showRating && state.game == null) tr("내 렌주 레이팅", "My Renju rating", "我的连珠等级分") else tr("봇과 대국", "Play a bot", "与机器人对局"),
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.padding(start = 8.dp),
@@ -207,6 +235,10 @@ internal fun PlayContent(
         )
         val catalog = state.catalog ?: return@Column
         val game = state.game
+        if (game == null && showRating) {
+            Pane(Modifier.align(Alignment.CenterHorizontally).widthIn(max = 640.dp)) { MyRatingPane(state, catalog, actions) }
+            return@Column
+        }
         if (game == null) {
             Pane(Modifier.align(Alignment.CenterHorizontally).widthIn(max = 640.dp)) { PlaySetupPane(state, catalog, actions) }
             return@Column

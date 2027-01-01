@@ -22,6 +22,10 @@ import dev.gomoku.zenyth.domain.play.PlayResult
 import dev.gomoku.zenyth.domain.play.PlaySetup
 import dev.gomoku.zenyth.domain.play.PlayState
 import dev.gomoku.zenyth.domain.play.PlayT10
+import dev.gomoku.zenyth.domain.play.RatingModel
+import dev.gomoku.zenyth.domain.play.RatingTables
+import dev.gomoku.zenyth.domain.play.ReferenceProfile
+import dev.gomoku.zenyth.domain.play.ReferenceState
 import dev.gomoku.zenyth.feature.play.PlayActions
 import dev.gomoku.zenyth.feature.play.PlayContent
 import java.io.File
@@ -46,12 +50,12 @@ class PlayScreenshotTest {
         "a", 1_767_200_000_000, "gorae", 1, PlayOpening.NONE, true, 1.0, PlayEnd.FIVE, PlayMode.CHALLENGE, 0, 0, emptyList(), cells,
     )
 
-    private fun shot(name: String, state: PlayState, width: Int = 411, height: Int = 820, dark: Boolean = false) =
+    private fun shot(name: String, state: PlayState, width: Int = 411, height: Int = 820, dark: Boolean = false, rating: Boolean = false) =
         captureRoboImage("src/test/screenshots/play_$name.png") {
             ZenythTheme(darkTheme = dark) {
                 Surface(color = MaterialTheme.colorScheme.surface) {
                     Box(Modifier.requiredSize(width.dp, height.dp)) {
-                        PlayContent(state.copy(catalog = catalog), showNumbers = true, actions = PlayActions(null), onBack = {})
+                        PlayContent(state.copy(catalog = catalog), showNumbers = true, actions = PlayActions(null), onBack = {}, showRating = rating)
                     }
                 }
             }
@@ -112,5 +116,33 @@ class PlayScreenshotTest {
             game = game.copy(setup = setup.copy(mode = PlayMode.CHALLENGE), result = PlayResult(StoneColor.BLACK, PlayEnd.FIVE)),
             recordFailed = true,
         ),
+    )
+
+    private val model = RatingModel(catalog, RatingTables.parse(asset("arena-scale.json"), asset("color-advantage.json")))
+    private val day = 86_400_000L
+
+    /** Two games every other day against six levels, a little better than even. */
+    private fun history(games: Int) = (0 until games).map { i ->
+        val bot = catalog.levels[10 + i * 5 % 6]
+        record.copy(
+            gameId = "h$i", date = 1_767_200_000_000 + i / 2 * 2 * day, botId = bot.id, botVersion = bot.version, humanBlack = i % 2 == 0,
+            score = if (i * 7 % 5 < 2) 0.0 else 1.0, cells = (0..8).map { (i * 11 + it * 7) % 225 },
+        )
+    } + record.copy(gameId = "help", hints = 1) + record.copy(gameId = "blind", blind = 4)
+
+    private fun rated(games: Int) = history(games).let { PlayState(records = it, rating = model.rate(it, it.maxOf { r -> r.date })) }
+
+    @Test
+    fun rating() = shot(
+        "rating", rated(44).copy(reference = ReferenceState(ReferenceProfile(1850.0, 60.0, "2026-05-03"))), height = 2200, rating = true,
+    )
+
+    @Test
+    fun ratingInTheMaking() = shot("rating_early", rated(6), height = 1100, dark = true, rating = true)
+
+    @Test
+    fun setupOfAReferenceGame() = shot(
+        "setup_reference",
+        PlayState(setup = PlaySetup(category = PlaySetup.REFERENCE, level = 14), reference = ReferenceState(ReferenceProfile(1850.0), 1)),
     )
 }

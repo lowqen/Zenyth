@@ -18,6 +18,7 @@ import dev.gomoku.zenyth.domain.bots.EV_SCALE
 import dev.gomoku.zenyth.domain.bots.after
 import dev.gomoku.zenyth.domain.bots.line
 import java.io.IOException
+import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.random.Random
 import kotlinx.coroutines.CoroutineDispatcher
@@ -60,6 +61,9 @@ data class PlayState(
     val draft: List<Move> = emptyList(),
     /** The last finished game is on no record. */
     val recordFailed: Boolean = false,
+    /** The player's own rating, worked out from [records]; null until it is. */
+    val rating: MyRating? = null,
+    val reference: ReferenceState = ReferenceState(),
     /** Something to tell once. */
     val notice: String? = null,
 ) {
@@ -97,6 +101,7 @@ class PlaySession(
     /** What goes on at this position; cancelled whenever the position changes. */
     private var turn: Job? = null
     private var hintJob: Job? = null
+    private var ratingJob: Job? = null
 
     init {
         scope.launch {
@@ -110,6 +115,7 @@ class PlaySession(
                     setup = saved.setup,
                     game = known,
                     records = store.records(),
+                    reference = store.reference(),
                     notice = if (saved.damaged || known != saved.game) {
                         tr("저장된 판을 이어 둘 수 없어 걷었습니다", "The saved game could not be continued", "已保存的对局无法继续")
                     } else {
@@ -117,6 +123,7 @@ class PlaySession(
                     },
                 )
             }
+            rate()
             advance()
         }
     }
@@ -125,6 +132,7 @@ class PlaySession(
 
     fun attach() {
         attached = true
+        rate()
         advance()
     }
 
@@ -151,12 +159,26 @@ class PlaySession(
     fun nextBot() {
         val s = _state.value
         val setup = s.catalog?.next(s.game?.setup ?: s.setup) ?: return
-        _state.update { it.copy(setup = setup) }
+        // A reference game's setup is its own; of it, only the level is the player's choice.
+        val reference = setup.category == PlaySetup.REFERENCE
+        _state.update { it.copy(setup = if (reference) it.setup.copy(category = setup.category, level = setup.level) else setup) }
         begin(setup)
     }
 
-    private fun begin(setup: PlaySetup) {
-        val catalog = data?.catalog ?: return
+    private fun begin(chosen: PlaySetup) {
+        val play = data ?: return
+        val catalog = play.catalog
+        val state = _state.value
+        val profile = state.reference.profile.takeIf { chosen.category == PlaySetup.REFERENCE }
+        val round = profile?.let { play.references.ofRound(state.reference.round) }
+        val setup = when {
+            profile != null -> chosen.copy(
+                level = chosen.level.coerceIn(REFERENCE_LEVELS),
+                opening = PlayOpening.BALANCED, mode = PlayMode.REFERENCE, blind = PlayBlind.OFF,
+            )
+            chosen.category == PlaySetup.REFERENCE -> chosen.copy(category = PlaySetup.ENGINE)
+            else -> chosen
+        }
         val bot = catalog.chosen(setup)
         forfeit()
         val startedAt = now()
@@ -169,18 +191,63 @@ class PlaySession(
                 botVersion = bot.version,
                 seed = seed,
                 startedAt = startedAt,
-                humanBlack = when (setup.color) {
+                humanBlack = round?.second ?: when (setup.color) {
                     ColorChoice.BLACK -> true
                     ColorChoice.WHITE -> false
                     ColorChoice.RANDOM -> random.nextBoolean()
                 },
+                cells = round?.first?.cells.orEmpty(),
+                reference = profile?.run { GameReference(rating, uncertainty, lastOfficial, round!!.first.name) },
                 t10 = if (setup.opening == PlayOpening.TARAGUCHI10) PlayT10() else null,
-                adaptive = catalog.adaptive(bot.id)?.let { AdaptState(_state.value.records.startLevel(it)) },
+                adaptive = catalog.adaptive(bot.id)?.let { 
+                    // Until it is confirmed the estimate leans towards its starting value.
+                    val mine = state.rating?.estimate?.takeIf { e -> e.confirmed }?.rating
+                    AdaptState(catalog.startLevel(it, mine, state.records))
+                 },
             ),
         )
         _state.update { it.copy(recordFailed = false) }
         say(BotLineEvent.GREET, 47) { tr("잘 부탁해요", "Let's have a good game", "请多指教") }
         advance()
+    }
+
+    // ---- reference games, and records on the move ----
+
+    fun setProfile(profile: ReferenceProfile) {
+        if (profile.valid) setReference(_state.value.reference.copy(profile = profile))
+    }
+
+    /** Choose reference games, at the level nearest to the public rating. */
+    fun chooseReference() {
+        val levels = data?.catalog?.levels ?: return
+        val profile = _state.value.reference.profile ?: ReferenceProfile(DEFAULT_RATING).also(::setProfile)
+        val level = REFERENCE_LEVELS.minBy { abs(levels[it - 1].strength - profile.rating) }
+        setSetup(_state.value.setup.copy(category = PlaySetup.REFERENCE, botId = null, level = level))
+    }
+
+    private fun setReference(reference: ReferenceState) {
+        _state.update { it.copy(reference = reference) }
+        scope.launch { withContext(NonCancellable) { store.saveReference(reference) } }
+    }
+
+    fun exportRecords(): String = RecordFile.write(_state.value.records, now())
+
+    /** Null without a public rating. */
+    fun exportReference(): String? {
+        val s = _state.value
+        return RecordFile.writeReference(s.records, s.reference.profile ?: return null, s.catalog ?: return null, now())
+    }
+
+    /** Adds the games of [text] that are not here yet. Null when it is no record file. */
+    suspend fun importRecords(text: String): ImportResult? {
+        val (games, unreadable) = withContext(compute) { RecordFile.read(text) } ?: return null
+        val have = _state.value.records.mapTo(HashSet()) { it.key }
+        val new = games.filter { have.add(it.key) }
+        val ok = new.isEmpty() || withContext(NonCancellable) { store.addAll(new) }
+        if (!ok) return ImportResult(0, 0, failed = true)
+        _state.update { it.copy(records = (it.records + new).sortedBy { r -> r.date }) }
+        rate()
+        return ImportResult(new.size, games.size - new.size + unreadable)
     }
 
     // ---- the player ----
@@ -495,13 +562,28 @@ class PlaySession(
         keep(g, PlayResult(g.humanColor.other(), PlayEnd.ABANDONED))
     }
 
+    /** Work the player's rating out again; the day matters too, so also when the screen opens. */
+    private fun rate() {
+        val model = data?.rating ?: return
+        ratingJob?.cancel()
+        ratingJob = scope.launch {
+            val records = _state.value.records
+            val rating = withContext(compute) { model.rate(records, now()) }
+            _state.update { it.copy(rating = rating) }
+        }
+    }
+
     private fun keep(g: PlayGame, end: PlayResult) {
         val record = g.record(now(), end, data?.catalog?.adaptive(g.botId))
         _state.update { it.copy(records = it.records + record) }
+        rate()
+        // The first end moves on to the next opening and colour.
+        if (g.reference != null && !g.endedOnce) setReference(_state.value.reference.run { copy(round = round + 1) })
         scope.launch {
             val ok = withContext(NonCancellable) { store.append(record) }
-            if (!ok) _state.update { s ->
-                s.copy(records = s.records - record, recordFailed = s.game?.id == record.gameId)
+            if (!ok) {
+                _state.update { s -> s.copy(records = s.records - record, recordFailed = s.game?.id == record.gameId) }
+                rate()
             }
         }
     }
@@ -539,5 +621,6 @@ class PlaySession(
         const val DECIDE_MS = 900
         const val OFFER_MS = 1_200
         const val READ_NODES = 50_000
+        const val DEFAULT_RATING = 1900.0
     }
 }

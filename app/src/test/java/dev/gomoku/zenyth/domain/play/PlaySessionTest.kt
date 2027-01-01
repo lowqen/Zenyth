@@ -34,6 +34,8 @@ class PlaySessionTest {
             asset("bots/joseki-book.json"),
             OpeningTables.parseEvalLines(asset("opening_evals.txt")),
         ),
+        RatingTables.parse(asset("bots/arena-scale.json"), asset("bots/color-advantage.json")),
+        ReferenceOpening.parse(asset("bots/reference-openings.json")),
     )
 
     /** Likes the first empty points of the board's top rows, a second per answer. */
@@ -68,6 +70,10 @@ class PlaySessionTest {
         override suspend fun save(setup: PlaySetup, game: PlayGame?) { saved = SavedPlay(setup, game) }
         override suspend fun records() = kept.toList()
         override suspend fun append(record: PlayRecord): Boolean = !full && kept.add(record)
+        override suspend fun addAll(records: List<PlayRecord>): Boolean = !full && kept.addAll(records)
+        var ref = ReferenceState()
+        override suspend fun reference() = ref
+        override suspend fun saveReference(state: ReferenceState) { ref = state }
     }
 
     private val store = MemoryStore()
@@ -497,6 +503,80 @@ class PlaySessionTest {
             }
             assertThat(seen).isEqualTo(catalog.inCategory(category).map { it.id })
         }
+    }
+
+    @Test
+    fun `reference games alternate colours and move on only when one is over`() = runTest {
+        val s = session()
+        s.setSetup(PlaySetup(mode = PlayMode.CUSTOM, blind = PlayBlind.ALL))
+        s.setProfile(ReferenceProfile(1850.0))
+        s.chooseReference()
+        s.start()
+        settle()
+        assertThat(s.game.setup.mode).isEqualTo(PlayMode.REFERENCE)
+        assertThat(s.game.setup.blind).isEqualTo(PlayBlind.OFF)
+        assertThat(s.game.cells.take(5)).isEqualTo(data.references[0].cells)
+        assertThat(s.game.humanBlack).isTrue()
+        // White, the bot, had move 6.
+        assertThat(s.game.cells).hasSize(6)
+
+        // Left before two moves, it is played again; after them it is lost.
+        s.leave()
+        s.start()
+        settle()
+        assertThat(s.game.humanBlack).isTrue()
+        playOut(s, "D2", "M2")
+        assertThat(s.game.forfeits).isTrue()
+        s.leave()
+        settle()
+        val record = store.kept.single()
+        assertThat(record.score).isEqualTo(0.0)
+        assertThat(record.reference).isEqualTo(GameReference(1850.0, null, null, data.references[0].name))
+        assertThat(store.ref.round).isEqualTo(1)
+        s.start()
+        settle()
+        assertThat(s.game.humanBlack).isFalse()
+        assertThat(s.game.cells).hasSize(5)
+        // The player's own choices are still there for ordinary games.
+        assertThat(s.state.value.setup.mode).isEqualTo(PlayMode.CUSTOM)
+    }
+
+    @Test
+    fun `an adaptive bot starts near the player's rating once that is known`() = runTest {
+        val near = data.catalog.levels.slice(11..16)
+        store.kept += (0 until 60).map { i ->
+            val bot = near[i % near.size]
+            PlayRecord(
+                "g$i", 1_000L + i, bot.id, bot.version, PlayOpening.BALANCED, i % 4 < 2, if (i % 3 == 0) 0.0 else (i % 2).toDouble(),
+                PlayEnd.FIVE, PlayMode.CHALLENGE, 0, 0, emptyList(), (0..8).map { (i * 11 + it * 7) % 225 },
+            )
+        }
+        val s = session()
+        val e = s.state.value.rating!!.estimate!!
+        assertThat(e.confirmed).isTrue()
+        val bot = data.catalog.adaptive.first { a -> e.rating in data.catalog.levels[a.range.first - 1].strength..data.catalog.levels[a.range.last - 1].strength }
+        s.setSetup(PlaySetup(category = "adaptive", botId = bot.id))
+        s.start()
+        val level = s.game.adaptive!!.level
+        assertThat(kotlin.math.abs(data.catalog.levels[level - 1].strength - e.rating)).isLessThan(150.0)
+    }
+
+    @Test
+    fun `games from a file join the records once, or not at all`() = runTest {
+        val record = PlayRecord(
+            "a", 5, "engine-10", 1, PlayOpening.TARAGUCHI10, true, 1.0, PlayEnd.FIVE, PlayMode.CHALLENGE, 0, 0, listOf(1), listOf(112, 97),
+        )
+        val file = RecordFile.write(listOf(record, record.copy(gameId = "b", date = 3)), 0)
+        val s = session()
+        assertThat(s.importRecords("{}")).isNull()
+        assertThat(s.importRecords("not json")).isNull()
+        store.full = true
+        assertThat(s.importRecords(file)!!.failed).isTrue()
+        assertThat(s.state.value.records).isEmpty()
+        store.full = false
+        assertThat(s.importRecords(file)).isEqualTo(ImportResult(2, 0))
+        assertThat(s.importRecords(file)).isEqualTo(ImportResult(0, 2))
+        assertThat(s.state.value.records.map { it.date }).isEqualTo(listOf(3L, 5L))
     }
 }
 
