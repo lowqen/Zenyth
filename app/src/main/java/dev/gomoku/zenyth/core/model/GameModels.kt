@@ -55,6 +55,8 @@ enum class OpeningProtocol(private val ko: String, private val en: String, priva
     SOOSORV("Soosorv-8", "Soosorv-8", "索索夫-8"),
     /** rule 6: three stones, swap or add two more. */
     SWAP2("스왑2", "Swap2", "两次交换"),
+    /** rule 7, this app and Zenyth Web: see [Taraguchi10]. */
+    TARAGUCHI10("타라구치-10", "Taraguchi-10", "塔拉山口-10"),
     ;
 
     /** Read when shown, so a language change reaches it (an enum is built once). */
@@ -146,6 +148,8 @@ data class GameState(
     /** The fifth-move stage is over (the desktop's `refreshboardflag2`). */
     val fifthStageDone: Boolean = false,
     val swapDone: Boolean = false,
+    /** The Taraguchi-10 negotiation; idle under every other opening. */
+    val t10: T10State = T10State(),
     val needsRestart: Boolean = true,
     val log: List<String> = emptyList(),
 ) {

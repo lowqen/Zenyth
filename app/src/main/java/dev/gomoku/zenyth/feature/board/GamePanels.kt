@@ -95,9 +95,18 @@ internal fun GameCard(
         }
         FieldRow(tr("룰셋", "Rules", "规则"), note = tr("바꾸면 새 대국", "Changing starts a new game", "更改后开始新对局")) {
             ChoiceChips(
-                options = (0..6).map { it to ruleLabel(it) },
+                options = (0..7).map { it to ruleLabel(it) },
                 selected = ui.rule,
                 onSelect = onRule,
+            )
+        }
+        if (ui.rule == 7) {
+            Hint(
+                tr(
+                    "1~4수를 가운데 1점 · 3×3 · 5×5 · 7×7 안에 차례로 두고, 한 수마다 상대가 색을 바꿀 수 있습니다. 4수 뒤에는 흑이 교환 · 5수를 9×9 안에 · 5수 후보 열 개 중에서 고릅니다.",
+                    "Moves 1–4 go on the centre, then inside 3×3, 5×5 and 7×7, and the other side may swap after each. After move 4 Black chooses: swap, move 5 inside 9×9, or ten candidate fifth moves.",
+                    "第1至4手依次下在天元、3×3、5×5、7×7 内，每手之后对方可以交换。第4手之后由黑方选择：交换、第5手下在 9×9 内，或提供十个第5手候选点。",
+                ),
             )
         }
         if (ui.openingNeedsOddSize) {

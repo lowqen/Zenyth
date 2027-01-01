@@ -153,6 +153,16 @@ object OpeningTables {
      */
     fun parseEvals(text: String, size: Int = Move.DEFAULT_SIZE): Load<Int> {
         val out = LinkedHashMap<String, Int>()
+        val bad = forEachEval(text, size) { moves, grade -> out.getOrPut(PosKey.of(moves, size).key) { grade } }
+        return Load(out, bad)
+    }
+
+    /** The same rows as the lines they were written as: move order and grade. */
+    fun parseEvalLines(text: String, size: Int = Move.DEFAULT_SIZE): List<Pair<List<Move>, Int>> =
+        buildList { forEachEval(text, size) { moves, grade -> add(moves to grade) } }
+
+    /** Returns how many rows could not be used. */
+    private inline fun forEachEval(text: String, size: Int, body: (List<Move>, Int) -> Unit): Int {
         var bad = 0
         forEachRow(text) { f ->
             val moves = f?.let { parseMoves(it[1], size) }
@@ -164,9 +174,9 @@ object OpeningTables {
                 bad++
                 return@forEachRow
             }
-            out.getOrPut(PosKey.of(moves, size).key) { grade }
+            body(moves, grade)
         }
-        return Load(out, bad)
+        return bad
     }
 
     /** Splits the shared shape of both files: UTF-8 BOM, CRLF, `#` comments,

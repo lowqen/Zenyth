@@ -89,6 +89,15 @@ fun DrawScope.drawBoard(
 
     drawLabels(geometry, skin)
 
+    // the square an opening move must land in, half a point wider than its cells
+    render.zone?.let { zone ->
+        val c = n / 2
+        val at = Offset(cx(c - zone) - step / 2, cy(c - zone) - step / 2)
+        val side = androidx.compose.ui.geometry.Size(step * (2 * zone + 1), step * (2 * zone + 1))
+        drawRect(skin.candidate, topLeft = at, size = side, alpha = 0.12f)
+        drawRect(skin.candidate, topLeft = at, size = side, alpha = 0.8f, style = Stroke(width = hair * 2f))
+    }
+
     // blocked points: the engine will not consider these at all, so they are
     // drawn heavier than a forbidden marker and under everything else
     render.blocked.forEach { m ->

@@ -26,7 +26,8 @@ data class AppSettings(
     /** 2. UI language index: 0 English, 3 Korean, … (`language/<n>.lng`). */
     val language: Int = 0,
     /** 3. rule as stored: 0 freestyle, 1 standard, 2 free renju, 3 swap-1,
-     *     4 Yamaguchi/RIF, 5 Soosorv-8, 6 swap-2. See [engineRule]. */
+     *     4 Yamaguchi/RIF, 5 Soosorv-8, 6 swap-2, 7 Taraguchi-10 (this app
+     *     only; see [forDesktop]). See [engineRule]. */
     val rule: Int = 2,
     /**
      * 4. computer plays black.
@@ -183,7 +184,7 @@ data class AppSettings(
     val engineRule: Int
         get() = when (rule) {
             3 -> 0      // swap after first move — freestyle base
-            4, 5 -> 2   // Yamaguchi / Soosorv-8 — free renju base
+            4, 5, 7 -> 2 // Yamaguchi / Soosorv-8 / Taraguchi-10 — free renju base
             6 -> 1      // swap-2 — standard base
             else -> rule.coerceIn(0, 2)
         }
@@ -201,8 +202,12 @@ data class AppSettings(
             4 -> OpeningProtocol.RIF
             5 -> OpeningProtocol.SOOSORV
             6 -> OpeningProtocol.SWAP2
+            7 -> OpeningProtocol.TARAGUCHI10
             else -> OpeningProtocol.NONE
         }
+
+    /** The PC has no rule 7; its file gets the renju underneath. */
+    fun forDesktop(): AppSettings = if (rule == 7) copy(rule = 2) else this
 
     /** An overline wins under every rule except standard gomoku (main.c:2236). */
     val allowsOverlineWin: Boolean get() = engineRule != 1

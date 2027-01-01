@@ -120,6 +120,13 @@ interface EngineRepository {
      */
     suspend fun balance(position: Position, two: Boolean, bias: Int = 0): List<Move>
 
+    /**
+     * Read [position] for at most [nodes] nodes and return the search's last
+     * state with up to [lines] best moves, or null when the engine did not
+     * answer. The game's own level is back in place when this returns.
+     */
+    suspend fun evaluate(position: Position, lines: Int, nodes: Long): AnalysisSnapshot? = null
+
     /** YXSTOP: ends the running search, which then reports its best move. */
     suspend fun stop()
 

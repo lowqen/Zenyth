@@ -150,6 +150,7 @@ data class GameReport(
             OpeningProtocol.SWAP_FIRST -> "Swap after 1st move"
             OpeningProtocol.SOOSORV -> "Soosorv-8"
             OpeningProtocol.SWAP2 -> "Swap2"
+            OpeningProtocol.TARAGUCHI10 -> "Taraguchi-10"
             else -> when (settings.engineRule) {
                 1 -> "Standard Gomoku"
                 2 -> "Renju"

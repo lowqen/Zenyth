@@ -15,6 +15,9 @@
 - 설정 맨 아래의 «둘러보기»에서 보드 · 연구 · 정석 · 엔진을 네 쪽으로 훑어볼 수 있습니다.
 - 새로 설치하면 환영 화면이 먼저 나오고, 알림 권한은 왜 필요한지 설명한 뒤에 묻습니다.
 
+## 대국
+- 오프닝 규칙에 타라구치-10 을 더했습니다. 엔진과도, 한 폰에서 둘이서도 둘 수 있습니다.
+
 ## 리뷰와 기록
 - 끝난 리뷰가 폰에 남습니다. 리뷰 화면의 «지난 리뷰»에서 다시 엽니다.
 - 도중에 멈춘 리뷰는 같은 설정이면 멈춘 국면부터 이어 갑니다.
@@ -33,6 +36,9 @@
 - «Tour», at the bottom of Settings, walks through the board, research, joseki and the engine in four pages.
 - A fresh install opens on a welcome screen, and asks for notifications only after saying what they are for.
 
+## Playing
+- Taraguchi-10 joins the opening rules, against the engine or for two people on one phone.
+
 ## Reviews and records
 - Finished reviews stay on the phone; open them again from «Past reviews» on the review screen.
 - A review that was stopped goes on from the position it reached, as long as the settings are the same.
@@ -50,6 +56,9 @@
 ## 写给新用户
 - 在设置最下方的「功能导览」中，用四页快速了解棋盘、研究、定式和引擎。
 - 新安装后会先显示欢迎页面，并在说明用途之后才请求通知权限。
+
+## 对局
+- 开局规则新增塔拉山口-10，可与引擎对局，也可两人共用一部手机对局。
 
 ## 复盘与记录
 - 完成的复盘会保存在手机上，可在复盘页面的「历史复盘」中再次打开。

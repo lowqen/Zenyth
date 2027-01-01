@@ -304,4 +304,10 @@ class SettingsCodecTest {
         val MAIN_TEXT = MAIN_LINES.joinToString(separator = "\n", postfix = "\n")
         val DEV_TEXT = DEV_LINES.joinToString(separator = "\n", postfix = "\n")
     }
+
+    @Test
+    fun theDesktopFileNeverCarriesRuleSeven() {
+        val line = SettingsCodec.render(AppSettings(rule = 7), SettingsFile.MAIN).lines()[2]
+        assertThat(line).startsWith("2\t")
+    }
 }

@@ -34,6 +34,7 @@ import dev.gomoku.zenyth.core.model.ReviewProgress
 import dev.gomoku.zenyth.core.model.ShareCard
 import dev.gomoku.zenyth.core.model.StoneColor
 import dev.gomoku.zenyth.core.model.Swap2Choice
+import dev.gomoku.zenyth.core.model.T10Choice
 import dev.gomoku.zenyth.core.model.TapResult
 import dev.gomoku.zenyth.core.model.ToolsState
 import dev.gomoku.zenyth.data.board.BoardImageIo
@@ -601,6 +602,7 @@ class BoardViewModel @Inject constructor(
     fun onResign() = inGame { game.resign() }
     fun onSwapAnswer(yes: Boolean) = inGame { game.answerSwap(yes) }
     fun onSwap2Answer(choice: Swap2Choice) = inGame { game.answerSwap2(choice) }
+    fun onT10(choice: T10Choice) = inGame { game.answerT10(choice) }
     fun onFifthCount(count: Int) = inGame { game.answerFifthCount(count) }
     fun onDismissPrompt() = game.dismissPrompt()
 

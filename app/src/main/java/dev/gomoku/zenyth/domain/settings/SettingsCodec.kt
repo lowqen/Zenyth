@@ -22,7 +22,7 @@ object SettingsCodec {
 
     /** The full text of one desktop settings file, newline-terminated. */
     fun render(settings: AppSettings, file: SettingsFile): String =
-        DesktopSettings.of(file).joinToString(separator = "\n", postfix = "\n") { it.render(settings) }
+        DesktopSettings.of(file).joinToString(separator = "\n", postfix = "\n") { it.render(settings.forDesktop()) }
 
     /**
      * Apply one desktop settings file onto [base]. Unknown/short input keeps the
