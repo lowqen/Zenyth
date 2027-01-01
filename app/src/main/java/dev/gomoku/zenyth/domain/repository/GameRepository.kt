@@ -6,6 +6,7 @@ import dev.gomoku.zenyth.core.model.GameState
 import dev.gomoku.zenyth.core.model.Move
 import dev.gomoku.zenyth.core.model.Position
 import dev.gomoku.zenyth.core.model.Swap2Choice
+import dev.gomoku.zenyth.core.model.T10Choice
 import dev.gomoku.zenyth.core.model.TapResult
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -67,6 +68,9 @@ interface GameRepository {
 
     /** How many fifth moves to offer (Soosorv `move5N`). */
     suspend fun answerFifthCount(count: Int)
+
+    /** The player's answer to the Taraguchi-10 question on screen. */
+    suspend fun answerT10(choice: T10Choice) = Unit
 
     suspend fun offerDraw()
     suspend fun resign()

@@ -20,9 +20,17 @@ import dev.gomoku.zenyth.core.model.Position
 import dev.gomoku.zenyth.core.model.Referee
 import dev.gomoku.zenyth.core.model.StoneColor
 import dev.gomoku.zenyth.core.model.Swap2Choice
+import dev.gomoku.zenyth.core.model.T10Choice
+import dev.gomoku.zenyth.core.model.T10State
+import dev.gomoku.zenyth.core.model.T10Step
 import dev.gomoku.zenyth.core.model.TapResult
+import dev.gomoku.zenyth.core.model.Taraguchi10
+import dev.gomoku.zenyth.core.model.t10Ask
+import dev.gomoku.zenyth.core.model.t10EngineDue
+import dev.gomoku.zenyth.core.model.t10Step
 import dev.gomoku.zenyth.domain.engine.EngineCommand
 import dev.gomoku.zenyth.domain.engine.EngineResponse
+import dev.gomoku.zenyth.domain.engine.Taraguchi10Player
 import dev.gomoku.zenyth.domain.repository.EngineRepository
 import dev.gomoku.zenyth.domain.repository.GameRepository
 import dev.gomoku.zenyth.domain.repository.SettingsRepository
@@ -31,6 +39,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -59,6 +68,7 @@ class GameRepositoryImpl @Inject constructor(
     private val settingsRepository: SettingsRepository,
     @IoDispatcher io: CoroutineDispatcher,
     private val sessions: BoardSessionStore = BoardSessionStore.NONE,
+    private val openingLines: OpeningLines = OpeningLines.NONE,
 ) : GameRepository {
 
     private val scope = CoroutineScope(SupervisorJob() + io)
@@ -175,6 +185,8 @@ class GameRepositoryImpl @Inject constructor(
         // is decided (main.c:2663 / 2676).
         if (s.thinking) return TapResult.Rejected(tr("엔진이 생각 중입니다", "The engine is thinking", "引擎正在思考"))
         if (s.over) return TapResult.Rejected(tr("대국이 끝났습니다 — 무르거나 새 대국을 시작하세요", "The game is over — undo or start a new game", "对局已结束，请悔棋或开始新对局"))
+
+        t10Tap(cell)?.let { return it }
 
         val occupied = pos.moves.contains(cell)
 
@@ -340,6 +352,10 @@ class GameRepositoryImpl @Inject constructor(
         if (s.thinking) return TapResult.Rejected(tr("이미 생각 중입니다", "Already thinking", "已在思考中"))
         if (s.over) return TapResult.Rejected(tr("대국이 끝났습니다", "The game is over", "对局已结束"))
         if (!engine.state.value.isLive) return TapResult.Rejected(tr("엔진에 연결되지 않았습니다", "Not connected to the engine", "未连接引擎"))
+        if (s.t10EngineDue(_position.value.moves.size)) {
+            t10Advance()
+            return TapResult.Placed
+        }
         if (!engineOnMove(s, _position.value)) {
             return TapResult.Rejected(tr("지금은 컴퓨터 차례가 아닙니다", "It is not the computer's turn", "现在不是计算机的回合"))
         }
@@ -410,6 +426,11 @@ class GameRepositoryImpl @Inject constructor(
     private var lastTurnWasSingle = false
 
     private suspend fun onResponse(response: EngineResponse) {
+        // The end of an evaluation is not a move of the game.
+        if (t10Reads > 0 && (response is EngineResponse.BestMove || response is EngineResponse.Error)) {
+            t10Reads--
+            return
+        }
         when (response) {
             // `TURN x,y` on a board the engine no longer shares with us is refused
             // ("Coord is not valid or empty") and no move ever comes: the game
@@ -626,7 +647,191 @@ class GameRepositoryImpl @Inject constructor(
         )
     }
 
+    // ---- Taraguchi-10 -------------------------------------------------------
+
+    /** The engine is working on its part of the negotiation. */
+    private var t10Job: Job? = null
+
+    /** Evaluations whose final answer [onResponse] has still to let pass. */
+    @Volatile
+    private var t10Reads = 0
+
+    /** Set by tests, which want the same choices every time. */
+    internal var random: Random = Random.Default
+
+    /** A tap while the opening is negotiated; null once the game is an ordinary one. */
+    private suspend fun t10Tap(cell: Move): TapResult? {
+        val s = _state.value
+        val pos = _position.value
+        val n = pos.moves.size
+        if (s.opening != OpeningProtocol.TARAGUCHI10 || n > Taraguchi10.LAST_PLY) return null
+        if (s.t10EngineDue(n)) {
+            if (!engine.state.value.isLive) return TapResult.Rejected(tr("엔진에 연결되지 않았습니다", "Not connected to the engine", "未连接引擎"))
+            t10Advance()
+            return TapResult.Ignored
+        }
+        return when (s.t10.pending(n)) {
+            is T10Step.Swap -> TapResult.Rejected(tr("판 아래에서 교환할지 먼저 고르세요", "Choose under the board whether to swap first", "请先在棋盘下方选择是否交换"))
+            T10Step.Choice -> TapResult.Rejected(tr("판 아래에서 5수를 정하는 방법을 먼저 고르세요", "Choose under the board how move 5 is decided first", "请先在棋盘下方选择第5手的方式"))
+            T10Step.Offer -> t10Draft(cell)
+            T10Step.Pick -> {
+                if (cell !in s.t10.offers) return TapResult.Rejected(tr("번호가 붙은 후보 중 하나를 고르세요", "Pick one of the numbered points", "请从带编号的候选点中选择一个"))
+                t10Play(cell)
+            }
+            null -> when {
+                n == Taraguchi10.LAST_PLY -> null
+                cell in pos.moves -> TapResult.Ignored
+                !Taraguchi10.inZone(cell, n + 1, pos.size) -> TapResult.Rejected(
+                    if (n == 0) {
+                        tr("첫 수는 천원에 둡니다", "Move 1 goes on the centre", "第1手必须下在天元")
+                    } else {
+                        val side = 2 * n + 1
+                        tr("${n + 1}수는 가운데 $side×$side 안에 둡니다", "Move ${n + 1} goes inside the central $side×$side", "第${n + 1}手必须下在中央 $side×$side 内")
+                    },
+                )
+                else -> t10Play(cell)
+            }
+        }
+    }
+
+    private suspend fun t10Play(cell: Move): TapResult {
+        addIncrement(ClockSide.HUMAN)
+        _state.update { it.copy(needsRestart = true, t10 = it.t10.copy(note = null)) }
+        place(cell)
+        t10Advance()
+        return TapResult.Placed
+    }
+
+    /** Puts a fifth-move candidate down, or takes it back. */
+    private fun t10Draft(cell: Move): TapResult {
+        val four = _position.value.moves
+        val draft = _state.value.t10.draft
+        val next = when {
+            cell in four -> return TapResult.Ignored
+            cell in draft -> draft - cell
+            draft.size >= Taraguchi10.OFFERS -> return TapResult.Rejected(tr("후보 열 개를 다 골랐습니다", "All ten candidates are down", "十个候选点已选满"))
+            !Taraguchi10.offerAllowed(four, draft, cell, _position.value.size) ->
+                return TapResult.Rejected(tr("이미 고른 후보와 대칭인 자리입니다", "That point mirrors a candidate already down", "该点与已选候选点对称"))
+            else -> draft + cell
+        }
+        _state.update { it.copy(t10 = it.t10.copy(draft = next)) }
+        return TapResult.Ignored
+    }
+
+    override suspend fun answerT10(choice: T10Choice) {
+        val s = _state.value
+        val step = s.t10Ask(_position.value.moves.size) ?: return
+        when (step) {
+            is T10Step.Swap -> when (choice) {
+                T10Choice.SWAP -> t10Settle(step, swap = true, byEngine = false)
+                T10Choice.KEEP -> t10Settle(step, swap = false, byEngine = false)
+                else -> return
+            }
+            T10Step.Choice -> when (choice) {
+                T10Choice.SWAP -> t10Settle(step, swap = true, byEngine = false)
+                T10Choice.ONE -> t10Settle(step, swap = false, byEngine = false)
+                T10Choice.TEN -> t10Settle(step, swap = false, byEngine = false, option = 2)
+                else -> return
+            }
+            T10Step.Offer -> {
+                if (choice != T10Choice.OFFER || s.t10.draft.size < Taraguchi10.OFFERS) return
+                _state.update { it.copy(t10 = it.t10.copy(offers = it.t10.draft, draft = emptyList(), note = null)) }
+            }
+            T10Step.Pick -> return
+        }
+        addIncrement(ClockSide.HUMAN)
+        t10Advance()
+    }
+
+    /** Records a decision, hands the colours over if it was a swap, and says so. */
+    private suspend fun t10Settle(step: T10Step, swap: Boolean, byEngine: Boolean, option: Int = 1) {
+        if (swap && (_state.value.computerSide == ComputerSide.BLACK || _state.value.computerSide == ComputerSide.WHITE)) {
+            applySwapSides()
+        }
+        val side = _state.value.computerSide.label
+        val note = when {
+            swap && byEngine -> tr("$side · 컴퓨터가 색을 바꿨습니다", "$side · the computer swapped", "$side · 计算机交换了执子")
+            swap -> tr("$side · 색을 바꿨습니다", "$side · swapped", "$side · 已交换执子")
+            !byEngine -> null
+            option == 2 -> tr("컴퓨터가 5수 후보 열 개를 냅니다", "The computer offers ten fifth moves", "计算机提供十个第5手候选点")
+            else -> tr("컴퓨터가 색을 그대로 둡니다", "The computer keeps the colours", "计算机选择不交换")
+        }
+        _state.update {
+            it.copy(
+                needsRestart = true,
+                t10 = when (step) {
+                    is T10Step.Swap -> it.t10.copy(decided = step.after, note = note)
+                    else -> it.t10.copy(decided = 4, option = option, note = note)
+                },
+            )
+        }
+        note?.let(::log)
+    }
+
+    /** Lets the engine do whatever the negotiation wants of it next, up to the player's turn. */
+    private suspend fun t10Advance() {
+        val s = _state.value
+        val pos = _position.value
+        if (s.opening != OpeningProtocol.TARAGUCHI10 || s.over || s.thinking || !engine.state.value.isLive) return
+        if (!s.t10EngineDue(pos.moves.size)) {
+            if (s.t10Step(pos.moves.size) == null && pos.moves.size >= Taraguchi10.LAST_PLY && engineOnMove(s, pos)) {
+                engineTurn(pushWholeBoard = true)
+            }
+            return
+        }
+        lastTurnWasSingle = false
+        _state.update { it.copy(thinking = true, needsRestart = true, clock = it.clock.start(ClockSide.COMPUTER)) }
+        t10Job = scope.launch {
+            val player = Taraguchi10Player(openingLines.fifthMoves(), pos.size, random) { moves, lines, nodes ->
+                t10Reads++
+                val read = engine.evaluate(pos.copy(moves = moves), lines, nodes)
+                // No final answer came, so none is left to let pass.
+                if (read == null) t10Reads = 0
+                read?.pvs?.sortedBy { it.index }
+            }
+            while (_state.value.t10EngineDue(_position.value.moves.size) && engine.state.value.isLive) {
+                // Two steps in a row (a swap, then a stone) should be seen as two.
+                delay(T10_PACE_MS)
+                t10EngineStep(player)
+            }
+            t10Job = null
+            addIncrement(ClockSide.COMPUTER)
+            _state.update { it.copy(thinking = false, clock = it.clock.start(ClockSide.HUMAN)) }
+            if (!_state.value.t10EngineDue(_position.value.moves.size)) t10Advance()
+        }
+    }
+
+    private suspend fun t10EngineStep(player: Taraguchi10Player) {
+        val moves = _position.value.moves
+        when (val step = _state.value.t10.pending(moves.size)) {
+            is T10Step.Swap -> t10Settle(step, player.wantsSwap(moves), byEngine = true)
+            T10Step.Choice -> if (player.wantsSwap(moves)) {
+                t10Settle(step, swap = true, byEngine = true)
+            } else {
+                t10Settle(step, swap = false, byEngine = true, option = if (player.offersTen()) 2 else 1)
+            }
+            T10Step.Offer -> {
+                val offers = player.offers(moves)
+                _state.update { it.copy(t10 = it.t10.copy(offers = offers)) }
+            }
+            T10Step.Pick -> place(player.pick(moves, _state.value.t10.offers))
+            null -> place(
+                if (moves.isEmpty()) (_position.value.size / 2).let { Move(it, it) } else player.zoneMove(moves),
+            )
+        }
+    }
+
+    /** The board is about to change under the engine's part of the negotiation: drop it. */
+    private suspend fun t10Abandon() {
+        val job = t10Job ?: return
+        job.cancelAndJoin()
+        t10Job = null
+        t10Reads = 0
+        _state.update { it.copy(thinking = false, clock = it.clock.start(ClockSide.HUMAN)) }
+    }
+
     override suspend fun offerDraw() {
+        t10Abandon()
         engine.send(EngineCommand.YxDraw)
         _state.update {
             it.copy(
@@ -639,6 +844,7 @@ class GameRepositoryImpl @Inject constructor(
     }
 
     override suspend fun resign() {
+        t10Abandon()
         val loser = _position.value.sideToMove
         engine.send(EngineCommand.YxResign)
         _state.update {
@@ -662,6 +868,7 @@ class GameRepositoryImpl @Inject constructor(
     // ---- game / navigation --------------------------------------------------
 
     override suspend fun newGame(resetClock: Boolean) {
+        t10Abandon()
         val s = settings
         _position.value = Position(size = s.boardSize)
         _future.value = emptyList()
@@ -677,6 +884,9 @@ class GameRepositoryImpl @Inject constructor(
                 thinking = false,
                 result = null,
                 prompt = null,
+                // The rule may have been changed a moment ago, ahead of [onSettings].
+                opening = if (currentMode == BoardMode.GAME) s.opening else it.opening,
+                t10 = T10State(),
                 clock = clock,
                 needsRestart = true,
                 swapDone = false,
@@ -706,6 +916,7 @@ class GameRepositoryImpl @Inject constructor(
                 _state.update { it.copy(thinking = true, clock = it.clock.start(ClockSide.COMPUTER)) }
                 engine.send(EngineCommand.YxSoosorvStep(1))
             }
+            OpeningProtocol.TARAGUCHI10 -> t10Advance()
             else -> Unit
         }
     }
@@ -713,8 +924,11 @@ class GameRepositoryImpl @Inject constructor(
     override suspend fun setComputerSide(side: ComputerSide) {
         seededSide = side
         _state.update { it.copy(computerSide = side, needsRestart = true) }
-        settingsRepository.set("computerBlack", if (side.plays(StoneColor.BLACK)) "1" else "0")
-        settingsRepository.set("computerWhite", if (side.plays(StoneColor.WHITE)) "1" else "0")
+        // Both at once: between two writes the settings would name both colours or neither,
+        // and [onSettings] would take that for the user's choice.
+        settingsRepository.update {
+            it.copy(computerBlack = side.plays(StoneColor.BLACK), computerWhite = side.plays(StoneColor.WHITE))
+        }
         refreshForbidden()
     }
 
@@ -729,6 +943,7 @@ class GameRepositoryImpl @Inject constructor(
     override suspend fun toEnd() = jumpTo(Int.MAX_VALUE)
 
     override suspend fun jumpTo(index: Int) {
+        t10Abandon()
         if (_state.value.thinking) stopThinking()
         val pos = _position.value
         val (played, tail) = MoveCursor.splitAt(pos.moves + _future.value, index)
@@ -736,7 +951,7 @@ class GameRepositoryImpl @Inject constructor(
         _position.value = pos.copy(moves = played)
         _future.value = tail
         // The engine still holds the old line: its next turn gets the whole board.
-        _state.update { it.copy(needsRestart = true) }
+        _state.update { it.copy(needsRestart = true, t10 = T10State.at(played.size)) }
         afterPositionChange()
     }
 
@@ -747,6 +962,7 @@ class GameRepositoryImpl @Inject constructor(
 
     override suspend fun setMode(mode: BoardMode) {
         if (mode == currentMode) return
+        t10Abandon()
         val st = _state.value
         // Leaving the game abandons the move the engine was working on: the stop
         // is sent, and its reply finds `thinking` off and is dropped.
@@ -826,6 +1042,7 @@ class GameRepositoryImpl @Inject constructor(
                 opening = s.opening,
                 clock = GameClock.fromSettings(s),
                 result = b.result(),
+                t10 = T10State.at(b.moves().size),
             ),
             b.name,
         )
@@ -887,10 +1104,11 @@ class GameRepositoryImpl @Inject constructor(
     }
 
     override suspend fun replaceLine(moves: List<Move>) {
+        t10Abandon()
         if (_state.value.thinking) stopThinking()
         _position.value = _position.value.copy(moves = moves)
         _future.value = emptyList()
-        _state.update { it.copy(needsRestart = true) }
+        _state.update { it.copy(needsRestart = true, t10 = T10State.at(moves.size)) }
         afterPositionChange()
     }
 
@@ -948,6 +1166,8 @@ class GameRepositoryImpl @Inject constructor(
         val pos = _position.value
         val st = _state.value
         val wanted = s.showForbidden && s.isRenju && !st.thinking && !analyzing &&
+            // No forbidden point exists this early, and the query would cut into the negotiation.
+            (st.opening != OpeningProtocol.TARAGUCHI10 || pos.moves.size > Taraguchi10.LAST_PLY) &&
             pos.sideToMove == StoneColor.BLACK && !st.computerSide.plays(StoneColor.BLACK) &&
             engine.state.value.isLive
         if (!wanted) {
@@ -986,6 +1206,7 @@ class GameRepositoryImpl @Inject constructor(
         const val TICK_MS = 250L
         const val SAVE_DELAY_MS = 300L
         const val LOG_LIMIT = 30
+        const val T10_PACE_MS = 450L
         /** The desktop's N dialog accepts 1..8 and re-asks otherwise (main.c:3857). */
         const val MAX_FIFTH = 8
 

@@ -65,6 +65,7 @@ internal fun ruleLabel(rule: Int): String = when (rule) {
     4 -> tr("렌주 RIF", "Renju RIF", "连珠 RIF")
     5 -> "Soosorv-8"
     6 -> tr("스왑2", "Swap2", "两次交换")
+    7 -> tr("타라구치-10", "Taraguchi-10", "塔拉山口-10")
     else -> "?"
 }
 internal fun evalText(mate: Int?, cp: Int?): String = when {

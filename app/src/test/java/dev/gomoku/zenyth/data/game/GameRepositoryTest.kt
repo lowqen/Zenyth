@@ -20,7 +20,11 @@ import dev.gomoku.zenyth.core.model.Position
 import dev.gomoku.zenyth.core.model.SettingsFile
 import dev.gomoku.zenyth.core.model.StoneColor
 import dev.gomoku.zenyth.core.model.Swap2Choice
+import dev.gomoku.zenyth.core.model.T10Choice
+import dev.gomoku.zenyth.core.model.T10Step
 import dev.gomoku.zenyth.core.model.TapResult
+import dev.gomoku.zenyth.core.model.Taraguchi10
+import dev.gomoku.zenyth.core.model.t10Ask
 import dev.gomoku.zenyth.domain.engine.CoordMapper
 import dev.gomoku.zenyth.domain.engine.EngineCommand
 import dev.gomoku.zenyth.domain.engine.EngineResponse
@@ -43,6 +47,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.random.Random
 
 /**
  * P5 state machine, checked against the desktop's three drivers:
@@ -670,4 +675,122 @@ class GameRepositoryTest {
         assertTrue(h.engine.sent.any { it.startsWith("BOARD") })
         assertTrue(h.game.state.value.thinking)
     }
+
+    // ---- Taraguchi-10 (rule 7) ----------------------------------------------
+
+    private fun at(text: String) = Move.fromLabel(text)!!
+
+    /** Long enough for every step the engine takes in a row. */
+    private fun TestScope.settle() {
+        advanceTimeBy(5_000)
+        runCurrent()
+    }
+
+    @Test
+    fun `taraguchi between two people asks after every move`() =
+        gameTest(settings(rule = 7, black = false, white = false)) { h ->
+            assertTrue(h.game.tap(at("H9")) is TapResult.Rejected)
+            h.game.tap(h8)
+            runCurrent()
+            assertEquals(T10Step.Swap(1), h.game.state.value.t10Ask(1))
+            assertTrue(h.game.tap(i9) is TapResult.Rejected)
+            h.game.answerT10(T10Choice.SWAP)
+            // Nobody is the engine: a swap changes hands, not the setting.
+            assertEquals(ComputerSide.NONE, h.game.state.value.computerSide)
+            h.game.tap(at("H9"))
+            h.game.answerT10(T10Choice.KEEP)
+            h.game.tap(i9)
+            h.game.answerT10(T10Choice.KEEP)
+            h.game.tap(g7)
+            runCurrent()
+            assertEquals(T10Step.Choice, h.game.state.value.t10Ask(4))
+
+            h.game.answerT10(T10Choice.TEN)
+            val cells = listOf("A1", "B3", "C5", "D8", "E11", "F2", "G13", "J6", "K9", "L4").map(::at)
+            h.game.tap(cells[0])
+            h.game.tap(cells[0]) // put down and taken back
+            assertTrue(h.game.state.value.t10.draft.isEmpty())
+            cells.forEach { h.game.tap(it) }
+            assertEquals(cells, h.game.state.value.t10.draft)
+            assertTrue(h.game.tap(at("O15")) is TapResult.Rejected)
+            h.game.answerT10(T10Choice.OFFER)
+            assertEquals(T10Step.Pick, h.game.state.value.t10Ask(4))
+            assertTrue(h.game.tap(at("O15")) is TapResult.Rejected)
+            h.game.tap(cells[3])
+            runCurrent()
+            assertEquals("D8", h.labels().last())
+            assertNull(h.game.state.value.t10Ask(5))
+            // Move 6 is an ordinary move.
+            assertEquals(TapResult.Placed, h.game.tap(at("O15")))
+            assertTrue(h.engine.sent.none { it.startsWith("BOARD") })
+        }
+
+    @Test
+    fun `taraguchi with the engine reaches move six on legal squares`() {
+        for (seed in 0 until 12) for (engineBlack in listOf(true, false)) {
+            gameTest(settings(rule = 7, black = engineBlack, white = !engineBlack)) { h ->
+                h.game.random = Random(seed)
+                h.game.newGame(resetClock = true)
+                settle()
+                var guard = 0
+                while (h.game.position.value.moves.size < 5 && guard++ < 40) {
+                    val n = h.game.position.value.moves.size
+                    val s = h.game.state.value
+                    assertTrue("stuck at $n", !s.thinking)
+                    when (s.t10Ask(n)) {
+                        is T10Step.Swap -> h.game.answerT10(if (seed % 2 == 0) T10Choice.KEEP else T10Choice.SWAP)
+                        T10Step.Choice -> h.game.answerT10(T10Choice.ONE)
+                        T10Step.Pick -> h.game.tap(s.t10.offers.first())
+                        T10Step.Offer -> error("one fifth move was chosen")
+                        null -> h.game.tap(Taraguchi10.zoneCells(h.game.position.value.moves, n + 1, 15).first())
+                    }
+                    settle()
+                }
+                val moves = h.game.position.value.moves
+                assertEquals(5, moves.size)
+                moves.take(4).forEachIndexed { i, m -> assertTrue(Taraguchi10.inZone(m, i + 1, 15)) }
+                if (h.game.state.value.t10Ask(5) != null) {
+                    h.game.answerT10(T10Choice.KEEP)
+                    settle()
+                }
+                // Move 6 is White's; if that is the engine it has been asked for it.
+                assertEquals(
+                    h.game.state.value.computerSide == ComputerSide.WHITE,
+                    h.game.state.value.thinking,
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `a swap hands the engine the other colour`() =
+        gameTest(settings(rule = 7, black = true, white = false)) { h ->
+            h.game.newGame(resetClock = true)
+            settle()
+            assertEquals(listOf("H8"), h.labels())
+            assertEquals(T10Step.Swap(1), h.game.state.value.t10Ask(1))
+            h.game.answerT10(T10Choice.SWAP)
+            assertEquals(ComputerSide.WHITE, h.game.state.value.computerSide)
+            settle()
+            // The engine holds White now, so the second stone is its own.
+            assertEquals(2, h.labels().size)
+        }
+
+    @Test
+    fun `undo and a new game drop the engine's step`() =
+        gameTest(settings(rule = 7, black = false, white = true)) { h ->
+            h.game.tap(h8)
+            runCurrent()
+            assertTrue(h.game.state.value.thinking)
+            h.game.newGame(resetClock = true)
+            settle()
+            assertTrue(h.labels().isEmpty())
+            assertTrue(!h.game.state.value.thinking)
+            h.game.tap(h8)
+            runCurrent()
+            h.game.undo()
+            settle()
+            assertTrue(h.labels().isEmpty())
+            assertEquals(0, h.game.state.value.t10.decided)
+        }
 }

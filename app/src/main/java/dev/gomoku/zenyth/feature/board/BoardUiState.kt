@@ -79,7 +79,7 @@ data class BoardUiState(
     val sideToMove: StoneColor = StoneColor.BLACK,
     val showForbidden: Boolean = true,
     val isRenju: Boolean = true,
-    /** settings.txt line 3 as stored: 0 freestyle … 6 swap-2. */
+    /** settings.txt line 3 as stored: 0 freestyle … 7 Taraguchi-10. */
     val rule: Int = 2,
     /** settings.txt line 28 — the desktop hides the clock widget when off. */
     val showClock: Boolean = true,

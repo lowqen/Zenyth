@@ -1,5 +1,10 @@
 package dev.gomoku.zenyth.core.designsystem
 
+import dev.gomoku.zenyth.feature.board.T10AskStrip
+import dev.gomoku.zenyth.core.model.T10Step
+import dev.gomoku.zenyth.core.model.T10State
+import dev.gomoku.zenyth.core.designsystem.component.BoardMarkColors
+import dev.gomoku.zenyth.core.designsystem.component.BoardMark
 import dev.gomoku.zenyth.core.designsystem.component.WavyProgress
 import dev.gomoku.zenyth.core.designsystem.component.OutlinedButton
 import dev.gomoku.zenyth.core.designsystem.component.FilledTonalButton
@@ -529,6 +534,28 @@ class DesignSystemScreenshotTest(private val variant: Variant) {
             onEngineMove = {},
             onNote = {},
         )
+    }
+
+    /** The Taraguchi-10 questions in the summary line's place, and the zone and offers on the board. */
+    @Test
+    fun taraguchi10() = shot("taraguchi10") {
+        listOf(T10Step.Swap(3), T10Step.Choice, T10Step.Offer, T10Step.Pick).forEach {
+            T10AskStrip(it, T10State(), onAnswer = {})
+        }
+        if (variant.fontScale == 1f) {
+            GomokuBoard(
+                render = sampleRender.copy(
+                    tags = emptyMap(),
+                    bestMark = null,
+                    zone = 4,
+                    marks = mapOf(
+                        Move(1, 1) to BoardMark("1", BoardMarkColors.Good),
+                        Move(13, 1) to BoardMark("10", BoardMarkColors.Good),
+                    ),
+                ),
+                modifier = Modifier.width(396.dp),
+            )
+        }
     }
 
     /**

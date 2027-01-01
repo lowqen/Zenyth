@@ -113,7 +113,7 @@ object DesktopSettings {
                     ChoiceOption(0, tr("프리스타일 오목", "Freestyle Gomoku", "无禁手")), ChoiceOption(1, tr("표준 오목", "Standard Gomoku", "无禁手(六不赢)")),
                     ChoiceOption(2, tr("자유 렌주", "Free Renju", "有禁手")), ChoiceOption(3, tr("첫 수 이후 교환", "Swap After First Move", "一手交换")),
                     ChoiceOption(4, tr("RIF 오프닝 규칙", "RIF Opening Rule", "RIF规则")), ChoiceOption(5, tr("Soosorv-8 오프닝 규칙", "Soosorv-8 Opening Rule", "索索夫-8规则")),
-                    ChoiceOption(6, tr("스왑2", "Swap2", "两次交换")),
+                    ChoiceOption(6, tr("스왑2", "Swap2", "两次交换")), ChoiceOption(7, tr("타라구치-10 (이 앱만)", "Taraguchi-10 (this app only)", "塔拉山口-10(仅本应用)")),
                 ),
             ),
             engineKey = "rule",

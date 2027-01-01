@@ -30,10 +30,12 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.gomoku.zenyth.core.i18n.tr
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.awaitClose
@@ -50,9 +52,11 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -610,6 +614,41 @@ class EngineRepositoryImpl @Inject constructor(
             ?: emptyList<Move>().also { deferred.cancel() }
     }
 
+    override suspend fun evaluate(position: Position, lines: Int, nodes: Long): AnalysisSnapshot? =
+        searchLock.withLock {
+            // An analysis still tidying up finds itself superseded and leaves the level to this.
+            analysisGen++
+            awaitIdle()
+            val aggregator = SearchAggregator(position.sideToMove)
+            var last: AnalysisSnapshot? = null
+            try {
+                coroutineScope {
+                    val end = async(start = CoroutineStart.UNDISPATCHED) {
+                        responses.onEach { r -> aggregator.consume(r)?.let { last = it } }
+                            .first { it is EngineResponse.BestMove || it is EngineResponse.Error }
+                    }
+                    dispatch(EngineCommand.YxBoard(position.placements()))
+                    analysisLimits(EVALUATE_MS, position.size).forEach { (k, v) ->
+                        dispatch(EngineCommand.Info(k, if (k == "max_node") nodes.toString() else v))
+                    }
+                    dispatch(EngineCommand.YxNbest(lines.coerceAtLeast(1)))
+                    connection.markThinking()
+                    val answer = withTimeoutOrNull(EVALUATE_MS * 2) { end.await() }
+                    end.cancel()
+                    last.takeIf { answer is EngineResponse.BestMove }
+                }
+            } finally {
+                withContext(NonCancellable) {
+                    runCatching {
+                        awaitIdle()
+                        settingsRepository.settings.value.toEngineParams().levelPairs()
+                            .forEach { (k, v) -> dispatch(EngineCommand.Info(k, v)) }
+                    }
+                    connection.markSettled()
+                }
+            }
+        }
+
     /**
      * Balance search. The desktop does exactly three things (main.c:10862):
      * push the board, mark itself as thinking, send `yxbalanceone|two <bias>`.
@@ -690,6 +729,9 @@ class EngineRepositoryImpl @Inject constructor(
         const val TEMPLATE_DB_URL = "rapfi.db"
         const val FORBID_TIMEOUT_MS = 3_000L
         const val STOP_WAIT_MS = 3_000L
+
+        /** An [evaluate] is bounded by its nodes; this is for a phone too slow to read them. */
+        const val EVALUATE_MS = 5_000L
         const val UNLIMITED_TURN_MS = 2_000_000L
         const val UNLIMITED_MATCH_MS = 100_000_000L
 

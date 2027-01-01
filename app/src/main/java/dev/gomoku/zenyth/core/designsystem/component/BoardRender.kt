@@ -54,6 +54,8 @@ data class BoardRender(
     val blocked: Set<Move> = emptySet(),
     /** Short text marks on empty points: opening grades, joseki symbols. */
     val marks: Map<Move, BoardMark> = emptyMap(),
+    /** Half the side of the central square the next move must land in (Taraguchi-10); 0 is the centre point. */
+    val zone: Int? = null,
     /** 흑 5수 유불리 shapes on empty points (the opening explorer's next moves). */
     val gradeMarks: Map<Move, dev.gomoku.zenyth.core.model.OpeningEval.Grade> = emptyMap(),
     /**

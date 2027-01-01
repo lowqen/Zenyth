@@ -142,6 +142,8 @@ class GameProtocolTest {
             Triple(4, 2, OpeningProtocol.RIF),
             Triple(5, 2, OpeningProtocol.SOOSORV),
             Triple(6, 1, OpeningProtocol.SWAP2),
+            // This app only; the PC stops at 6.
+            Triple(7, 2, OpeningProtocol.TARAGUCHI10),
         )
         for ((rule, engineRule, opening) in expected) {
             val settings = AppSettings(rule = rule)

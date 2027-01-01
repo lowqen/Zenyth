@@ -213,3 +213,17 @@ Mornye 의 처음 설정 · 둘러보기를 기준으로 했지만 11화면은 �
   코스 한 장. 줄임 움직임으로 찍는다(stagger 가 중간에 잡히지 않게).
 - **하지 않은 것.** 커리큘럼 글의 중국어(배포본에 `zh` 없음 — 영어로 물러남, 새 화면 글은 `tr(ko, en, zh)`), schema 2 ·
   코스 상한(100), 관리자 «커리큘럼 편집».
+
+---
+
+## §9. 타라구치-10 — Zenyth Web 이식 (2027-01-01)
+
+- **규칙 7.** PC 에는 없는 번호다. PC 설정 파일로 내보낼 때는 자유 렌주(2)로 쓴다(`AppSettings.forDesktop`).
+- **규칙.** `core/model/Taraguchi10.kt` = 웹 `core/bots/taraguchi.ts`. 협상 상태는 `GameState.t10`, 다음에 정할 것은
+  `T10State.pending(n)` 하나가 말한다. 무르기 · 불러온 판 · 다시 연 판은 `T10State.at(n)` — 그 수까지의 교환은 끝난 것으로
+  보고, 4수 뒤의 선택만 다시 묻는다.
+- **엔진의 결정.** Rapfi 에는 이 협상 명령이 없다. `Taraguchi10Player` 가 짧은 평가 탐색(`EngineRepository.evaluate`, 1만
+  노드 · 길어야 5초)과 흑 5수 유불리 표로 정한다 = 웹 `opening-bot.ts`. 답이 없어도 규칙에 맞는 수를 둔다.
+- **BestMove 를 거르는 까닭.** 평가가 끝날 때 오는 BestMove 는 대국의 수가 아니다. `GameRepositoryImpl.t10Reads` 가 센다.
+- **묻는 자리.** 창은 판을 가리므로 판 아래 요약 줄 자리에서 묻는다(`Taraguchi10Strip.kt`).
+- **둘이서 둘 때.** 컴퓨터가 두는 색이 없으면 교환은 사람끼리 자리를 바꾸는 것이라 설정은 그대로다.

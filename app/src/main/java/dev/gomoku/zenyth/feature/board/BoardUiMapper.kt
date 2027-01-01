@@ -1,5 +1,7 @@
 package dev.gomoku.zenyth.feature.board
 
+import dev.gomoku.zenyth.core.designsystem.component.BoardMark
+import dev.gomoku.zenyth.core.designsystem.component.BoardMarkColors
 import dev.gomoku.zenyth.core.designsystem.component.BoardRender
 import dev.gomoku.zenyth.core.designsystem.component.DbLabel
 import dev.gomoku.zenyth.core.designsystem.component.ReviewFocus
@@ -15,6 +17,7 @@ import dev.gomoku.zenyth.core.model.DbCell
 import dev.gomoku.zenyth.core.model.FontSpec
 import dev.gomoku.zenyth.core.model.FunctionScripts
 import dev.gomoku.zenyth.core.model.GameReport
+import dev.gomoku.zenyth.core.model.GameState
 import dev.gomoku.zenyth.core.model.GradingPreset
 import dev.gomoku.zenyth.core.model.Move
 import dev.gomoku.zenyth.core.model.MoveGrader
@@ -27,6 +30,9 @@ import dev.gomoku.zenyth.core.model.PositionRecord
 import dev.gomoku.zenyth.core.model.ProvePhase
 import dev.gomoku.zenyth.core.model.ReviewProgress
 import dev.gomoku.zenyth.core.model.StoneColor
+import dev.gomoku.zenyth.core.model.T10Step
+import dev.gomoku.zenyth.core.model.t10Step
+import dev.gomoku.zenyth.core.model.t10Zone
 import dev.gomoku.zenyth.feature.board.BoardViewModel.Panel
 import dev.gomoku.zenyth.feature.board.BoardViewModel.Read
 import kotlinx.coroutines.flow.map
@@ -275,10 +281,20 @@ internal class BoardUiMapper(private val liveRecords: () -> List<PositionRecord>
             prove = panel.prove.takeIf { it.active },
             review = review,
             blocked = panel.blocked,
+            zone = panel.game.t10Zone(pos.moves.size),
+            marks = t10Marks(panel.game, pos.moves.size),
             showNumbers = config.showNumber,
             textScale = fromSettings(config).textScale,
             palette = fromSettings(config).palette,
         )
+    }
+
+    /** The fifth-move candidates of Taraguchi-10, numbered. */
+    private fun t10Marks(game: GameState, n: Int): Map<Move, BoardMark> {
+        val step = game.t10Step(n)
+        if (step != T10Step.Offer && step != T10Step.Pick) return emptyMap()
+        val cells = if (step == T10Step.Offer) game.t10.draft else game.t10.offers
+        return cells.withIndex().associate { (i, m) -> m to BoardMark("${i + 1}", BoardMarkColors.Good) }
     }
 
     /**

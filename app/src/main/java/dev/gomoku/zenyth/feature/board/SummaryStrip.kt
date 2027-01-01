@@ -26,6 +26,9 @@ import dev.gomoku.zenyth.core.designsystem.component.engineWord
 import dev.gomoku.zenyth.core.designsystem.theme.ZenythTheme
 import dev.gomoku.zenyth.core.designsystem.theme.tabular
 import dev.gomoku.zenyth.core.i18n.tr
+import dev.gomoku.zenyth.core.model.T10Choice
+import dev.gomoku.zenyth.core.model.Taraguchi10
+import dev.gomoku.zenyth.core.model.t10Ask
 
 /** Height of [SummaryStrip]: the part of the sheet that is always showing. */
 internal val SummaryHeight = 64.dp
@@ -42,9 +45,12 @@ internal val SummaryHeight = 64.dp
  * Game: the result, or whose move it is and who is playing whom.
  */
 @Composable
-internal fun SummaryStrip(ui: SummaryUi, modifier: Modifier = Modifier) {
+internal fun SummaryStrip(ui: SummaryUi, modifier: Modifier = Modifier, onT10: (T10Choice) -> Unit = {}) {
     // The strip is the sheet's 64dp peek: its text grows to 1.3 and no further.
-    CappedFontScale(1.3f) { SummaryStripBody(ui, modifier) }
+    CappedFontScale(1.3f) {
+        val ask = if (ui.analysisTab) null else ui.game.t10Ask(ui.moveCount)
+        if (ask != null) T10AskStrip(ask, ui.game.t10, onT10, modifier) else SummaryStripBody(ui, modifier)
+    }
 }
 // The same card from the whole state — for callers that have nothing else,
 // the screenshot tests among them. The screen hands it the slice.
@@ -82,7 +88,7 @@ private fun SummaryStripBody(ui: SummaryUi, modifier: Modifier) {
                     )
                 }
                 PillBadge(
-                    ui.game.computerSide.label + " · " + tr("${ui.moveCount}수", "move ${ui.moveCount}", "第${ui.moveCount}手") +
+                    (ui.game.t10.note?.takeIf { ui.moveCount <= Taraguchi10.LAST_PLY } ?: ui.game.computerSide.label) + " · " + tr("${ui.moveCount}수", "move ${ui.moveCount}", "第${ui.moveCount}手") +
                         (if (!ui.connection.isLive) " · $word" else ""),
                 )
             }
