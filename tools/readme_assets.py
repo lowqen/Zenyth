@@ -168,11 +168,14 @@ def showcase(theme):
         sky = name == "setup_welcome"
         im = Image.open(os.path.join(SHOTS, f"{name}_100.png" if sky else f"{name}_{theme}_100.png")).convert("RGB")
         bg = im.getpixel((2, 2))
+        if sky:                      # a scene to the edges: shorten the bare sky above the button
+            cut = im.height - round(ph * im.width / pw)
+            lower = im.crop((0, 1330 + cut, im.width, im.height))
+            im.paste(lower, (0, 1330))
+            im = im.crop((0, 0, im.width, im.height - cut))
         s = min(pw / im.width, ph / im.height)
         im = im.resize((round(im.width * s), round(im.height * s)), Image.LANCZOS)
         canvas = Image.new("RGB", (pw, ph), bg)
-        if sky:                      # a gradient: carry its edge outwards
-            canvas.paste(im.crop((0, 0, 1, im.height)).resize((pw, im.height)), (0, 0))
         canvas.paste(im, ((pw - im.width) // 2, 0))
         frames.append(canvas)
     scale = 0.5
