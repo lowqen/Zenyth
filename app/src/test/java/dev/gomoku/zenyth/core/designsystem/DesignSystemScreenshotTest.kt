@@ -1,5 +1,6 @@
 package dev.gomoku.zenyth.core.designsystem
 
+import dev.gomoku.zenyth.BuildConfig
 import dev.gomoku.zenyth.feature.board.T10AskStrip
 import dev.gomoku.zenyth.core.model.T10Step
 import dev.gomoku.zenyth.core.model.T10State
@@ -408,7 +409,7 @@ class DesignSystemScreenshotTest(private val variant: Variant) {
             SettingsPageShot(SettingsPage.General, SettingsUiState())
         }
         shot("m7_whats_new_font200", fontScale = 2f, fileTag = null) {
-            val notes = WhatsNew.parse(java.io.File("src/main/assets/whatsnew/21.txt").readText())
+            val notes = WhatsNew.parse(java.io.File("src/main/assets/whatsnew/${BuildConfig.VERSION_CODE}.txt").readText())
             WhatsNewCard(notes.getValue(AppLanguage.KOREAN), onDismiss = {})
         }
     }
@@ -427,7 +428,7 @@ class DesignSystemScreenshotTest(private val variant: Variant) {
     /** The window shown once after an update: mark, welcome, grouped notes, the fade, the pill. */
     @Test
     fun whatsNew() = shot("whats_new") {
-        val notes = WhatsNew.parse(java.io.File("src/main/assets/whatsnew/21.txt").readText())
+        val notes = WhatsNew.parse(java.io.File("src/main/assets/whatsnew/${BuildConfig.VERSION_CODE}.txt").readText())
         WhatsNewCard(notes.getValue(AppLanguage.KOREAN), onDismiss = {})
     }
 
