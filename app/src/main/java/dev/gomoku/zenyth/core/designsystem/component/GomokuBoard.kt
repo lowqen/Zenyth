@@ -67,7 +67,9 @@ fun GomokuBoard(
     var focused by remember { mutableStateOf(false) }
     val inputMode = LocalInputModeManager.current
     val stones = render.stones
-    val at = cursor ?: stones.lastOrNull() ?: Move(n / 2, n / 2)
+    // Asked for at each key, not once a composition: a held arrow key sends
+    // several between two frames.
+    fun at(): Move = cursor ?: stones.lastOrNull() ?: Move(n / 2, n / 2)
     val keyboard = if (onTap == null) {
         Modifier
     } else {
@@ -76,11 +78,12 @@ fun GomokuBoard(
             .onKeyEvent { e ->
                 if (e.isAltPressed || e.isCtrlPressed || e.isMetaPressed) return@onKeyEvent false
                 val play = e.key == Key.Enter || e.key == Key.NumPadEnter || e.key == Key.Spacebar || e.key == Key.DirectionCenter
-                val step = if (play) null else boardCursorStep(at, e.key, n)
+                val step = if (play) null else boardCursorStep(at(), e.key, n)
                 if (!play && step == null) return@onKeyEvent false
                 if (e.type == KeyEventType.KeyDown) {
-                    cursor = step ?: at
-                    if (play) tap.value?.invoke(at)
+                    val to = step ?: at()
+                    cursor = to
+                    if (play) tap.value?.invoke(to)
                 }
                 true
             }
@@ -116,7 +119,7 @@ fun GomokuBoard(
         ) {
             drawBoard(render, skin, provePulse?.invoke() ?: render.provePulse)
             // Only for a keyboard: a finger on the board needs no cursor.
-            if (focused && inputMode.inputMode == InputMode.Keyboard) drawCursor(at, n)
+            if (focused && inputMode.inputMode == InputMode.Keyboard) drawCursor(at(), n)
         }
         if (reading) BoardReading(render, Modifier.matchParentSize(), tap, longPress)
     }
