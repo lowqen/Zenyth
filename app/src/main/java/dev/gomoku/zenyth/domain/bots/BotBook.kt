@@ -2,6 +2,7 @@ package dev.gomoku.zenyth.domain.bots
 
 import dev.gomoku.zenyth.core.model.Move
 import dev.gomoku.zenyth.core.model.PosKey
+import kotlin.math.abs
 import kotlin.math.pow
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -33,6 +34,9 @@ class BotOpenings(
     private val five = HashMap<String, Int>()
     private val four = HashMap<String, Int>()
 
+    /** Position after 1..5 moves of a line → the smallest |grade| it can still reach. */
+    private val evenness = HashMap<String, Int>()
+
     init {
         val file = Json.parseToJsonElement(humanOpenings).jsonObject
         plies = file.getValue("plies").jsonPrimitive.int
@@ -42,7 +46,9 @@ class BotOpenings(
         joseki = Json.parseToJsonElement(josekiBook).jsonObject.getValue("lines").jsonArray
             .map { line -> line.jsonArray.map { it.jsonPrimitive.int.let { k -> Move(k % SIZE, k / SIZE) } } }
         for ((line, grade) in fifthMoves) {
-            if (line.size != 5 || five.putIfAbsent(key(line), grade) != null) continue
+            if (line.size != 5) continue
+            for (n in 1..5) evenness.merge(key(line.take(n)), abs(grade), ::minOf)
+            if (five.putIfAbsent(key(line), grade) != null) continue
             four.merge(key(line.take(4)), grade, ::maxOf)
         }
     }
@@ -60,6 +66,23 @@ class BotOpenings(
         if (moves.size != 3 && (moves.size != 4 || key(moves) !in four)) return emptyList()
         val table = if (moves.size == 3) four else five
         return cells.filter { it !in moves && playable(it) && table[key(moves + it)] == 0 }
+    }
+
+    /** Black's grade of a five-stone position, −5..+5, or null when the table has none. */
+    fun grade(moves: List<Move>): Int? = if (moves.size == 5) five[key(moves)] else null
+
+    /** The graded fifth moves of a four-stone position, row by row. */
+    fun fifths(moves: List<Move>): List<Pair<Move, Int>> {
+        if (moves.size != 4 || key(moves) !in four) return emptyList()
+        return cells.mapNotNull { m -> if (m in moves) null else five[key(moves + m)]?.let { m to it } }
+    }
+
+    /** Next moves, up to the fifth, that stay on a line of the table: the ones that can end most even. */
+    fun onLine(moves: List<Move>, playable: (Move) -> Boolean): List<Move> {
+        if (moves.size !in 1..4) return emptyList()
+        val rated = cells.filter { it !in moves && playable(it) }.mapNotNull { m -> evenness[key(moves + m)]?.let { m to it } }
+        val best = rated.minOfOrNull { it.second } ?: return emptyList()
+        return rated.filter { it.second == best }.map { it.first }
     }
 
     /** The next moves of every joseki line the game is on, under any symmetry. */

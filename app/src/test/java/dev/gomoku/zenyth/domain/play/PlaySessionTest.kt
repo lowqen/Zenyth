@@ -5,6 +5,9 @@ import dev.gomoku.zenyth.core.model.Move
 import dev.gomoku.zenyth.core.model.OpeningTables
 import dev.gomoku.zenyth.core.model.Placement
 import dev.gomoku.zenyth.core.model.StoneColor
+import dev.gomoku.zenyth.core.model.T10Choice
+import dev.gomoku.zenyth.core.model.T10Step
+import dev.gomoku.zenyth.core.model.Taraguchi10
 import dev.gomoku.zenyth.domain.bots.BotCandidate
 import dev.gomoku.zenyth.domain.bots.BotCatalog
 import dev.gomoku.zenyth.domain.bots.BotOpenings
@@ -25,7 +28,7 @@ class PlaySessionTest {
 
     private fun asset(name: String) = File("src/main/assets/$name").readText()
     private val data = PlayData(
-        BotCatalog.parse(asset("bots/roster.json"), asset("bots/engine-levels.json"), asset("bots/zh.json")),
+        BotCatalog.parse(asset("bots/roster.json"), asset("bots/engine-levels.json"), asset("bots/zh.json"), asset("bots/adaptive.json")),
         BotOpenings(
             asset("bots/human-openings.json"),
             asset("bots/joseki-book.json"),
@@ -272,9 +275,9 @@ class PlaySessionTest {
         settle()
         // The bot opened at the edge, and the player decides.
         assertThat(s.game.moves).containsExactly(Move(7, 1))
-        assertThat(s.state.value.askSwap).isTrue()
+        assertThat(s.state.value.ask).isEqualTo(T10Step.Swap(1))
         assertThat(s.tap(m("H8"))).isNotNull()
-        s.answerSwap(true)
+        s.answer(T10Choice.SWAP)
         settle()
         assertThat(s.game.humanBlack).isTrue()
         assertThat(s.game.swaps).containsExactly(1)
@@ -286,7 +289,7 @@ class PlaySessionTest {
         // A centre stone is taken; the player is White now, and to move.
         assertThat(s.game.humanBlack).isFalse()
         assertThat(s.game.cells).hasSize(1)
-        assertThat(s.state.value.askSwap).isFalse()
+        assertThat(s.state.value.ask).isNull()
         assertThat(s.game.canUndo).isFalse()
     }
 
@@ -329,6 +332,133 @@ class PlaySessionTest {
         assertThat(s.state.value.hint).isNull()
     }
 
+    /** Plays the opening of Taraguchi-10 through, one [step] of the player's at a time. */
+    private fun TestScope.negotiate(s: PlaySession, choice: T10Choice, seen: MutableSet<T10Step?>) {
+        repeat(40) {
+            settle()
+            val st = s.state.value
+            val g = s.game
+            if (g.cells.size >= 7) return
+            assertThat(st.stalled).isFalse()
+            assertThat(g.humanTurn).isTrue()
+            seen += st.ask
+            when (st.ask) {
+                is T10Step.Swap -> s.answer(if (g.cells.size % 2 == 0) T10Choice.SWAP else T10Choice.KEEP)
+                T10Step.Choice -> s.answer(choice)
+                T10Step.Offer -> {
+                    s.answer(T10Choice.OFFER)
+                    assertThat(s.state.value.ask).isEqualTo(T10Step.Offer)
+                    for (c in Taraguchi10.emptyCells(g.moves, 15)) if (s.state.value.draft.size < 10) s.tap(c)
+                    val first = s.state.value.draft.first()
+                    assertThat(s.tap(first)).isNull()
+                    assertThat(s.state.value.draft).hasSize(9)
+                    assertThat(s.tap(first)).isNull()
+                    s.answer(T10Choice.OFFER)
+                }
+                T10Step.Pick -> {
+                    assertThat(s.tap(g.moves.first())).isNull()
+                    assertThat(s.tap(Taraguchi10.emptyCells(g.moves, 15).first { it.y * 15 + it.x !in g.t10!!.offers })).isNotNull()
+                    assertThat(s.tap(g.t10!!.offers.first().let { Move(it % 15, it / 15) })).isNull()
+                }
+                null -> {
+                    if (g.zone != null && g.zone!! < 7) assertThat(s.tap(m("A1"))).isNotNull()
+                    assertThat(g.canUndo && g.cells.size <= 5).isFalse()
+                    s.tap(Taraguchi10.zoneCells(g.moves, g.cells.size + 1, 15).first { it !in st.forbidden.orEmpty() })
+                }
+            }
+        }
+        error("the opening did not end")
+    }
+
+    @Test
+    fun `taraguchi-10 is negotiated to the end from either side`() = runTest {
+        val seen = HashSet<T10Step?>()
+        for (seed in 1..24) {
+            val s = session(seed)
+            val color = if (seed % 2 == 0) ColorChoice.WHITE else ColorChoice.BLACK
+            s.setSetup(PlaySetup(level = 1 + seed, opening = PlayOpening.TARAGUCHI10, color = color))
+            s.start()
+            negotiate(s, if (seed % 3 == 0) T10Choice.ONE else T10Choice.TEN, seen)
+            val g = s.game
+            assertThat(g.moves.take(5).withIndex().all { (i, c) -> g.t10!!.option == 2 && i == 4 || Taraguchi10.inZone(c, i + 1, 15) }).isTrue()
+            val first = color == ColorChoice.BLACK
+            assertThat(g.humanBlack).isEqualTo(first == (g.swaps.size % 2 == 0))
+            assertThat(store.saved.game).isEqualTo(g)
+            s.leave()
+        }
+        assertThat(seen).containsAtLeast(T10Step.Swap(1), T10Step.Swap(2), T10Step.Swap(3), T10Step.Choice, T10Step.Offer, T10Step.Swap(5))
+    }
+
+    @Test
+    fun `the player keeps one of the bot's ten`() = runTest {
+        val cells = listOf("H8", "H9", "J9", "I8").map { m(it).run { y * 15 + x } }
+        val offers = Taraguchi10.emptyCells(cells.map { Move(it % 15, it / 15) }, 15).take(10).map { it.y * 15 + it.x }
+        val setup = PlaySetup(opening = PlayOpening.TARAGUCHI10)
+        store.saved = SavedPlay(
+            setup,
+            PlayGame("a", setup, "engine-10", 1, 1, 0, humanBlack = false, cells = cells, t10 = PlayT10(4, 2, offers)),
+        )
+        val s = session()
+        assertThat(s.state.value.ask).isEqualTo(T10Step.Pick)
+        assertThat(s.tap(m("A1"))).isNotNull()
+        assertThat(s.tap(Move(offers[3] % 15, offers[3] / 15))).isNull()
+        settle()
+        // Move 5 was Black's, the bot's; the player plays move 6.
+        assertThat(s.game.cells).isEqualTo(cells + offers[3])
+        assertThat(s.game.pending).isNull()
+        assertThat(s.game.humanToMove).isTrue()
+    }
+
+    @Test
+    fun `an adaptive bot moves between levels, and the next game starts where this one pointed`() = runTest {
+        val s = session()
+        s.setSetup(PlaySetup(category = "adaptive", botId = "meari", mode = PlayMode.FRIENDLY))
+        s.start()
+        assertThat(s.game.adaptive!!.level).isEqualTo(14)
+        playOut(s, "D3", "H2", "L5")
+        assertThat(s.game.adaptive!!.path).hasSize(3)
+        val before = s.game
+        playOut(s, "M7")
+        s.undo()
+        settle()
+        assertThat(s.game.adaptive).isEqualTo(before.adaptive)
+        assertThat(s.game.talk).isEqualTo(before.talk)
+        s.resign()
+        settle()
+        val kept = store.kept.single()
+        assertThat(kept.adaptiveLevels).isEqualTo(before.adaptive!!.path)
+        assertThat(kept.nextLevel).isEqualTo(before.adaptive!!.level - 1)
+        s.start()
+        settle()
+        assertThat(s.game.adaptive!!.start).isEqualTo(kept.nextLevel)
+    }
+
+    @Test
+    fun `a bot greets, and comments on the end`() = runTest {
+        val s = session()
+        s.setSetup(PlaySetup(category = "intermediate", botId = "gorae"))
+        s.start()
+        fun lines(event: String) = data.catalog["gorae"]!!.lines.getValue(event).map { it.text }
+        assertThat(s.state.value.bubble).isIn(lines("greet"))
+        playOut(s, "D3")
+        s.resign()
+        assertThat(s.state.value.bubble).isIn(lines("win"))
+        s.leave()
+        assertThat(s.state.value.bubble).isNull()
+    }
+
+    @Test
+    fun `a blindfold game tells of a hidden stone and is recorded as one`() = runTest {
+        val s = session()
+        s.setSetup(PlaySetup(blind = PlayBlind.TWO))
+        s.start()
+        playOut(s, "D3")
+        assertThat(s.tap(m("D3"))).isNotNull()
+        s.resign()
+        settle()
+        assertThat(store.kept.single().blind).isEqualTo(2)
+    }
+
     @Test
     fun `a full disk is told`() = runTest {
         store.full = true
@@ -356,7 +486,7 @@ class PlaySessionTest {
     @Test
     fun `every bot can be picked, has Chinese, and next leads up its category`() {
         val catalog = data.catalog
-        assertThat(PLAY_CATEGORIES.flatMap { catalog.inCategory(it) }).hasSize(56)
+        assertThat(PLAY_CATEGORIES.flatMap { catalog.inCategory(it) }).hasSize(61)
         assertThat(catalog.characters.filter { it.name.zh == null || it.blurb?.zh == null }).isEmpty()
         for (category in PLAY_CATEGORIES) {
             var setup: PlaySetup? = PlaySetup(category = category, level = 1)

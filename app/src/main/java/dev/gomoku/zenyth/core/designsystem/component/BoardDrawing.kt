@@ -141,6 +141,7 @@ fun DrawScope.drawBoard(
     // under a running review, the ones past the position being read fade back
     val reached = render.review?.reached ?: Int.MAX_VALUE
     render.stones.forEachIndexed { i, m ->
+        if (i < render.hiddenBefore) return@forEachIndexed
         val black = i % 2 == 0
         val number = if (render.showNumbers) "${i + 1}" else ""
         val ahead = i >= reached

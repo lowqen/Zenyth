@@ -51,7 +51,12 @@ object PlayModule {
             withContext(io) {
                 fun asset(name: String) = context.assets.open(name).use { it.readBytes().decodeToString() }
                 PlayData(
-                    BotCatalog.parse(asset("bots/roster.json"), asset("bots/engine-levels.json"), asset("bots/zh.json")),
+                    BotCatalog.parse(
+                        roster = asset("bots/roster.json"),
+                        engineLevels = asset("bots/engine-levels.json"),
+                        chinese = asset("bots/zh.json"),
+                        adaptive = asset("bots/adaptive.json"),
+                    ),
                     BotOpenings(
                         asset("bots/human-openings.json"),
                         asset("bots/joseki-book.json"),

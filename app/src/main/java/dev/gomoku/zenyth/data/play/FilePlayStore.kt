@@ -2,6 +2,7 @@ package dev.gomoku.zenyth.data.play
 
 import dev.gomoku.zenyth.domain.play.PLAY_SIZE
 import dev.gomoku.zenyth.domain.play.PlayGame
+import dev.gomoku.zenyth.domain.play.PlayOpening
 import dev.gomoku.zenyth.domain.play.PlayRecord
 import dev.gomoku.zenyth.domain.play.PlaySetup
 import dev.gomoku.zenyth.domain.play.PlayStore
@@ -31,7 +32,7 @@ class FilePlayStore(private val dir: File, private val io: CoroutineDispatcher) 
         val setup = runCatching { json.decodeFromString<PlaySetup>(setupFile.readText()) }.getOrNull() ?: PlaySetup()
         if (!gameFile.isFile) return@onDisk SavedPlay(setup)
         val game = runCatching { json.decodeFromString<PlayGame>(gameFile.readText()) }.getOrNull()
-            ?.takeIf { it.cells.soundLine() }
+            ?.takeIf { it.cells.soundLine() && it.soundOpening() }
         SavedPlay(setup, game, damaged = game == null)
     }
 
@@ -73,6 +74,9 @@ class FilePlayStore(private val dir: File, private val io: CoroutineDispatcher) 
         java.io.RandomAccessFile(this, "r").use { it.seek(it.length() - 1); it.read() == '\n'.code }
 
     private fun List<Int>.soundLine() = all { it in 0 until PLAY_SIZE * PLAY_SIZE } && distinct().size == size
+
+    private fun PlayGame.soundOpening() =
+        (setup.opening == PlayOpening.TARAGUCHI10) == (t10 != null) && t10?.offers.orEmpty().soundLine()
 
     /** Beside, then moved: a process killed half way leaves the old file whole. */
     private fun replace(file: File, text: String) {

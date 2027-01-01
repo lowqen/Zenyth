@@ -33,6 +33,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.gomoku.zenyth.core.designsystem.component.BoardMark
+import dev.gomoku.zenyth.core.designsystem.component.BoardMarkColors
 import dev.gomoku.zenyth.core.designsystem.component.BoardRender
 import dev.gomoku.zenyth.core.designsystem.component.GomokuBoard
 import dev.gomoku.zenyth.core.designsystem.component.LocalSnackbarHostState
@@ -41,12 +43,17 @@ import dev.gomoku.zenyth.core.designsystem.component.ZenythTopBar
 import dev.gomoku.zenyth.core.designsystem.component.rememberZenythHaptics
 import dev.gomoku.zenyth.core.i18n.tr
 import dev.gomoku.zenyth.core.model.Move
+import dev.gomoku.zenyth.core.model.T10Step
 import dev.gomoku.zenyth.domain.play.PLAY_SIZE
 import dev.gomoku.zenyth.domain.play.PlayMode
 import dev.gomoku.zenyth.domain.play.PlaySession
 import dev.gomoku.zenyth.domain.play.PlayState
 import dev.gomoku.zenyth.domain.play.botThreats
 import dev.gomoku.zenyth.domain.play.forfeits
+import dev.gomoku.zenyth.domain.play.humanTurn
+import dev.gomoku.zenyth.domain.play.pending
+import dev.gomoku.zenyth.domain.play.toMoves
+import dev.gomoku.zenyth.domain.play.zone
 
 /**
  * 봇과 대국 (Zenyth Web's `/play`). It opens inside the board tab: first the choice of
@@ -96,12 +103,12 @@ fun PlayScreen(onBack: () -> Unit, viewModel: PlayViewModel = hiltViewModel()) {
             PlayActions(
                 session = session,
                 onTap = { cell ->
-                    val before = session.state.value.game
+                    val (before, draft) = session.state.value.let { it.game to it.draft }
                     val why = session.tap(cell)
                     if (why != null) {
                         haptics.refused()
                         viewModel.onNotice(why)
-                    } else if (session.state.value.game != before) {
+                    } else if (session.state.value.let { it.game != before || it.draft != draft }) {
                         haptics.stonePlaced()
                     }
                 },
@@ -240,13 +247,23 @@ private fun Pane(modifier: Modifier, content: @Composable ColumnScope.() -> Unit
 internal fun playRender(state: PlayState, showNumbers: Boolean): BoardRender {
     val game = state.game ?: return BoardRender(size = PLAY_SIZE)
     val moves = game.moves
+    val shown = game.setup.blind.shown.takeIf { game.result == null }
+    val offers = when (game.pending) {
+        T10Step.Offer -> state.draft
+        T10Step.Pick -> game.t10!!.offers.toMoves()
+        else -> emptyList()
+    }
     return BoardRender(
         size = PLAY_SIZE,
         stones = moves,
         lastMove = moves.lastOrNull(),
-        forbidden = state.forbidden.orEmpty(),
+        hiddenBefore = if (shown == null) 0 else (moves.size - shown).coerceAtLeast(0),
+        // Marked, they would give hidden stones away; a tap there still says so.
+        forbidden = if (shown == null) state.forbidden.orEmpty() else emptyList(),
         bestMark = state.hint,
         loseCells = if (game.setup.mode == PlayMode.CUSTOM && game.result == null) game.botThreats() else emptySet(),
+        zone = game.zone.takeIf { game.humanTurn },
+        marks = offers.withIndex().associate { (i, m) -> m to BoardMark("${i + 1}", BoardMarkColors.Good) },
         showNumbers = showNumbers,
     )
 }

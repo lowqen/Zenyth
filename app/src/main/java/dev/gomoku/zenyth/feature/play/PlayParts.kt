@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -20,8 +21,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -31,6 +35,7 @@ import dev.gomoku.zenyth.core.i18n.tr
 import dev.gomoku.zenyth.core.model.Move
 import dev.gomoku.zenyth.domain.bots.BotCatalog
 import dev.gomoku.zenyth.domain.bots.BotDefinition
+import dev.gomoku.zenyth.domain.play.PlayOpening
 import dev.gomoku.zenyth.domain.play.PlayRecord
 import dev.gomoku.zenyth.domain.play.levelOf
 import java.text.DateFormat
@@ -40,7 +45,27 @@ import kotlin.math.roundToInt
 internal fun BotCatalog.nameOf(bot: BotDefinition): String =
     levelOf(bot.id)?.let { tr("엔진 ${it}단계", "Engine level $it", "引擎 ${it} 级") } ?: bot.name.text
 
-internal val BotDefinition.shownRating: String get() = strength.roundToInt().toString()
+/** The measured rating; for an adaptive bot those of its weakest and strongest level. */
+internal fun BotCatalog.ratingOf(bot: BotDefinition): String {
+    fun BotDefinition.rounded() = strength.roundToInt().toString()
+    val range = adaptive(bot.id)?.range ?: return bot.rounded()
+    return "${levels[range.first - 1].rounded()}~${levels[range.last - 1].rounded()}"
+}
+
+/** What the bot says, with its point towards the face on the left. */
+@Composable
+internal fun SpeechBubble(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text,
+        modifier
+            .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 16.dp, bottomEnd = 16.dp, bottomStart = 16.dp))
+            .background(MaterialTheme.colorScheme.secondaryContainer)
+            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .semantics { liveRegion = LiveRegionMode.Polite },
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSecondaryContainer,
+    )
+}
 
 /** A bot's face: its colour and the first letter of its name, or an engine's level. */
 @Composable
@@ -120,6 +145,8 @@ internal fun RecordsCard(
                             if (r.humanBlack) tr("내가 흑", "as Black", "执黑") else tr("내가 백", "as White", "执白"),
                             tr("${r.cells.size}수", "${r.cells.size} moves", "${r.cells.size} 手"),
                             r.mode.label,
+                            if (r.opening == PlayOpening.TARAGUCHI10) tr("타라구치-10", "Taraguchi-10", "塔拉山口-10") else null,
+                            if (r.blind != null) tr("블라인드", "blindfold", "盲棋") else null,
                             if (r.continued) tr("무른 뒤", "after undo", "悔棋后") else null,
                         ).joinToString(" · "),
                         style = MaterialTheme.typography.bodySmall.tabular(),

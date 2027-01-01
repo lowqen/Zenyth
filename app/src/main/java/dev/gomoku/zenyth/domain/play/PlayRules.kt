@@ -2,6 +2,10 @@ package dev.gomoku.zenyth.domain.play
 
 import dev.gomoku.zenyth.core.model.Move
 import dev.gomoku.zenyth.core.model.StoneColor
+import dev.gomoku.zenyth.core.model.T10Choice
+import dev.gomoku.zenyth.core.model.T10Step
+import dev.gomoku.zenyth.core.model.Taraguchi10
+import dev.gomoku.zenyth.domain.bots.AdaptiveBot
 import dev.gomoku.zenyth.domain.bots.BotCatalog
 import dev.gomoku.zenyth.domain.bots.BotDefinition
 import dev.gomoku.zenyth.domain.bots.BotGrid
@@ -15,18 +19,45 @@ fun colorOf(ply: Int): StoneColor = if (ply % 2 == 0) StoneColor.BLACK else Ston
 
 val PlayGame.humanColor: StoneColor get() = if (humanBlack) StoneColor.BLACK else StoneColor.WHITE
 
-/** The side to move, whether it owes a stone or the swap decision, is the player's. */
+/** The side to move is the player's. */
 val PlayGame.humanToMove: Boolean get() = colorOf(cells.size) == humanColor
 
-/** The swap after move 1 is still open; the side to move decides it. */
-val PlayGame.swapPending: Boolean
-    get() = setup.opening == PlayOpening.SWAP_FIRST && cells.size == 1 && !swapDecided && result == null
+/** The decision of the opening that is due before the next stone, whoever owes it. */
+val PlayGame.pending: T10Step?
+    get() = when {
+        result != null -> null
+        setup.opening == PlayOpening.SWAP_FIRST -> T10Step.Swap(1).takeIf { cells.size == 1 && !swapDecided }
+        else -> t10?.pending(cells.size)
+    }
+
+/** The step due now — a decision or a stone — is the player's. White, not to move, keeps one of the offers. */
+val PlayGame.humanTurn: Boolean get() = if (pending == T10Step.Pick) !humanToMove else humanToMove
+
+/** Half the side of the central square the next stone must land in, or null. */
+val PlayGame.zone: Int?
+    get() = if (t10 == null || result != null || pending != null) null else Taraguchi10.zoneRadius(cells.size + 1)
+
+/** The answer to a swap after move [after]; a swap takes the colour that just moved. */
+fun PlayGame.swapAnswered(after: Int, yes: Boolean): PlayGame = copy(
+    humanBlack = humanBlack != yes,
+    swaps = if (yes) swaps + after else swaps,
+    swapDecided = swapDecided || t10 == null,
+    t10 = t10?.copy(decided = after),
+)
+
+/** Black's choice after move 4. After a swap the new Black plays one fifth move. */
+fun PlayGame.fifthChosen(choice: T10Choice): PlayGame {
+    val game = swapAnswered(4, choice == T10Choice.SWAP)
+    return game.copy(t10 = game.t10?.copy(option = if (choice == T10Choice.TEN) 2 else 1))
+}
+
+fun PlayGame.offered(moves: List<Move>): PlayGame = copy(t10 = t10?.copy(offers = moves.map { it.toCell() }))
 
 /** Could Black, the player, have forbidden points here? Needs three black stones. */
 val PlayGame.needsForbidden: Boolean
     get() = result == null && humanBlack && humanToMove && cells.size >= 6
 
-fun PlayGame.play(m: Move): PlayGame = copy(cells = cells + (m.y * PLAY_SIZE + m.x))
+fun PlayGame.play(m: Move): PlayGame = copy(cells = cells + m.toCell())
 
 /** Draws for one purpose ([salt]) at this move; the web's `rngFor`. */
 internal fun PlayGame.rng(salt: Int): BotRng =
@@ -44,7 +75,12 @@ fun judge(moves: List<Move>): PlayResult? {
 }
 
 /** Moves of the opening agreement, which stay. */
-private val PlayGame.undoFloor: Int get() = if (setup.opening == PlayOpening.SWAP_FIRST) 1 else 0
+private val PlayGame.undoFloor: Int
+    get() = when (setup.opening) {
+        PlayOpening.NONE -> 0
+        PlayOpening.SWAP_FIRST -> 1
+        PlayOpening.TARAGUCHI10 -> Taraguchi10.LAST_PLY
+    }
 
 /**
  * Stones left after an undo: the bot's reply and the player's move go. Null when there
@@ -56,9 +92,9 @@ fun PlayGame.undoTarget(): Int? {
     return if (n > undoFloor && colorOf(n - 1) == humanColor) n - 1 else null
 }
 
-val PlayGame.canUndo: Boolean get() = undos < setup.mode.undos && !swapPending && undoTarget() != null
+val PlayGame.canUndo: Boolean get() = undos < setup.mode.undos && pending == null && undoTarget() != null
 val PlayGame.canHint: Boolean
-    get() = result == null && !swapPending && humanToMove && hints < setup.mode.hints
+    get() = result == null && pending == null && zone == null && humanToMove && hints < setup.mode.hints
 
 fun PlayGame.undone(): PlayGame {
     val n = undoTarget() ?: return this
@@ -66,6 +102,8 @@ fun PlayGame.undone(): PlayGame {
     return copy(
         cells = cells.take(n),
         botState = back?.state ?: botState,
+        talk = back?.talk ?: talk,
+        adaptive = back?.adaptive ?: adaptive,
         undoStack = undoStack.filter { it.ply < n },
         undos = undos + 1,
         result = null,
@@ -78,20 +116,24 @@ fun PlayGame.undone(): PlayGame {
  * moves past the opening: otherwise lost games could simply be dropped.
  */
 val PlayGame.forfeits: Boolean
-    get() = result == null && setup.mode == PlayMode.CHALLENGE && !swapPending &&
+    get() = result == null && setup.mode == PlayMode.CHALLENGE && pending == null &&
         (undoFloor until cells.size).count { colorOf(it) == humanColor } >= 2
 
-fun PlayGame.record(date: Long, end: PlayResult): PlayRecord = PlayRecord(
-    gameId = id, date = date, botId = botId, botVersion = botVersion, opening = setup.opening,
-    humanBlack = humanBlack,
-    score = when (end.winner) {
+/** [adaptive] is the bot played, if it is one of those. */
+fun PlayGame.record(date: Long, end: PlayResult, adaptive: AdaptiveBot? = null): PlayRecord {
+    val score = when (end.winner) {
         null -> 0.5
         humanColor -> 1.0
         else -> 0.0
-    },
-    end = end.end, mode = setup.mode, hints = hints, undos = undos, swaps = swaps, cells = cells,
-    continued = endedOnce,
-)
+    }
+    return PlayRecord(
+        gameId = id, date = date, botId = botId, botVersion = botVersion, opening = setup.opening,
+        humanBlack = humanBlack, score = score, end = end.end, mode = setup.mode, hints = hints, undos = undos, swaps = swaps, cells = cells,
+        continued = endedOnce, blind = setup.blind.shown,
+        adaptiveLevels = this.adaptive?.path.orEmpty(),
+        nextLevel = this.adaptive?.let { adaptive?.nextLevel(it, score) },
+    )
+}
 
 /** Where the bot's last stone threatens: the points that make its threes and fours good. */
 fun PlayGame.botThreats(): Set<Move> {
@@ -103,11 +145,26 @@ fun PlayGame.botThreats(): Set<Move> {
 // ---- choosing a bot ----
 
 /** The categories in the order they are offered. */
-val PLAY_CATEGORIES = listOf("intro", "beginner", "intermediate", "style", PlaySetup.ENGINE)
+val PLAY_CATEGORIES = listOf("intro", "beginner", "intermediate", "style", AdaptiveBot.CATEGORY, PlaySetup.ENGINE)
 
 /** A category's bots, weakest first as in the roster. */
 fun BotCatalog.inCategory(category: String): List<BotDefinition> =
-    if (category == PlaySetup.ENGINE) levels else characters.filter { it.category == category }
+    when (category) {
+        PlaySetup.ENGINE -> levels
+        AdaptiveBot.CATEGORY -> adaptive.mapNotNull { get(it.id) }
+        else -> characters.filter { it.category == category }
+    }
+
+/** The bot as it plays now: an adaptive one at its present level. Null when this version does not have it. */
+fun BotCatalog.botOf(game: PlayGame): BotDefinition? {
+    val adaptive = adaptive(game.botId) ?: return get(game.botId)
+    val level = game.adaptive?.level?.takeIf { it in adaptive.range } ?: return null
+    return at(adaptive, level)
+}
+
+/** The level an adaptive bot's next game starts at: where the last first result pointed. */
+fun List<PlayRecord>.startLevel(bot: AdaptiveBot): Int =
+    bot.startLevel(lastOrNull { it.botId == bot.id && !it.continued && it.nextLevel != null }?.nextLevel)
 
 /** The bot a setup stands for; a name this version does not have falls back to its category's first. */
 fun BotCatalog.chosen(setup: PlaySetup): BotDefinition {

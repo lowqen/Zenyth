@@ -23,13 +23,19 @@ import dev.gomoku.zenyth.core.designsystem.component.Hint
 import dev.gomoku.zenyth.core.designsystem.component.LabeledProgress
 import dev.gomoku.zenyth.core.designsystem.component.OutlinedButton
 import dev.gomoku.zenyth.core.i18n.tr
+import dev.gomoku.zenyth.core.model.T10Choice
+import dev.gomoku.zenyth.core.model.T10Step
+import dev.gomoku.zenyth.core.model.Taraguchi10
 import dev.gomoku.zenyth.domain.bots.BotCatalog
+import dev.gomoku.zenyth.domain.play.PlayBlind
 import dev.gomoku.zenyth.domain.play.PlayEnd
 import dev.gomoku.zenyth.domain.play.PlayGame
 import dev.gomoku.zenyth.domain.play.PlayResult
 import dev.gomoku.zenyth.domain.play.PlayState
+import dev.gomoku.zenyth.domain.play.botOf
 import dev.gomoku.zenyth.domain.play.canHint
 import dev.gomoku.zenyth.domain.play.canUndo
+import dev.gomoku.zenyth.domain.play.colorOf
 import dev.gomoku.zenyth.domain.play.humanColor
 import dev.gomoku.zenyth.domain.play.next
 import kotlin.math.roundToInt
@@ -37,7 +43,7 @@ import kotlin.math.roundToInt
 /** Under the board: who plays whom, what is asked of the player, and how it ended. */
 @Composable
 internal fun PlayGamePane(state: PlayState, game: PlayGame, catalog: BotCatalog, actions: PlayActions) {
-    val bot = catalog[game.botId] ?: return
+    val bot = catalog.botOf(game) ?: return
     val session = actions.session
     val result = game.result
     CalmCard {
@@ -52,13 +58,14 @@ internal fun PlayGamePane(state: PlayState, game: PlayGame, catalog: BotCatalog,
                 )
                 Hint(
                     listOf(
-                        "${catalog.nameOf(bot)} ${bot.shownRating}",
+                        "${catalog.nameOf(bot)} ${catalog.ratingOf(bot)}",
                         tr("나는 ${game.humanColor.label}", "You are ${game.humanColor.label}", "我执${game.humanColor.label}"),
                         tr("${game.cells.size}수", "move ${game.cells.size}", "第${game.cells.size}手"),
                     ).joinToString(" · "),
                 )
             }
         }
+        state.bubble?.let { SpeechBubble(it) }
         state.blackWinRate?.let { p ->
             LabeledProgress(p.toFloat(), label = tr("흑 ${(p * 100).roundToInt()}%", "Black ${(p * 100).roundToInt()}%", "黑 ${(p * 100).roundToInt()}%"))
         }
@@ -66,24 +73,59 @@ internal fun PlayGamePane(state: PlayState, game: PlayGame, catalog: BotCatalog,
             Hint(tr("봇의 엔진이 답하지 않았습니다.", "The bot's engine did not answer.", "机器人的引擎没有回应。"), color = MaterialTheme.colorScheme.error)
             FilledTonalButton(onClick = { session?.retry() }) { Text(tr("다시 시도", "Try again", "重试")) }
         }
-        if (state.askSwap) {
-            Hint(tr("바꾸면 첫 수를 둔 흑을 가져옵니다.", "Swapping gives you Black and the stone on the board.", "交换后你执黑，并接管棋盘上的第一手。"))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { session?.answerSwap(true) }) { Text(tr("바꾸기", "Swap", "交换")) }
-                OutlinedButton(onClick = { session?.answerSwap(false) }) { Text(tr("그대로", "Keep", "不换")) }
-            }
-        }
+        if (!state.stalled) state.ask?.let { ask -> AskActions(ask, state) { session?.answer(it) } }
         if (result != null) ResultActions(state, game, catalog, actions)
         HelpActions(state, game, actions)
+    }
+}
+
+/** What the player has to settle before the next stone. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AskActions(ask: T10Step, state: PlayState, answer: (T10Choice) -> Unit) {
+    Hint(
+        when (ask) {
+            is T10Step.Swap -> colorOf(ask.after - 1).label.let { tr("바꾸면 ${ask.after}수를 둔 ${it}을 가져옵니다.", "Swapping gives you $it, the side that played move ${ask.after}.", "交换后你执$it，即下第${ask.after}手的一方。") }
+            T10Step.Choice -> tr(
+                "한 수를 두면 백이 그 뒤에 색을 바꿀 수 있습니다. 열 개를 내면 백이 하나를 남기고, 교환은 없습니다.",
+                "After one move White may swap. With ten, White keeps one and there is no swap.",
+                "下一手之后白方可以交换。提供十个时，白方保留一个，且不再交换。",
+            )
+            T10Step.Offer -> tr("판 어디든 놓습니다. 다시 누르면 빠지고, 서로 대칭인 자리는 안 됩니다.", "Anywhere on the board. Tap again to remove; mirrored points do not count.", "可放在棋盘任意处，再次点击可取消，不能互相对称。")
+            T10Step.Pick -> tr("고른 자리가 흑의 5수로 남습니다.", "It stays on the board as Black's move 5.", "所选之处成为黑方第五手。")
+        },
+    )
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        when (ask) {
+            is T10Step.Swap -> {
+                Button(onClick = { answer(T10Choice.SWAP) }) { Text(tr("바꾸기", "Swap", "交换")) }
+                OutlinedButton(onClick = { answer(T10Choice.KEEP) }) { Text(tr("그대로", "Keep", "不换")) }
+            }
+            T10Step.Choice -> {
+                Button(onClick = { answer(T10Choice.ONE) }) { Text(tr("9×9 안에 한 수", "One move inside 9×9", "在 9×9 内下一手")) }
+                OutlinedButton(onClick = { answer(T10Choice.SWAP) }) { Text(tr("색 바꾸기", "Swap colours", "交换执子")) }
+                OutlinedButton(onClick = { answer(T10Choice.TEN) }) { Text(tr("후보 열 개 내기", "Offer ten moves", "提供十个候选点")) }
+            }
+            T10Step.Offer -> Button(
+                onClick = { answer(T10Choice.OFFER) },
+                enabled = state.draft.size == Taraguchi10.OFFERS,
+            ) { Text(tr("후보 내기", "Offer them", "提出候选点")) }
+            T10Step.Pick -> Unit
+        }
     }
 }
 
 private fun headline(state: PlayState, game: PlayGame): String = when {
     game.result != null -> outcome(game.result, game)
     state.stalled -> tr("멈췄습니다", "Stopped", "已停止")
-    state.askSwap -> tr("색을 바꿀까요?", "Swap colours?", "交换执子？")
+    state.ask != null -> when (state.ask!!) {
+        is T10Step.Swap -> tr("색을 바꿀까요?", "Swap colours?", "交换执子？")
+        T10Step.Choice -> tr("5수를 어떻게 정할까요?", "How is move 5 decided?", "如何决定第五手？")
+        T10Step.Offer -> tr("5수 후보 ${state.draft.size}/${Taraguchi10.OFFERS}", "Fifth moves ${state.draft.size}/${Taraguchi10.OFFERS}", "第五手候选 ${state.draft.size}/${Taraguchi10.OFFERS}")
+        T10Step.Pick -> tr("후보 하나를 고르세요", "Keep one candidate", "请选择一个候选点")
+    }
     state.thinking -> tr("봇이 생각 중", "The bot is thinking", "机器人思考中")
-    state.forbidden?.isNotEmpty() == true -> tr("내 차례 · 금수 ${state.forbidden.size}곳", "Your move · ${state.forbidden.size} forbidden", "轮到我 · 禁手 ${state.forbidden.size} 处")
+    state.forbidden?.isNotEmpty() == true && game.setup.blind == PlayBlind.OFF -> tr("내 차례 · 금수 ${state.forbidden.size}곳", "Your move · ${state.forbidden.size} forbidden", "轮到我 · 禁手 ${state.forbidden.size} 处")
     else -> tr("내 차례", "Your move", "轮到我")
 }
 
