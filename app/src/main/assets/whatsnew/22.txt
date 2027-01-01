@@ -16,6 +16,7 @@
 - 새로 설치하면 환영 화면이 먼저 나오고, 알림 권한은 왜 필요한지 설명한 뒤에 묻습니다.
 
 ## 대국
+- 봇과 대국을 더했습니다. 캐릭터 31종과 엔진 25단계 중에서 고르고, 도전 · 친선 · 도움 모두로 둡니다. 둔 판은 기록에 남습니다.
 - 오프닝 규칙에 타라구치-10 을 더했습니다. 엔진과도, 한 폰에서 둘이서도 둘 수 있습니다.
 - 렌주에서 흑의 금수 자리가 판에 표시되지 않던 문제를 고쳤습니다.
 
@@ -38,6 +39,7 @@
 - A fresh install opens on a welcome screen, and asks for notifications only after saying what they are for.
 
 ## Playing
+- Play a bot: 31 characters and 25 engine levels, with no help, a little or all of it. Every game is kept.
 - Taraguchi-10 joins the opening rules, against the engine or for two people on one phone.
 - In Renju, Black's forbidden points are marked on the board again.
 
@@ -60,6 +62,7 @@
 - 新安装后会先显示欢迎页面，并在说明用途之后才请求通知权限。
 
 ## 对局
+- 新增与机器人对局：可选 31 个角色和 25 个引擎等级，并可选择挑战、友谊或全部辅助。对局会保存记录。
 - 开局规则新增塔拉山口-10，可与引擎对局，也可两人共用一部手机对局。
 - 修复了连珠规则下棋盘不显示黑方禁手点的问题。
 

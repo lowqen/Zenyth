@@ -86,6 +86,8 @@ fun BoardScreen(
      * no Hilt (the screenshot and recomposition tests): the pane is then empty.
      */
     engineLog: ConnectionViewModel? = null,
+    /** Opens «봇과 대국»; null hides its card. */
+    onPlay: (() -> Unit)? = null,
 ) {
     val ui by viewModel.uiState.collectAsStateWithLifecycle()
     // [개요 | 로그], remembered across launches; the old engine route sets it too.
@@ -262,6 +264,7 @@ fun BoardScreen(
             }
             AnalysisOptions(ui.analysisOptionsUi(), viewModel::onAnalysisSec, viewModel::onMultiPvChange, viewModel::onPlayBestOnStop, viewModel::onNotice)
         } else {
+            onPlay?.let { PlayEntryCard(it) }
             GameCard(
                 ui = ui.gameCardUi(),
                 clock = { clock },

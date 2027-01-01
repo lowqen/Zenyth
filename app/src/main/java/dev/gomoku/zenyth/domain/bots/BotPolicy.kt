@@ -4,6 +4,7 @@ import dev.gomoku.zenyth.core.model.Move
 import dev.gomoku.zenyth.core.model.Placement
 import dev.gomoku.zenyth.core.model.Position
 import kotlin.math.floor
+import kotlinx.serialization.Serializable
 
 /**
  * The two things a bot asks the engine. An implementation uses one thread, clears the
@@ -29,7 +30,8 @@ interface BotEngine {
 
 enum class BotReason { WIN, BLOCK, LOST, SELECT, LAPSE, BOOK }
 
-/** What a bot carries from move to move within one game. */
+/** What a bot carries from move to move within one game. Saved with the game. */
+@Serializable
 data class BotGameState(
     val lapsesUsed: Int = 0,
     /** This game's vision, drawn at the first engine move; [visionDrawn] tells «all» from «not yet». */

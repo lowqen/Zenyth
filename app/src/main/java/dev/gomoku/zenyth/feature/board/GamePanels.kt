@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import dev.gomoku.zenyth.core.designsystem.component.Button
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.SmartToy
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -20,6 +22,8 @@ import dev.gomoku.zenyth.core.designsystem.component.CardTitle
 import dev.gomoku.zenyth.core.designsystem.component.ChoiceChips
 import dev.gomoku.zenyth.core.designsystem.component.FieldRow
 import dev.gomoku.zenyth.core.designsystem.component.Hint
+import dev.gomoku.zenyth.core.designsystem.component.IconTile
+import dev.gomoku.zenyth.core.designsystem.component.ItemCard
 import dev.gomoku.zenyth.core.designsystem.component.StatusDot
 import dev.gomoku.zenyth.core.designsystem.component.TimePicker
 import dev.gomoku.zenyth.core.designsystem.component.engineWord
@@ -131,6 +135,19 @@ internal fun GameCard(
     modifier: Modifier = Modifier,
 ) = GameCard(
     ui.gameCardUi(), { ui.game.clock }, onComputerSide, onMoveTime, onStrength, onRule, onMoveNow, onEngineMove, onNote, modifier,
+)
+/** The way to «봇과 대국», over the card for the engine at full strength. */
+@Composable
+internal fun PlayEntryCard(onClick: () -> Unit, modifier: Modifier = Modifier) = ItemCard(
+    title = tr("봇과 대국", "Play a bot", "与机器人对局"),
+    modifier = modifier,
+    onClick = onClick,
+    leading = { IconTile(Icons.Outlined.SmartToy) },
+    description = tr(
+        "실력이 다른 캐릭터 31종과 엔진 25단계 중에서 고릅니다",
+        "31 characters and 25 engine levels of different strength",
+        "从 31 个角色和 25 个引擎等级中选择对手",
+    ),
 )
 /** Read here and nowhere else, so a tick composes this row and not the card around it. */
 @Composable

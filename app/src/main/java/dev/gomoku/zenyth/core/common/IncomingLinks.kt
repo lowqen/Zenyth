@@ -39,6 +39,19 @@ class IncomingLinks @Inject constructor() {
 
     fun consumeLesson(): LessonTarget? = _lesson.value.also { _lesson.value = null }
 
+    private val _review = MutableStateFlow(false)
+
+    /** A bot game was put on the board to be reviewed: the shell moves to the research tab. */
+    val review: StateFlow<Boolean> = _review.asStateFlow()
+
+    fun offerReview() {
+        _review.value = true
+    }
+
+    fun consumeReview() {
+        _review.value = false
+    }
+
     private val _position = MutableStateFlow<BoardHandoff?>(null)
     val position: StateFlow<BoardHandoff?> = _position.asStateFlow()
 
