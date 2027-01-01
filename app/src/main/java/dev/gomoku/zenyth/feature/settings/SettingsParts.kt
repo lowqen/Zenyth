@@ -49,10 +49,13 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -301,7 +304,9 @@ internal fun LinkRow(
  * the page). It looks through the app's own settings and the desktop's.
  */
 @Composable
-internal fun SearchPill(query: String, onQuery: (String) -> Unit) {
+internal fun SearchPill(query: String, onQuery: (String) -> Unit, takeFocus: Boolean = false) {
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(takeFocus) { if (takeFocus) runCatching { focus.requestFocus() } }
     val face = MaterialTheme.colorScheme.surfaceContainerHigh
     TextField(
         value = query,
@@ -327,6 +332,6 @@ internal fun SearchPill(query: String, onQuery: (String) -> Unit) {
             unfocusedIndicatorColor = Color.Transparent,
             disabledIndicatorColor = Color.Transparent,
         ),
-        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).focusRequester(focus),
     )
 }

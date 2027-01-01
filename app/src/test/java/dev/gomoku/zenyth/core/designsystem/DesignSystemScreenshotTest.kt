@@ -378,7 +378,7 @@ class DesignSystemScreenshotTest(private val variant: Variant) {
         EmptyState(Icons.Filled.Storage, "기보가 없습니다", "파일을 열면 여기에 나옵니다")
     }
 
-    /** The first settings page: the search pill, the pages as icon rows (M3). */
+    /** The first settings page: the pages as tiles, each with its picture. */
     @Test
     fun settingsRoot() = shot("settings_root") { SettingsPageShot(SettingsPage.Root, SettingsUiState(advanced = true)) }
 
@@ -396,6 +396,7 @@ class DesignSystemScreenshotTest(private val variant: Variant) {
         shot("m7_settings_general_font200", dark = true, fontScale = 2f, fileTag = null) {
             SettingsPageShot(SettingsPage.General, SettingsUiState())
         }
+        shot("settings_root_font200", fontScale = 2f, fileTag = null) { SettingsPageShot(SettingsPage.Root, SettingsUiState()) }
         shot("m7_whats_new_font200", fontScale = 2f, fileTag = null) {
             val notes = WhatsNew.parse(java.io.File("src/main/assets/whatsnew/${BuildConfig.VERSION_CODE}.txt").readText())
             WhatsNewCard(notes.getValue(AppLanguage.KOREAN), onDismiss = {})
@@ -413,7 +414,7 @@ class DesignSystemScreenshotTest(private val variant: Variant) {
         Button(onClick = {}, enabled = false) { Text("엔진이 꺼져 있음") }
     }
 
-    /** The window shown once after an update: mark, welcome, grouped notes, the fade, the pill. */
+    /** The sheet shown once after an update: the band of ripples, the title, short notes, the two keys. */
     @Test
     fun whatsNew() = shot("whats_new") {
         val notes = WhatsNew.parse(java.io.File("src/main/assets/whatsnew/${BuildConfig.VERSION_CODE}.txt").readText())
@@ -446,7 +447,7 @@ class DesignSystemScreenshotTest(private val variant: Variant) {
 
     /** A search finds an app setting a page down, and the desktop's entry of the same name (M3). */
     @Test
-    fun settingsSearch() = shot("settings_search") { SettingsPageShot(SettingsPage.Root, SettingsUiState(query = "스레드")) }
+    fun settingsSearch() = shot("settings_search") { SettingsPageShot(SettingsPage.Search, SettingsUiState(query = "스레드")) }
 
     /** M4's list parts: a scrolling chip row, badges, icon tiles, item cards with their progress. */
     @Test
@@ -566,9 +567,12 @@ class DesignSystemScreenshotTest(private val variant: Variant) {
         val context = LocalContext.current
         val prefs = remember { UiPrefs(context.applicationContext) }
         CompositionLocalProvider(LocalUiPrefs provides prefs) {
-            if (page != SettingsPage.Root) {
-                ZenythCollapsingTopBar(page.title, TopAppBarDefaults.exitUntilCollapsedScrollBehavior(), onBack = {})
-            }
+            ZenythCollapsingTopBar(
+                page.title,
+                TopAppBarDefaults.exitUntilCollapsedScrollBehavior(),
+                onBack = {},
+                onSearch = if (page == SettingsPage.Root) ({}) else null,
+            )
             settingsSections(page, state, SettingsActions(), pro = true, prefs = prefs).forEach { it.content() }
         }
     }

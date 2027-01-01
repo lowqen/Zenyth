@@ -1,5 +1,6 @@
 package dev.gomoku.zenyth.core.designsystem.component
 
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -153,7 +154,7 @@ fun ZenythTopBar(
  *     }
  *
  * A page under another one (a settings page, M3) passes [onBack] and gets the
- * round back button at the start of the bar.
+ * round back button at the start of the bar; [onSearch] puts its twin at the end.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -162,6 +163,7 @@ fun ZenythCollapsingTopBar(
     scrollBehavior: TopAppBarScrollBehavior,
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
+    onSearch: (() -> Unit)? = null,
 ) {
     Column(modifier.fillMaxWidth()) {
         LargeTopAppBar(
@@ -169,6 +171,7 @@ fun ZenythCollapsingTopBar(
             navigationIcon = { if (onBack != null) RoundBackButton(onBack) },
             actions = {
                 ShellActions()
+                if (onSearch != null) RoundSearchButton(onSearch)
                 // Material's bar ends its actions 4dp from the edge, the app's
                 // header 8dp: without this the chip jumps 4dp between tabs.
                 Spacer(Modifier.width(4.dp))
@@ -199,16 +202,26 @@ fun RoundBackButton(
     modifier: Modifier = Modifier,
     label: String = tr("뒤로", "Back", "返回"),
 ) {
+    RoundKey(Icons.AutoMirrored.Filled.ArrowBack, label, onClick, modifier.padding(start = 4.dp))
+}
+
+@Composable
+private fun RoundSearchButton(onClick: () -> Unit) {
+    RoundKey(Icons.Filled.Search, tr("검색", "Search", "搜索"), onClick, Modifier.padding(start = 6.dp, end = 4.dp))
+}
+
+@Composable
+private fun RoundKey(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier) {
     FilledIconButton(
         onClick = onClick,
-        modifier = modifier.padding(start = 4.dp).size(44.dp),
+        modifier = modifier.size(44.dp),
         shape = CircleShape,
         colors = IconButtonDefaults.filledIconButtonColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             contentColor = MaterialTheme.colorScheme.onSurface,
         ),
     ) {
-        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = label)
+        Icon(icon, contentDescription = label)
     }
 }
 

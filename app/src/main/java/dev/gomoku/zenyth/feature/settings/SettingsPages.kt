@@ -11,8 +11,6 @@ import androidx.compose.material.icons.automirrored.outlined.Article
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.Computer
 import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material.icons.outlined.Explore
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Memory
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Science
@@ -26,6 +24,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.gomoku.zenyth.BuildConfig
@@ -40,6 +39,7 @@ import dev.gomoku.zenyth.core.designsystem.theme.themeAmoled
 import dev.gomoku.zenyth.core.designsystem.theme.themeFollowsSystem
 import dev.gomoku.zenyth.core.designsystem.theme.themeWallpaperTone
 import dev.gomoku.zenyth.core.designsystem.theme.wallpaperToneAvailable
+import dev.gomoku.zenyth.core.i18n.AppLocales
 import dev.gomoku.zenyth.core.i18n.tr
 import dev.gomoku.zenyth.core.model.EngineIdlePolicy
 import dev.gomoku.zenyth.core.model.SettingCategory
@@ -48,17 +48,18 @@ import dev.gomoku.zenyth.data.prefs.UiPrefs
 import dev.gomoku.zenyth.domain.library.StartMode
 
 /**
- * The settings as Mornye lays its own out (UI overhaul 2, M3): one list of
- * pages, each a row with an icon, a name, what is inside and a chevron, and
- * the settings themselves one level down. The desktop's 67 entries are one
- * more page, offered in expert mode only.
+ * The settings as Mornye lays its own out: a first page of tiles
+ * (`SettingsTiles.kt`), the settings themselves one level down, and the search
+ * a page of its own behind the header's round key. The desktop's 67 entries are
+ * one more page, offered in expert mode only.
  */
 internal enum class SettingsPage {
-    Root, Design, General, Engine, Data, Desktop;
+    Root, Search, Design, General, Engine, Data, Desktop;
 
     val title: String
         get() = when (this) {
             Root -> tr("설정", "Settings", "设置")
+            Search -> tr("설정 검색", "Search settings", "搜索设置")
             Design -> tr("디자인", "Design", "外观")
             General -> tr("일반", "General", "常规")
             Engine -> tr("엔진", "Engine", "引擎")
@@ -69,6 +70,7 @@ internal enum class SettingsPage {
     val icon: ImageVector
         get() = when (this) {
             Root -> Icons.Outlined.Tune
+            Search -> Icons.Filled.Search
             Design -> Icons.Outlined.Palette
             General -> Icons.Outlined.Tune
             Engine -> Icons.Outlined.Memory
@@ -84,6 +86,8 @@ internal enum class SettingsPage {
 internal class SettingsActions(
     val onOpen: (SettingsPage) -> Unit = {},
     val onQuery: (String) -> Unit = {},
+    /** The search field takes the keyboard as its page opens; off in a screenshot. */
+    val focusSearch: Boolean = false,
     val onValue: (id: String, raw: String) -> Unit = { _, _ -> },
     val onDark: (Boolean) -> Unit = {},
     val onPro: (Boolean) -> Unit = {},
@@ -126,7 +130,8 @@ internal fun settingsSections(
     prefs: UiPrefs?,
 ): List<SettingsSection> = SectionsBuilder().apply {
     when (page) {
-        SettingsPage.Root -> rootSections(ui, actions, pro)
+        SettingsPage.Root -> rootSections(ui, actions, pro, prefs)
+        SettingsPage.Search -> searchSections(ui, actions, pro)
         SettingsPage.Design -> designSections(ui, actions, prefs)
         SettingsPage.General -> generalSections(prefs)
         SettingsPage.Engine -> engineSections(ui, actions, pro, prefs)
@@ -134,56 +139,76 @@ internal fun settingsSections(
         SettingsPage.Desktop -> desktopSections(ui, actions)
     }
 }.sections
-// ---- the first page ---------------------------------------------------------------
+// ---- 검색 ------------------------------------------------------------------------------
 
-private fun SectionsBuilder.rootSections(ui: SettingsUiState, actions: SettingsActions, pro: Boolean) {
-    section("search") { SearchPill(ui.query, actions.onQuery) }
+private fun SectionsBuilder.searchSections(ui: SettingsUiState, actions: SettingsActions, pro: Boolean) {
+    section("search") { SearchPill(ui.query, actions.onQuery, takeFocus = actions.focusSearch) }
     val q = ui.query.trim()
-    if (q.isNotEmpty()) {
-        // The app's own settings live a page down now; a search finds them by
-        // name and opens their page.
-        val found = appEntries(pro).filter { it.matches(q) }
-        if (found.isNotEmpty()) {
-            section("found-app") {
-                ConnectedGroup(title = tr("앱 설정", "App settings", "应用设置")) {
-                    found.forEach { entry ->
-                        row(onClick = {
-                            actions.onQuery("")
-                            actions.onOpen(entry.page)
-                        }) { LinkRow(entry.page.icon, entry.title, entry.page.title) }
-                    }
+    if (q.isEmpty()) return
+    // The app's own settings are found by name; a tap opens their page.
+    val found = appEntries(pro).filter { it.matches(q) }
+    if (found.isNotEmpty()) {
+        section("found-app") {
+            ConnectedGroup(title = tr("앱 설정", "App settings", "应用设置")) {
+                found.forEach { entry ->
+                    row(onClick = {
+                        actions.onQuery("")
+                        actions.onOpen(entry.page)
+                    }) { LinkRow(entry.page.icon, entry.title, entry.page.title) }
                 }
             }
         }
-        desktopGroups(ui, actions)
-        if (found.isEmpty() && ui.visible.isEmpty()) {
-            section("none") { Hint(tr("«$q» 에 맞는 설정이 없습니다", "No setting matches «$q»", "没有与 «$q» 匹配的设置")) }
-        }
-        return
     }
-    section("pages") {
-        ConnectedGroup {
-            row(onClick = { actions.onOpen(SettingsPage.Design) }) {
-                LinkRow(SettingsPage.Design.icon, SettingsPage.Design.title, tr("테마 · 검은 배경 · 배경화면 색조", "Theme, black background, wallpaper tone", "主题 · 纯黑背景 · 壁纸色调"))
-            }
-            row(onClick = { actions.onOpen(SettingsPage.General) }) {
-                LinkRow(SettingsPage.General.icon, SettingsPage.General.title, tr("언어 · 진동 · 엔진 자동 시작", "Language, vibration, engine at launch", "语言 · 振动 · 自动启动引擎"))
-            }
-            row(onClick = { actions.onOpen(SettingsPage.Engine) }) {
-                LinkRow(
-                    SettingsPage.Engine.icon,
-                    SettingsPage.Engine.title,
-                    when {
-                        pro -> tr("스레드 · 해시 · DB · 서버", "Threads, hash, DB, server", "线程 · 哈希 · 数据库 · 服务器")
-                        ui.serverEnabled -> tr("스레드 수 · 서버 주소", "Threads, server address", "线程数 · 服务器地址")
-                        else -> tr("스레드 수", "Threads", "线程数")
-                    },
-                )
-            }
-            row(onClick = { actions.onOpen(SettingsPage.Data) }) {
-                LinkRow(SettingsPage.Data.icon, SettingsPage.Data.title, tr("RenjuNet 대국 · 정석 커리큘럼", "RenjuNet games, joseki curriculum", "RenjuNet 对局 · 定式课程"))
-            }
-        }
+    desktopGroups(ui, actions)
+    if (found.isEmpty() && ui.visible.isEmpty()) {
+        section("none") { Hint(tr("«$q» 에 맞는 설정이 없습니다", "No setting matches «$q»", "没有与 «$q» 匹配的设置")) }
+    }
+}
+// ---- the first page ---------------------------------------------------------------
+
+private fun SectionsBuilder.rootSections(ui: SettingsUiState, actions: SettingsActions, pro: Boolean, prefs: UiPrefs?) {
+    section("design") {
+        val follow = prefs?.themeFollowsSystem?.state?.collectAsStateWithLifecycle()?.value ?: false
+        DesignTile(
+            choice = themeChoice(follow, ui.settings.darkMode),
+            onClick = { actions.onOpen(SettingsPage.Design) },
+            onTheme = { chooseTheme(it, prefs, actions) },
+        )
+    }
+    section("general-data") {
+        val context = LocalContext.current
+        val language = AppLocales.current(context).let { tag -> AppLocales.choices().firstOrNull { it.tag == tag } }
+        TilePair(
+            HalfTile(
+                SettingsPage.General.title,
+                tr("언어 · 진동", "Language, vibration", "语言 · 振动").let { if (language == null || language.tag.isEmpty()) it else language.label },
+                { actions.onOpen(SettingsPage.General) },
+            ) { LanguageArt() },
+            HalfTile(
+                SettingsPage.Data.title,
+                tr("RenjuNet · 정석", "RenjuNet, joseki", "RenjuNet · 定式"),
+                { actions.onOpen(SettingsPage.Data) },
+            ) { DataArt() },
+        )
+    }
+    section("engine") {
+        val threads = ui.localProfile.threads
+        WideTile(
+            SettingsPage.Engine.title,
+            if (ui.serverChosen) tr("서버 엔진", "Server engine", "服务器引擎") else tr("스레드 ${threads}개", "$threads threads", "$threads 线程"),
+            onClick = { actions.onOpen(SettingsPage.Engine) },
+        ) { EngineArt() }
+    }
+    section("about-tour") {
+        val about = HalfTile(tr("정보", "About", "关于"), "Zenyth ${BuildConfig.VERSION_NAME}", actions.onAbout) { MarkArt() }
+        TilePair(
+            about,
+            HalfTile(
+                tr("둘러보기", "Tour", "功能导览"),
+                tr("네 쪽으로 보는 Zenyth", "Zenyth in four pages", "四页了解 Zenyth"),
+                actions.onTour ?: {},
+            ) { TourArt() },
+        )
     }
     section("pro") {
         ConnectedGroup {
@@ -201,25 +226,19 @@ private fun SectionsBuilder.rootSections(ui: SettingsUiState, actions: SettingsA
             }
         }
     }
-    section("about") {
+    section("licences") {
         ConnectedGroup {
-            row(onClick = actions.onAbout) {
-                LinkRow(Icons.Outlined.Info, tr("정보", "About", "关于"), "Zenyth ${BuildConfig.VERSION_NAME}")
-            }
-            actions.onTour?.let { onTour ->
-                row(onClick = onTour) {
-                    LinkRow(
-                        Icons.Outlined.Explore,
-                        tr("둘러보기", "Tour", "功能导览"),
-                        tr("보드 · 연구 · 정석 · 엔진", "Board, research, joseki, engine", "棋盘 · 研究 · 定式 · 引擎"),
-                    )
-                }
-            }
             row(onClick = actions.onLicenses) {
                 LinkRow(Icons.AutoMirrored.Outlined.Article, tr("오픈소스 라이선스", "Open-source licences", "开源许可证"), null)
             }
         }
     }
+}
+
+/** «테마» writes settings.txt line 27 or hands it to the phone (D4). */
+private fun chooseTheme(choice: Int, prefs: UiPrefs?, actions: SettingsActions) {
+    prefs?.themeFollowsSystem?.set(choice == 0)
+    if (choice != 0) actions.onDark(choice == 2)
 }
 /** A setting of the app's own, as the search knows it: its name, more words for it, its page. */
 private class AppEntry(val page: SettingsPage, val title: String, val words: String = "") {
@@ -275,17 +294,9 @@ private fun SectionsBuilder.designSections(ui: SettingsUiState, actions: Setting
         val follow by prefs.themeFollowsSystem.state.collectAsStateWithLifecycle()
         ConnectedGroup(title = tr("테마", "Theme", "主题")) {
             row {
-                // «테마» writes settings.txt line 27 or hands it to the phone (D4).
                 ThemeButtons(
-                    selected = when {
-                        follow -> 0
-                        ui.settings.darkMode -> 2
-                        else -> 1
-                    },
-                    onSelect = { choice ->
-                        prefs.themeFollowsSystem.set(choice == 0)
-                        if (choice != 0) actions.onDark(choice == 2)
-                    },
+                    selected = themeChoice(follow, ui.settings.darkMode),
+                    onSelect = { chooseTheme(it, prefs, actions) },
                 )
             }
         }

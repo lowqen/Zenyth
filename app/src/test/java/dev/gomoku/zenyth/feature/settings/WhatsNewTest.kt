@@ -44,6 +44,13 @@ class WhatsNewTest {
         assertThat(notes[AppLanguage.CHINESE]).isNull()
     }
 
+    /** The title reads right in Korean whatever the version ends in. */
+    @Test
+    fun theTitleTakesTheRightParticle() {
+        assertThat(listOf("0.17.0", "1.1", "1.3", "1.6", "1.7", "1.8").map(::subjectParticle).toSet()).containsExactly("이")
+        assertThat(listOf("1.2", "1.4", "1.5", "1.9").map(::subjectParticle).toSet()).containsExactly("가")
+    }
+
     /** A release without notes would show nothing after the update — make that a decision. */
     @Test
     fun theCurrentVersionHasTheSameNotesInEveryLanguage() {

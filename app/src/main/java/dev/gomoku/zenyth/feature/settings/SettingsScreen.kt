@@ -67,8 +67,8 @@ import dev.gomoku.zenyth.feature.data.RifBuildDialog
 import dev.gomoku.zenyth.feature.onboarding.LocalOpenTour
 
 /**
- * Settings, as a list of pages (UI overhaul 2, M3): the first page names the
- * kinds of setting, each opens one level down with a round back button, and
+ * Settings, as a set of pages (UI overhaul 2, M3): the first page shows the
+ * kinds of setting as tiles, each opens one level down with a round back button, and
  * the desktop's own entries — generated from
  * [dev.gomoku.zenyth.core.model.DesktopSettings], so they cannot drift from
  * the file layout — are one more page in expert mode. The pages are this
@@ -112,7 +112,11 @@ fun SettingsScreen(
     var pageName by rememberSaveable { mutableStateOf(SettingsPage.Root.name) }
     val page = SettingsPage.valueOf(pageName)
     val open: (SettingsPage) -> Unit = { pageName = it.name }
-    BackHandler(enabled = page != SettingsPage.Root) { open(SettingsPage.Root) }
+    val up = {
+        if (page == SettingsPage.Search) viewModel.onQuery("")
+        open(SettingsPage.Root)
+    }
+    BackHandler(enabled = page != SettingsPage.Root) { up() }
 
     // One snackbar for the whole app (see [LocalSnackbarHostState]).
     val snackbar = LocalSnackbarHostState.current
@@ -132,6 +136,7 @@ fun SettingsScreen(
     val actions = SettingsActions(
         onOpen = open,
         onQuery = viewModel::onQuery,
+        focusSearch = true,
         onValue = viewModel::onValue,
         onDark = { viewModel.onValue("darkMode", if (it) "1" else "0") },
         onPro = { on ->
@@ -166,7 +171,8 @@ fun SettingsScreen(
     QuietSwitch(page, modifier.fillMaxSize()) { shown ->
         SettingsPageFrame(
             title = shown.title,
-            onBack = if (shown == SettingsPage.Root) onBack else ({ open(SettingsPage.Root) }),
+            onBack = if (shown == SettingsPage.Root) onBack else up,
+            onSearch = if (shown == SettingsPage.Root) ({ open(SettingsPage.Search) }) else null,
             sections = settingsSections(shown, ui, actions, pro, prefs),
         )
     }
@@ -204,11 +210,12 @@ fun SettingsScreen(
 private fun SettingsPageFrame(
     title: String,
     onBack: (() -> Unit)?,
+    onSearch: (() -> Unit)?,
     sections: List<SettingsSection>,
 ) {
     val header = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Column(Modifier.fillMaxSize().nestedScroll(header.nestedScrollConnection)) {
-        ZenythCollapsingTopBar(title = title, scrollBehavior = header, onBack = onBack)
+        ZenythCollapsingTopBar(title = title, scrollBehavior = header, onBack = onBack, onSearch = onSearch)
         // The blocks rise in one after another as a page opens (P5).
         val stagger = rememberStagger()
         LazyColumn(

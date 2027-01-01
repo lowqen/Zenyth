@@ -1,120 +1,43 @@
 # What changed in this version, shown once after an update (WhatsNew.kt).
-# One file per versionCode: whatsnew/<versionCode>.txt. Under each [ko] / [en] /
-# [zh] heading: "> " is the welcome sentence, "## " starts a group, "- " is an
-# item. Other lines are ignored. Every language must have the same groups and
-# the same number of items in each (WhatsNewTest).
-# versionCode 22 = 0.17.0, compared with the last public release (0.16.0).
+# One file per versionCode: whatsnew/<versionCode>.txt. Under each 
+# Short and friendly (-요): a heading and one line or two each. The details are in
+# docs/release-notes-<version>.md, one tap away under «전체 변경 기록».
 
 [ko]
-> 봇과 둘 수 있게 되었고, 데이터베이스를 모아 두는 라이브러리가 생겼습니다. 엔진도 한층 빨라졌습니다.
-
-## 대국
-- 봇과 대국을 더했습니다. 캐릭터 31종, 내 실력에 맞춰 세기가 바뀌는 적응형 5종, 엔진 25단계 중에서 고르고, 도전 · 친선 · 도움 모두로 둡니다. 둔 판은 기록에 남습니다.
-- 봇은 두면서 한마디씩 하고, 타라구치-10 으로도 둡니다. 최근 몇 수만 보이는 «블라인드»도 있습니다.
-- 봇과 둔 판으로 «내 렌주 레이팅»을 추정합니다. 95% 범위와 그래프, 다음에 둘 만한 봇을 보여 주고, 기록을 파일로 옮길 수 있습니다.
-- «대국»이 아래 탭이 되고 봇과의 대국만 남았습니다. 보드에서 최강 엔진과 두던 모드는 없어졌고, 두던 판은 보드의 «두던 판으로 돌아가기»로 열 수 있습니다.
-
-## 라이브러리
-- 새 «라이브러리» 탭에서 여러 데이터베이스를 표지와 통계로 보고, 골라 열고, 합치고 나눕니다. 쓰던 DB 는 자동으로 옮겨집니다.
-- 폰의 폴더를 연결하면 그 안의 .db 를 바로 쓸 수 있습니다.
-- 이 기기의 DB 를 작고 빨리 열리는 새 형식으로 옮깁니다. DB 마다 처음 한 번이고 큰 DB 는 1분 넘게 걸릴 수 있습니다. 폴더의 .db 는 그대로이고 내보내기도 .db 로 나옵니다.
-
-## 리뷰와 기록
-- 끝난 리뷰가 폰에 남습니다. 리뷰 화면의 «지난 리뷰»에서 다시 엽니다.
-- 도중에 멈춘 리뷰는 같은 설정이면 멈춘 국면부터 이어 갑니다.
-- 판, 정확도, 승률 곡선을 한 장에 담은 «공유 카드»를 이미지로 저장할 수 있습니다.
-
-## 연구와 정석
-- 형세 그래프를 새로 그렸습니다. 크게 뒤집힌 수가 금색 점으로 보이고, 끌어서 그 수로 갑니다.
-- 정석 첫 화면이 학습 경로 · 주형 도감 · 전체 코스로 바뀌었습니다.
-- 내 정석을 제목 · 분류 · 태그 · 메모로 찾고, 정석에 태그를 달 수 있습니다.
-- 정석의 분류를 직접 쓰고, 하나만 파일로 저장하고, 같은 돌에 이르는 다른 수순을 바로 볼 수 있습니다.
-- RenjuNet 자료가 없으면 보드의 판과 리뷰한 기보로 오프닝과 랭킹을 채웁니다.
-
-## 엔진
-- 엔진을 Rapfi 0.45.3 으로 올렸습니다. 갤럭시 A16 에서 초당 읽는 국면이 약 1/3 늘었습니다.
-- 앱을 떠난 뒤에도 도는 분석은 30분 뒤에 멈춥니다. 설정 ▸ 엔진에서 시간을 바꾸거나 끌 수 있습니다.
-- 엔진 콘솔을 메시지만 보거나 낱말로 거르고, 파일로 저장할 수 있습니다. 리뷰 리포트에는 국면마다의 엔진 로그가 들어갑니다.
-
-## 둘러보기와 고친 점
-- 설정은 오른쪽 위 톱니바퀴로 옮겼습니다. 밝은 · 어두운 테마는 설정 ▸ 디자인에서 바꿉니다.
-- 보드 둘레의 누런 배경을 없앴습니다.
-- 설정 맨 아래의 «둘러보기»에서 앱의 기능을 네 쪽으로 훑어볼 수 있습니다.
-- 화면 읽기(TalkBack)가 판의 칸과 돌을 읽고 그 자리에 둘 수 있습니다. 키보드로는 방향키와 Enter 로 둡니다.
-- 렌주에서 흑의 금수 자리가 판에 표시되지 않고 둘 수도 있던 문제를 고쳤습니다.
+> 함께 둘 상대가 생기고, 분석은 더 빨라졌어요.
+## 봇과 한 판 어때요?
+- 개성 있는 봇 36종이 «대국» 탭에서 기다려요. 두다 보면 내 렌주 레이팅도 알 수 있어요.
+## 엔진이 더 빨라졌어요
+- 같은 시간에 더 많은 수를 읽어요.
+## DB를 한곳에 모았어요
+- «라이브러리»에서 열고, 합치고, 나눠 보세요. 처음 열 때 한 번, 작은 형식으로 바꾸느라 잠시 걸릴 수 있어요.
+## 리뷰가 사라지지 않아요
+- 멈춘 곳부터 이어 하고, 결과는 카드 한 장으로 자랑해 보세요.
+## 설정은 여기로 옮겼어요
+- 오른쪽 위 톱니바퀴를 눌러 보세요.
 
 [en]
-> You can now play bots, and keep your databases in a library. The engine is faster too.
-
-## Playing
-- Play a bot: 31 characters, 5 that adapt to your strength and 25 engine levels, with no help, a little or all of it. Every game is kept.
-- Bots comment as they play, and know Taraguchi-10. «Blindfold» shows only the latest stones.
-- «My Renju rating» is estimated from your bot games, with its 95% range, a chart and bots to play next. The records can be moved as a file.
-- «Play» is now a tab of its own, for games against bots. The board's mode for playing the full engine is gone; a game you had there can be opened with «Back to my board».
-
-## Library
-- The new «Library» tab shows your databases with covers and stats; open, merge and split them there. The database you had moves in by itself.
-- Connect a folder on the phone to use the .db files in it directly.
-- Databases on this device move to a smaller format that opens faster, once each; a large one can take over a minute. .db files in folders stay as they are, and exports are still .db.
-
-## Reviews and records
-- Finished reviews stay on the phone; open them again from «Past reviews» on the review screen.
-- A review that was stopped goes on from the position it reached, as long as the settings are the same.
-- A «Share card» puts the board, the accuracy and the win-rate curve in one image to save.
-
-## Research and joseki
-- The evaluation graph is redrawn: gold points mark the moves that swung the game, and dragging along it goes to a move.
-- Joseki opens on a new home with a learning path, an opening atlas and all courses.
-- Find your own joseki by title, class, tag or note, and give them tags.
-- Name a joseki's class yourself, save one joseki to a file, and go straight to the other move orders that reach it.
-- With no RenjuNet data, the openings and rankings are filled from your board and the games you reviewed.
-
-## Engine
-- The engine is now Rapfi 0.45.3. On a Galaxy A16 it reads about a third more positions a second.
-- An analysis left running after you leave the app stops after 30 minutes. Change the time or turn it off in Settings ▸ Engine.
-- The engine console can show messages only, be filtered by a word and be saved to a file. Review reports include the engine's log for each position.
-
-## Tour and fixes
-- Settings moved to the gear at the top right. Change the light or dark theme in Settings ▸ Design.
-- The yellow tint around the board is gone.
-- «Tour», at the bottom of Settings, walks through the app in four pages.
-- TalkBack reads each point of the board and can play there. On a keyboard, use the arrow keys and Enter.
-- In Renju, Black's forbidden points were not marked on the board and could be played. Both are fixed.
+> You have someone to play now, and analysis is faster.
+## Fancy a game?
+- 36 bots with a character of their own are waiting in the Play tab. Play a few and see your Renju rating.
+## A faster engine
+- It reads more moves in the same time.
+## Your databases in one place
+- Open, merge and split them in the Library. The first time, each is converted to a smaller format, which can take a moment.
+## Reviews that stay
+- Pick up where you stopped, and share the result as a card.
+## Settings have moved
+- Tap the gear at the top right.
 
 [zh]
-> 现在可以与机器人对局，还有了集中管理数据库的资料库。引擎也更快了。
-
-## 对局
-- 新增与机器人对局：可选 31 个角色、5 个会随你的水平调整强度的机器人和 25 个引擎等级，并可选择挑战、友谊或全部辅助。对局会保存记录。
-- 机器人会在对局中说话，也能下塔拉山口-10。还有只显示最近几手的「盲棋」。
-- 根据与机器人的对局估算「我的连珠等级分」，显示 95% 区间、曲线和推荐机器人，记录可导出为文件转移。
-- 「对局」成为单独的标签，只保留与机器人的对局。棋盘上与最强引擎对局的模式已取消，未下完的棋可用「回到原来的棋盘」打开。
-
-## 资料库
-- 在新的「资料库」标签中，以封面和统计查看多个数据库，并可打开、合并和拆分。原有的数据库会自动移入。
-- 连接手机上的文件夹后，可直接使用其中的 .db 文件。
-- 本机的数据库会转换为更小、打开更快的新格式，每个只需一次，较大的可能超过一分钟。文件夹中的 .db 保持不变，导出仍为 .db。
-
-## 复盘与记录
-- 完成的复盘会保存在手机上，可在复盘页面的「历史复盘」中再次打开。
-- 中途停止的复盘，只要设置相同，就会从停下的局面继续。
-- 可以把棋盘、准确度和胜率曲线合成一张「分享卡片」图片保存。
-
-## 研究与定式
-- 重新绘制了形势曲线：金色圆点标出形势大幅变化的一手，拖动即可跳到该手。
-- 定式首页改为学习路线、开局图鉴和全部课程。
-- 可按标题、分类、标签和注释查找自己的定式，并为定式添加标签。
-- 可自行填写定式的分类，将单个定式保存为文件，并直接查看到达同一局面的其他手顺。
-- 没有 RenjuNet 数据时，会用棋盘和已复盘的棋谱来填充开局和排行。
-
-## 引擎
-- 引擎升级到 Rapfi 0.45.3。在 Galaxy A16 上，每秒读取的局面增加约三分之一。
-- 离开应用后仍在运行的分析会在 30 分钟后停止，可在设置 ▸ 引擎中更改时间或关闭此功能。
-- 引擎控制台可只显示消息、按文字筛选，并保存为文件。复盘报告会附上每个局面的引擎日志。
-
-## 功能导览与修复
-- 设置移到右上角的齿轮。浅色与深色主题在设置 ▸ 外观中更改。
-- 去掉了棋盘周围的黄色背景。
-- 在设置最下方的「功能导览」中，用四页快速了解应用。
-- TalkBack 可朗读棋盘上的每个点并在该处落子。使用键盘时，用方向键和 Enter 落子。
-- 修复了连珠规则下棋盘不显示黑方禁手点、且仍可落子的问题。
+> 现在有了对手，分析也更快了。
+## 和机器人下一盘吧
+- 36 位个性十足的机器人在“对局”标签页等你。多下几盘，还能看到自己的连珠等级分。
+## 引擎更快了
+- 同样的时间，能算更多的棋。
+## 棋谱库集中在一处
+- 在“资料库”里打开、合并、拆分。首次打开时会转换为更小的格式，可能需要稍等片刻。
+## 复盘不会丢失
+- 可以从停下的地方继续，还能把结果做成一张卡片分享。
+## 设置搬到这里了
+- 点一下右上角的齿轮。

@@ -1,55 +1,82 @@
 package dev.gomoku.zenyth.feature.settings
 
 import android.content.Context
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import dev.gomoku.zenyth.core.designsystem.component.Button
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.unit.sp
 import dev.gomoku.zenyth.BuildConfig
+import dev.gomoku.zenyth.core.designsystem.component.Button
 import dev.gomoku.zenyth.core.designsystem.component.LocalUiPrefs
-import dev.gomoku.zenyth.core.designsystem.component.ZenythMark
+import dev.gomoku.zenyth.core.designsystem.component.LocalWaveFrames
+import dev.gomoku.zenyth.core.designsystem.component.drawStone
+import dev.gomoku.zenyth.core.designsystem.component.pressShape
 import dev.gomoku.zenyth.core.designsystem.component.rememberCalmFling
+import dev.gomoku.zenyth.core.designsystem.theme.LocalReducedMotion
+import dev.gomoku.zenyth.core.designsystem.theme.ZenythTheme
 import dev.gomoku.zenyth.core.i18n.AppLanguage
 import dev.gomoku.zenyth.core.i18n.appLanguage
 import dev.gomoku.zenyth.core.i18n.tr
+import kotlin.math.cos
+import kotlin.math.sin
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
@@ -64,7 +91,7 @@ data class ReleaseNotes(val intro: String? = null, val groups: List<Group> = emp
 
 /**
  * What changed in this version, told once: the first time the app opens after
- * an update, in a window like Settings ▸ 정보 (user request, 2026-10-29). A
+ * an update, in a sheet (user request, 2026-10-29). A
  * fresh install says nothing — there is no «before» to compare with — and the
  * same notes stay one tap away under 정보.
  *
@@ -164,118 +191,171 @@ fun WhatsNewOnUpdate() {
     }
 }
 
-/** [WhatsNewCard] in a dialog window. */
+/** [WhatsNewCard] in a sheet from the bottom. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WhatsNewDialog(notes: ReleaseNotes, onDismiss: () -> Unit) {
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        WhatsNewCard(notes, onDismiss, Modifier.padding(horizontal = 20.dp, vertical = 32.dp))
+    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheet,
+        containerColor = Color.Transparent,
+        dragHandle = null,
+        // The card runs to the screen's edge and keeps clear of the bar itself.
+        contentWindowInsets = { WindowInsets(0) },
+    ) {
+        WhatsNewCard(
+            notes,
+            modifier = Modifier.statusBarsPadding(),
+            onDismiss = { scope.launch { sheet.hide() }.invokeOnCompletion { onDismiss() } },
+        )
     }
 }
 
 /**
- * The window itself, after Mornye's welcome (user request, 2026-10-29) and
- * made easier to read: the app's mark where Mornye has a red «!», a two-line
- * welcome with the version, ✕ to close; then a sentence of welcome and the
- * changes in short titled groups instead of one block of prose; a fade where
- * the text runs on below the fold, so it is plain there is more; and one
- * filled pill to start, with the full release history beside it.
+ * The card, after Mornye's own (user request, 2027-01-01): a band of colour with
+ * the app's two stones in slow ripples, a large line saying what is out, a few
+ * short friendly lines, one wide key to start, and the full history under it.
+ * Where the text runs on below the fold it fades into the card.
  */
 @Composable
 fun WhatsNewCard(notes: ReleaseNotes, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
     val uri = LocalUriHandler.current
     val scroll = rememberScrollState()
+    val low = LocalConfiguration.current.screenHeightDp < 520
     Surface(
-        modifier = modifier.widthIn(max = 480.dp),
-        shape = MaterialTheme.shapes.extraLarge,
-        color = scheme.surfaceContainerHigh,
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(topStart = 36.dp, topEnd = 36.dp),
+        color = scheme.surfaceContainerLow,
     ) {
-        Column(Modifier.padding(start = 24.dp, end = 12.dp, top = 24.dp, bottom = 20.dp)) {
-            Row(verticalAlignment = Alignment.Top) {
-                ZenythMark(Modifier.size(44.dp))
-                Column(Modifier.weight(1f).padding(start = 16.dp, top = 2.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        tr("새로워진 점", "What's new", "新功能"),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = scheme.primary,
-                    )
-                    Text(
-                        tr(
-                            "Zenyth ${BuildConfig.VERSION_NAME}에\n오신 것을 환영합니다",
-                            "Welcome to\nZenyth ${BuildConfig.VERSION_NAME}",
-                            "欢迎使用\nZenyth ${BuildConfig.VERSION_NAME}",
-                        ),
-                        style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold),
-                    )
-                }
-                IconButton(onClick = onDismiss) {
-                    Icon(Icons.Filled.Close, contentDescription = tr("닫기", "Close", "关闭"))
-                }
-            }
-            Box(Modifier.padding(top = 18.dp, end = 12.dp).weight(1f, fill = false)) {
+        Column(Modifier.navigationBarsPadding()) {
+            Ripples(Modifier.fillMaxWidth().height(if (low) 84.dp else 164.dp))
+            Text(
+                whatsNewTitle(BuildConfig.VERSION_NAME),
+                modifier = Modifier.padding(start = 28.dp, end = 28.dp, top = 26.dp).semantics { heading() },
+                style = MaterialTheme.typography.headlineMedium.copy(
+                    fontSize = 29.sp, lineHeight = 37.sp, lineBreak = LineBreak.Heading,
+                ),
+            )
+            Box(Modifier.padding(start = 28.dp, end = 28.dp, top = 12.dp).weight(1f, fill = false)) {
                 NotesBody(notes, scroll)
-                // There is more below: the last lines fade into the card.
                 if (scroll.canScrollForward) {
                     Box(
                         Modifier
                             .align(Alignment.BottomCenter)
                             .fillMaxWidth()
-                            .height(48.dp)
-                            .background(Brush.verticalGradient(listOf(Color.Transparent, scheme.surfaceContainerHigh))),
+                            .height(56.dp)
+                            .background(Brush.verticalGradient(listOf(scheme.surfaceContainerLow.copy(alpha = 0f), scheme.surfaceContainerLow))),
                     )
                 }
             }
-            Row(
-                Modifier.fillMaxWidth().padding(top = 16.dp, end = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-                verticalAlignment = Alignment.CenterVertically,
+            val interaction = remember { MutableInteractionSource() }
+            Surface(
+                onClick = onDismiss,
+                modifier = Modifier
+                    .padding(start = 28.dp, end = 28.dp, top = 18.dp)
+                    .fillMaxWidth()
+                    .heightIn(min = 60.dp)
+                    .semantics { role = Role.Button },
+                shape = pressShape(interaction),
+                color = scheme.secondaryContainer,
+                contentColor = scheme.onSecondaryContainer,
+                interactionSource = interaction,
             ) {
-                TextButton(onClick = { runCatching { uri.openUri(WhatsNew.RELEASES_URL) } }) {
-                    Text(tr("전체 변경 기록", "All releases", "全部更新记录"))
+                Box(Modifier.padding(horizontal = 20.dp, vertical = 12.dp), contentAlignment = Alignment.Center) {
+                    Text(
+                        tr("시작하기", "Get started", "开始使用"),
+                        style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp, fontWeight = FontWeight.Bold),
+                    )
                 }
-                Button(onClick = onDismiss) {
-                    Text(tr("시작하기", "Get started", "开始使用"), modifier = Modifier.padding(horizontal = 8.dp))
-                }
+            }
+            TextButton(
+                onClick = { runCatching { uri.openUri(WhatsNew.RELEASES_URL) } },
+                modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 4.dp, bottom = 12.dp).heightIn(min = 48.dp),
+            ) {
+                Text(tr("전체 변경 기록", "All releases", "全部更新记录"), style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp))
             }
         }
     }
 }
 
+internal fun whatsNewTitle(version: String): String = tr(
+    "Zenyth $version${subjectParticle(version)} 나왔어요!",
+    "Zenyth $version is here!",
+    "Zenyth $version 来了！",
+)
+
+/** 이 or 가, by how the last digit is read: 영 일 삼 육 칠 팔 end in a consonant. */
+internal fun subjectParticle(version: String): String =
+    if (version.lastOrNull { it.isDigit() } in setOf('2', '4', '5', '9')) "가" else "이"
+
+/** The two stones of the app's mark on a scalloped seal, its rings turning slowly. */
+@Composable
+private fun Ripples(modifier: Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    val skin = ZenythTheme.board
+    val still = LocalReducedMotion.current || !LocalWaveFrames.current
+    val turn: State<Float> = if (still) {
+        remember { mutableFloatStateOf(0f) }
+    } else {
+        rememberInfiniteTransition(label = "ripples").animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(36_000, easing = LinearEasing), RepeatMode.Restart),
+            label = "ripples",
+        )
+    }
+    Canvas(modifier.background(scheme.primaryContainer).clipToBounds()) {
+        val unit = size.height / 164f
+        listOf(142f to 0.10f, 112f to 0.18f, 84f to 0.32f).forEachIndexed { i, (radius, alpha) ->
+            // Neighbours turn against each other.
+            val angle = (if (i % 2 == 0) 36f else -36f) * turn.value
+            drawPath(
+                scallop(center, radius * unit, angle + 12f * i), scheme.primary, alpha = alpha,
+                style = Stroke(7f * unit, join = StrokeJoin.Round),
+            )
+        }
+        drawPath(scallop(center, 58f * unit, -36f * turn.value), scheme.primary)
+        val black = Offset(center.x - 8f * unit, center.y)
+        drawStone(center.x + 11f * unit, center.y, 23f * unit, false, "", 1f, skin, 0.8.dp.toPx(), null)
+        drawCircle(scheme.primary, 24f * unit, black)
+        drawStone(black.x, black.y, 20.5f * unit, true, "", 1f, skin, 0.8.dp.toPx(), null)
+    }
+}
+
+/** A circle with ten soft waves along its edge. */
+private fun scallop(center: Offset, radius: Float, degrees: Float): Path = Path().apply {
+    for (i in 0 until 180) {
+        val a = Math.toRadians(i * 2.0)
+        val r = radius * (1 + 0.045f * cos(a * 10).toFloat())
+        val at = a + Math.toRadians(degrees.toDouble())
+        val x = center.x + r * cos(at).toFloat()
+        val y = center.y + r * sin(at).toFloat()
+        if (i == 0) moveTo(x, y) else lineTo(x, y)
+    }
+    close()
+}
+
 @Composable
 private fun NotesBody(notes: ReleaseNotes, scroll: ScrollState) {
     val scheme = MaterialTheme.colorScheme
+    val body = MaterialTheme.typography.bodyLarge.copy(lineHeight = 25.sp)
     Column(
-        Modifier.heightIn(max = 440.dp).verticalScroll(scroll, flingBehavior = rememberCalmFling()),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
+        Modifier.verticalScroll(scroll, flingBehavior = rememberCalmFling()),
+        verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
-        notes.intro?.let {
-            Text(it, style = MaterialTheme.typography.bodyLarge)
-        }
+        notes.intro?.let { Text(it, style = body, color = scheme.onSurfaceVariant) }
         notes.groups.forEach { group ->
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 group.title?.let {
-                    Text(
-                        it,
-                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                        color = scheme.primary,
-                    )
+                    Text(it, style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp, fontWeight = FontWeight.Bold))
                 }
-                group.items.forEach { item ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        // A small stone, sitting on the first line.
-                        Box(
-                            Modifier
-                                .padding(top = 8.dp)
-                                .size(6.dp)
-                                .clip(CircleShape)
-                                .background(scheme.onSurfaceVariant.copy(alpha = 0.6f)),
-                        )
-                        Text(item, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurface)
-                    }
-                }
+                group.items.forEach { Text(it, style = body, color = scheme.onSurfaceVariant) }
             }
         }
         // Room for the fade to pass over before the last line.
-        Box(Modifier.height(4.dp))
+        Box(Modifier.height(2.dp))
     }
 }
