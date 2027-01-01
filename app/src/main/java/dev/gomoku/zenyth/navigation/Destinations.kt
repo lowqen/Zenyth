@@ -5,17 +5,19 @@ import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.Science
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material.icons.outlined.GridOn
 import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.Science
-import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.SmartToy
 import androidx.compose.ui.graphics.vector.ImageVector
 import dev.gomoku.zenyth.R
 
 /**
- * Five bottom-bar entries, the same five as Zenyth Web after its U2 (library
- * plan): 보드 · 연구 · 정석 · 라이브러리 · 설정 — in expert mode too.
+ * Five bottom-bar entries: 보드 · 연구 · 정석 · 라이브러리 · 대국 — in expert
+ * mode too. «대국» is the bots' (user request, 2027-01-01): it took the place
+ * of 설정, which opens from the gear at the right end of every header
+ * ([Routes.SETTINGS]), and of the board's own game mode, which is gone.
  *
  * Seven was too many to read at a glance, and three of them (리뷰·익스플로러·랭킹)
  * are the same activity — studying a position away from the board. They now live
@@ -42,11 +44,14 @@ enum class Destination(
     Research("research", R.string.tab_research, Icons.Outlined.Science, Icons.Filled.Science),
     Joseki("joseki", R.string.tab_joseki, Icons.AutoMirrored.Outlined.MenuBook, Icons.AutoMirrored.Filled.MenuBook),
     Library("library", R.string.tab_library, Icons.Outlined.Inventory2, Icons.Filled.Inventory2),
-    Settings("settings", R.string.tab_settings, Icons.Outlined.Settings, Icons.Filled.Settings),
+    Play("play", R.string.tab_play, Icons.Outlined.SmartToy, Icons.Filled.SmartToy),
 }
 
 /** Routes that are not tabs of their own (design §6.1). */
 object Routes {
+    /** Settings, over whichever tab its gear was tapped on. */
+    const val SETTINGS = "settings"
+
     /** The library's first page — the graph's start (L5-6). */
     const val LIBRARY_HOME = "library/home"
 

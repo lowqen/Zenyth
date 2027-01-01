@@ -28,15 +28,10 @@ import dev.gomoku.zenyth.core.designsystem.component.LocalWaveFrames
 import dev.gomoku.zenyth.core.designsystem.component.ShellChrome
 import dev.gomoku.zenyth.core.designsystem.theme.ZenythTheme
 import dev.gomoku.zenyth.core.model.AppSettings
-import dev.gomoku.zenyth.core.model.BoardMode
 import dev.gomoku.zenyth.core.model.CandidateState
 import dev.gomoku.zenyth.core.model.CellTag
-import dev.gomoku.zenyth.core.model.ClockSide
-import dev.gomoku.zenyth.core.model.ComputerSide
 import dev.gomoku.zenyth.core.model.ConnectionState
 import dev.gomoku.zenyth.core.model.DbCellKind
-import dev.gomoku.zenyth.core.model.GameClock
-import dev.gomoku.zenyth.core.model.GameState
 import dev.gomoku.zenyth.core.model.Move
 import dev.gomoku.zenyth.core.model.MoveQuality
 import dev.gomoku.zenyth.core.model.OpeningEval
@@ -99,22 +94,6 @@ class BoardLiveScreenshotTest(private val variant: Variant) {
         rig.screen("screen_live_analysis")
     }
 
-    /** The game tab with the clock running. */
-    @Test
-    fun liveGame() {
-        val rig = live(AppSettings(showClock = true)) {
-            game.replaceLine(stones)
-            game.modeFlow.value = BoardMode.GAME
-            game.stateFlow.value = GameState(
-                computerSide = ComputerSide.WHITE,
-                clock = GameClock(limited = true, turnLimitMs = 60_000, matchLimitMs = 600_000)
-                    .start(ClockSide.HUMAN)
-                    .tick(12_250),
-            )
-        }
-        rig.screen("screen_live_game")
-    }
-
     /** The board at 130 %: wider than its box, in a sideways scroll. */
     @Test
     fun liveZoom() {
@@ -170,7 +149,7 @@ class BoardLiveScreenshotTest(private val variant: Variant) {
                 val density = LocalDensity.current
                 CompositionLocalProvider(
                     LocalDensity provides Density(density.density, variant.fontScale),
-                    LocalShellChrome provides ShellChrome(ConnectionState.Ready, variant.dark, onStartEngine = {}, onToggleTheme = {}),
+                    LocalShellChrome provides ShellChrome(ConnectionState.Ready, onStartEngine = {}, onSettings = {}),
                     LocalWaveFrames provides false,
                 ) {
                     Surface(Modifier.size(width, height), color = MaterialTheme.colorScheme.background) { content() }

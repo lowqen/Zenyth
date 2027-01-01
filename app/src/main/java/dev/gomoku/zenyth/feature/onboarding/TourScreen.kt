@@ -270,9 +270,9 @@ private fun TourPage.head(): Triple<ImageVector, String, String> = when (this) {
         Icons.Filled.GridOn,
         tr("두고 분석하기", "Play and analyse", "落子与分析"),
         tr(
-            "보드는 [분석] · [대국] 두 탭입니다. 판이 따로라 섞이지 않고, 둘 다 자동 저장됩니다",
-            "The board has two tabs, Analysis and Play. Each keeps its own position, and both are saved as you go",
-            "棋盘分为［分析］和［对局］两页。两盘各自独立、互不混杂，并会自动保存",
+            "보드에서 국면을 분석하고, [대국] 탭에서 봇과 둡니다. 판이 따로라 섞이지 않고, 둘 다 자동 저장됩니다",
+            "Analyse positions on the board, and play bots on the Play tab. Each keeps its own position, and both are saved as you go",
+            "在棋盘上分析局面，在［对局］标签与机器人对局。两盘各自独立、互不混杂，并会自动保存",
         ),
     )
     TourPage.Research -> Triple(

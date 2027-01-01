@@ -73,10 +73,12 @@ import dev.gomoku.zenyth.feature.onboarding.LocalOpenTour
  * [dev.gomoku.zenyth.core.model.DesktopSettings], so they cannot drift from
  * the file layout — are one more page in expert mode. The pages are this
  * screen's own state, not navigation routes: the tab bar stays where it is and
- * the system back goes up a page before it leaves the tab.
+ * the system back goes up a page before it leaves settings. [onBack] returns to
+ * the screen the gear was tapped on.
  */
 @Composable
 fun SettingsScreen(
+    onBack: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
@@ -164,7 +166,7 @@ fun SettingsScreen(
     QuietSwitch(page, modifier.fillMaxSize()) { shown ->
         SettingsPageFrame(
             title = shown.title,
-            onBack = if (shown == SettingsPage.Root) null else ({ open(SettingsPage.Root) }),
+            onBack = if (shown == SettingsPage.Root) onBack else ({ open(SettingsPage.Root) }),
             sections = settingsSections(shown, ui, actions, pro, prefs),
         )
     }

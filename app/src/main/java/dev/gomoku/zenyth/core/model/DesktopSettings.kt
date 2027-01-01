@@ -117,17 +117,17 @@ object DesktopSettings {
                 ),
             ),
             engineKey = "rule",
-            note = tr("오프닝 규칙(3~6)의 엔진 기본 규칙은 각각 프리스타일/렌주/렌주/표준입니다", "Opening rules 3-6 sit on freestyle / renju / renju / standard respectively", "开局规则(3~6)对应的引擎基础规则分别为无禁手/有禁手/有禁手/六不赢"),
+            note = tr("오프닝 규칙(3~6)은 PC 용입니다. 이 앱은 그 바탕 규칙(프리스타일/렌주/렌주/표준)으로 읽습니다", "Opening rules 3-6 are the PC's; this app reads by the rule under them (freestyle / renju / renju / standard)", "开局规则(3~6)供 PC 使用，本应用按其基础规则(无禁手/有禁手/有禁手/六不赢)分析"),
             get = { it.rule }, set = { s, v -> s.copy(rule = v) },
         )
         bool(
             "computerBlack", "computer play black (0: no, 1: yes)", tr("컴퓨터가 흑돌 플레이", "Computer Plays Black", "计算机执黑"),
-            SettingCategory.GAME, note = tr("새 대국을 시작할 때 적용됩니다(보드 화면에서도 바꿀 수 있음)", "Applies when a new game starts (the board screen can change it too)", "新对局开始时生效(也可在棋盘界面更改)"),
+            SettingCategory.GAME, note = tr("데스크톱 전용 — 값만 보관합니다", "Desktop only — the value is kept, nothing more", "仅桌面版使用，只保存此值"),
             get = { it.computerBlack }, set = { s, v -> s.copy(computerBlack = v) },
         )
         bool(
             "computerWhite", "computer play white (0: no, 1: yes)", tr("컴퓨터가 백돌 플레이", "Computer Plays White", "计算机执白"),
-            SettingCategory.GAME, note = tr("새 대국을 시작할 때 적용됩니다(보드 화면에서도 바꿀 수 있음)", "Applies when a new game starts (the board screen can change it too)", "新对局开始时生效(也可在棋盘界面更改)"),
+            SettingCategory.GAME, note = tr("데스크톱 전용 — 값만 보관합니다", "Desktop only — the value is kept, nothing more", "仅桌面版使用，只保存此值"),
             get = { it.computerWhite }, set = { s, v -> s.copy(computerWhite = v) },
         )
         int(

@@ -37,6 +37,7 @@ import dev.gomoku.zenyth.core.model.SettingsFile
 import dev.gomoku.zenyth.core.model.Swap2Choice
 import dev.gomoku.zenyth.core.model.TapResult
 import dev.gomoku.zenyth.core.model.ToolsOutcome
+import dev.gomoku.zenyth.core.model.SavedBoard
 import dev.gomoku.zenyth.core.model.ToolsState
 import dev.gomoku.zenyth.data.board.BoardImageIo
 import dev.gomoku.zenyth.data.game.GameFileIo
@@ -111,6 +112,7 @@ internal class FakeGame : GameRepository {
     val positionFlow = MutableStateFlow(Position())
     val stateFlow = MutableStateFlow(GameState())
     val modeFlow = MutableStateFlow(BoardMode.ANALYSIS)
+    var oldGame: SavedBoard? = null
     val futureFlow = MutableStateFlow<List<Move>>(emptyList())
     var tapResult: TapResult = TapResult.Placed
     val taps = mutableListOf<Move>()
@@ -126,6 +128,8 @@ internal class FakeGame : GameRepository {
     override suspend fun setMode(mode: BoardMode) {
         modeFlow.value = mode
     }
+
+    override suspend fun takeParkedGame(): SavedBoard? = oldGame.also { oldGame = null }
 
     override suspend fun tap(cell: Move): TapResult {
         taps += cell

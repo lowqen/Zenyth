@@ -28,7 +28,6 @@ import dev.gomoku.zenyth.core.model.DbCellKind
 import dev.gomoku.zenyth.core.model.FontSpec
 import dev.gomoku.zenyth.core.model.GamePrompt
 import dev.gomoku.zenyth.core.model.Move
-import dev.gomoku.zenyth.core.model.Swap2Choice
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalClipboard
 import dev.gomoku.zenyth.core.common.plainText
@@ -40,78 +39,22 @@ import kotlinx.coroutines.launch
  * string, board text and comment, plus the research badge drawn over the board.
  */
 
-/**
- * One dialog per desktop game dialog: the swap questions, the number of fifth
- * moves, and the three information popups.
- */
-@OptIn(ExperimentalLayoutApi::class)
+/** What a tap or a script can be told on the analysis board; openings are negotiated on the bots' tab. */
 @Composable
 internal fun GamePromptDialog(
     prompt: GamePrompt,
     size: Int,
-    onSwap: (Boolean) -> Unit,
-    onSwap2: (Swap2Choice) -> Unit,
-    onFifthCount: (Int) -> Unit,
     onDismiss: () -> Unit,
 ) {
     when (prompt) {
-        is GamePrompt.Swap -> AlertDialog(
-            onDismissRequest = { onSwap(false) },
-            title = { Text(tr("교환하시겠습니까?", "Swap?", "交换?")) },
-            text = {
-                Text(
-                    buildString {
-                        append(tr("돌을 바꿔 잡으면 이후 컴퓨터가 반대 색을 둡니다.", "Swapping colours makes the computer play the other side from here on.", "交换执子后，计算机将从此执另一方。"))
-                        prompt.fifthCount?.let { append(tr("\n5수 후보 수 N = $it", "\nCandidate 5th moves N = $it", "\n第5手候选数 N = $it")) }
-                    },
-                )
-            },
-            confirmButton = { Button(onClick = { onSwap(true) }) { Text(tr("교환", "Swap", "交换")) } },
-            dismissButton = { TextButton(onClick = { onSwap(false) }) { Text(tr("그대로", "Keep", "不交换")) } },
-        )
-
-        GamePrompt.Swap2 -> AlertDialog(
-            onDismissRequest = { onSwap2(Swap2Choice.STAY_WHITE) },
-            title = { Text(tr("하나를 선택하세요", "Choose one", "请选择一个选项")) },
-            text = { Text(tr("스왑2: 백을 유지하거나, 돌을 바꾸거나, 2수를 더 놓습니다.", "Swap2: keep White, swap colours, or add two more moves.", "两次交换：继续执白、交换执子，或再下两手。")) },
-            confirmButton = {
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    TextButton(onClick = { onSwap2(Swap2Choice.STAY_WHITE) }) { Text(tr("백 유지", "Keep White", "继续执白")) }
-                    TextButton(onClick = { onSwap2(Swap2Choice.SWAP) }) { Text(tr("교환", "Swap", "交换")) }
-                    Button(onClick = { onSwap2(Swap2Choice.ADD_TWO) }) { Text(tr("2수 추가", "Add two", "增加两子")) }
-                }
-            },
-        )
-
-        GamePrompt.FifthCount -> AlertDialog(
-            onDismissRequest = { onFifthCount(1) },
-            title = { Text(tr("5수 후보 개수 (1~8)", "Number of 5th-move candidates (1-8)", "第5手打点数 (1~8)")) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(tr("상대에게 제시할 5수의 개수 N을 고르세요.", "Choose N, how many 5th moves to offer your opponent.", "请选择要给对手的第5手打点数 N。"))
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        (1..8).forEach { n ->
-                            AssistChip(onClick = { onFifthCount(n) }, label = { Text("$n") })
-                        }
-                    }
-                }
-            },
-            confirmButton = {},
-        )
-
-        GamePrompt.SwapInfo -> InfoDialog(tr("교환", "Swap", "交换"), tr("상대가 돌을 바꿔 잡았습니다.", "Your opponent swapped colours.", "对手选择了交换执子。"), onDismiss)
-        GamePrompt.IllegalOpening -> InfoDialog(
-            tr("표준 오프닝이 아닙니다", "Illegal Opening", "开局不合法"),
-            tr("첫 3수는 정중앙 근처(2수는 ±1, 3수는 ±2)여야 합니다. 판을 초기화했습니다.", "The first three moves must sit near the centre (move 2 within ±1, move 3 within ±2). The board has been cleared.", "前三手必须靠近天元(第2手在 ±1 内，第3手在 ±2 内)。棋盘已清空。"),
-            onDismiss,
-        )
         is GamePrompt.Forbidden -> InfoDialog(
             tr("금수", "Forbidden", "禁手"),
             tr("${prompt.cell.label(size)}는 흑의 금수입니다.", "${prompt.cell.label(size)} is forbidden for Black.", "${prompt.cell.label(size)} 是黑棋的禁手。"),
             onDismiss,
         )
         GamePrompt.Timeout -> InfoDialog(tr("시간 초과", "Time out", "超时"), tr("제한 시간을 모두 사용했습니다.", "The time limit has run out.", "限定时间已用完。"), onDismiss)
-        is GamePrompt.Info -> InfoDialog(tr("대국", "Game", "对局"), prompt.text, onDismiss)
+        is GamePrompt.Info -> InfoDialog(tr("보드", "Board", "棋盘"), prompt.text, onDismiss)
+        else -> Unit
     }
 }
 

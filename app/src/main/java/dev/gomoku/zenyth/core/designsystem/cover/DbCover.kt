@@ -96,7 +96,7 @@ fun DbCover(
  */
 internal val LocalCoverDark = staticCompositionLocalOf<Boolean?> { null }
 
-/** The page re-coloured from [key]'s hue ([CoverPalette.coverScheme]) — `WoodTheme`'s way, for this subtree only. */
+/** The page re-coloured from [key]'s hue ([CoverPalette.coverScheme]) — for this subtree only. */
 @Composable
 fun CoverTheme(key: CoverKey, content: @Composable () -> Unit) {
     val base = MaterialTheme.colorScheme

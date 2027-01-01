@@ -32,7 +32,6 @@ import androidx.compose.material.icons.filled.FirstPage
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -55,30 +54,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.fillMaxSize
 import dev.gomoku.zenyth.core.designsystem.component.CappedFontScale
-import dev.gomoku.zenyth.core.designsystem.component.ZenythSegmented
 import dev.gomoku.zenyth.core.designsystem.component.rememberZenythHaptics
 import dev.gomoku.zenyth.core.designsystem.theme.MOTION_VALUE
 import dev.gomoku.zenyth.core.designsystem.theme.ZenythTheme
 import dev.gomoku.zenyth.core.designsystem.theme.tabular
 import dev.gomoku.zenyth.core.i18n.tr
-import dev.gomoku.zenyth.core.model.BoardMode
-import dev.gomoku.zenyth.core.model.ComputerSide
 import kotlin.math.abs
 import kotlin.math.roundToInt
-
-/** 분석 | 대국 — analysis first, it is what a first visit opens on. */
-@Composable
-internal fun BoardModeSwitch(mode: BoardMode, onMode: (BoardMode) -> Unit, modifier: Modifier = Modifier) {
-    ZenythSegmented(
-        options = listOf(
-            BoardMode.ANALYSIS to tr("분석", "Analysis", "分析"),
-            BoardMode.GAME to tr("대국", "Play", "对局"),
-        ),
-        selection = mode,
-        onSelect = onMode,
-        modifier = modifier,
-    )
-}
 
 /** Finger travel along the toolbar that steps one move when scrubbing. */
 private val ScrubStep = 28.dp
@@ -88,11 +70,9 @@ private val ScrubStep = 28.dp
  * (UI overhaul 2, M5): a button group with no pill behind it. In the middle
  * the one primary action, ▶ — a wide rounded square in the strong accent; on
  * either side `<` `>`, keys in the pale accent; at the ends `|<` `>|`, and
- * further out «새 판» and, on the game tab, the side swap (where Mornye keeps
- * shuffle and repeat), as smaller round keys on a quiet face. Every button has
+ * further out «새 판», as smaller round keys on a quiet face. Every button has
  * a face — bare icons beside boxed keys left the ends floating (device review)
- * — and the order of importance is told by size and colour. On the game tab
- * there is no ▶: the engine moves on its own turns.
+ * — and the order of importance is told by size and colour.
  *
  * The keys answer a press by squaring their corners a little and springing
  * back; ▶ is rounder while the engine reads, so the state shows in its shape
@@ -116,7 +96,6 @@ internal fun MoveToolbar(
     onToggle: () -> Unit,
     onRedo: () -> Unit,
     onLast: () -> Unit,
-    onSwapSides: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val blocked = ui.game.thinking || ui.game.prompt != null
@@ -164,30 +143,21 @@ internal fun MoveToolbar(
             EndKey(Icons.Filled.Refresh, tr("새 판", "New board", "新建"), true, onNewBoard, BareSize * k)
             EndKey(Icons.Filled.FirstPage, tr("처음으로", "To start", "到开头"), canBack, onFirst, BareSize * k)
             ToolKey(Icons.Filled.ChevronLeft, tr("한 수 뒤로", "Back one", "后退一步"), canBack, onUndo, KeySize * k, KeySize * k)
-            if (ui.analysisTab) {
-                val running = ui.analyzing || ui.balancing
-                ToolKey(
-                    icon = if (running) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                    label = if (running) tr("엔진 멈춤", "Pause engine", "暂停引擎") else tr("엔진 분석", "Analyse", "引擎分析"),
-                    enabled = running || ui.canAnalyze,
-                    onClick = onToggle,
-                    width = PlayWidth * k,
-                    height = KeySize * k,
-                    tone = KeyTone.Strong,
-                    round = running,
-                )
-            }
+            val running = ui.analyzing || ui.balancing
+            ToolKey(
+                icon = if (running) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                label = if (running) tr("엔진 멈춤", "Pause engine", "暂停引擎") else tr("엔진 분석", "Analyse", "引擎分析"),
+                enabled = running || ui.canAnalyze,
+                onClick = onToggle,
+                width = PlayWidth * k,
+                height = KeySize * k,
+                tone = KeyTone.Strong,
+                round = running,
+            )
             ToolKey(Icons.Filled.ChevronRight, tr("한 수 앞으로", "Forward one", "前进一步"), canForward, onRedo, KeySize * k, KeySize * k)
             EndKey(Icons.AutoMirrored.Filled.LastPage, tr("끝으로", "To end", "到末尾"), canForward, onLast, BareSize * k)
-            if (!ui.analysisTab) {
-                val side = ui.game.computerSide
-                val canSwap = (side == ComputerSide.BLACK || side == ComputerSide.WHITE) &&
-                    !ui.game.thinking && ui.game.prompt == null
-                EndKey(Icons.Filled.SwapHoriz, tr("진영 전환", "Swap sides", "交换执子"), canSwap, onSwapSides, BareSize * k)
-            } else {
-                // The swap's place stays, so the group does not shift between the tabs.
-                Spacer(Modifier.size(BareSize * k))
-            }
+            // As wide as «새 판» at the other end, so ▶ stays in the middle.
+            Spacer(Modifier.size(BareSize * k))
         }
     }
 }
@@ -203,9 +173,8 @@ internal fun MoveToolbar(
     onToggle: () -> Unit,
     onRedo: () -> Unit,
     onLast: () -> Unit,
-    onSwapSides: () -> Unit,
     modifier: Modifier = Modifier,
-) = MoveToolbar(ui.moveToolbarUi(), onNewBoard, onFirst, onUndo, onToggle, onRedo, onLast, onSwapSides, modifier)
+) = MoveToolbar(ui.moveToolbarUi(), onNewBoard, onFirst, onUndo, onToggle, onRedo, onLast, modifier)
 
 /** The bare icons at the toolbar's ends (touch target, not a face). */
 private val BareSize = 44.dp

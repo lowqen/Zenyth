@@ -14,7 +14,6 @@ import dev.gomoku.zenyth.core.designsystem.component.LocalWaveFrames
 import dev.gomoku.zenyth.core.designsystem.component.ShellChrome
 import dev.gomoku.zenyth.core.designsystem.theme.ZenythTheme
 import dev.gomoku.zenyth.core.model.AppSettings
-import dev.gomoku.zenyth.core.model.BoardMode
 import dev.gomoku.zenyth.core.model.ClockSide
 import dev.gomoku.zenyth.core.model.ComputerSide
 import dev.gomoku.zenyth.core.model.ConnectionState
@@ -89,7 +88,7 @@ class BoardRecompositionBaselineTest {
             ZenythTheme(darkTheme = false) {
                 CompositionLocalProvider(
                     LocalWaveFrames provides false,
-                    LocalShellChrome provides ShellChrome(ConnectionState.Ready, false, onStartEngine = {}, onToggleTheme = {}),
+                    LocalShellChrome provides ShellChrome(ConnectionState.Ready, onStartEngine = {}, onSettings = {}),
                 ) {
                     BoardScreen(viewModel = rig.vm)
                 }
@@ -127,8 +126,7 @@ class BoardRecompositionBaselineTest {
             rig.vm.onStopAnalyze()
             frame()
 
-            // ---- the game tab, its clock ticking ---------------------------
-            rig.game.modeFlow.value = BoardMode.GAME
+            // ---- the clock ticking under the board ---------------------------
             rig.game.stateFlow.value = GameState(
                 computerSide = ComputerSide.WHITE,
                 clock = GameClock(limited = true, turnLimitMs = 60_000, matchLimitMs = 600_000).start(ClockSide.HUMAN),

@@ -60,11 +60,11 @@ import dev.gomoku.zenyth.domain.play.toMoves
 import dev.gomoku.zenyth.domain.play.zone
 
 /**
- * 봇과 대국 (Zenyth Web's `/play`). It opens inside the board tab: first the choice of
- * bot, then the board with the game under it. Leaving the page keeps the game.
+ * 봇과 대국 (Zenyth Web's `/play`), the «대국» tab: first the choice of bot, then the
+ * board with the game under it. Leaving the tab keeps the game.
  */
 @Composable
-fun PlayScreen(onBack: () -> Unit, viewModel: PlayViewModel = hiltViewModel()) {
+fun PlayScreen(viewModel: PlayViewModel = hiltViewModel()) {
     val session = viewModel.session
     val state by session.state.collectAsStateWithLifecycle()
     val showNumbers by viewModel.showNumbers.collectAsStateWithLifecycle()
@@ -77,7 +77,6 @@ fun PlayScreen(onBack: () -> Unit, viewModel: PlayViewModel = hiltViewModel()) {
         session.attach()
         onStopOrDispose { session.detach() }
     }
-    BackHandler(onBack = onBack)
     BackHandler(enabled = rating) { rating = false }
 
     val exportTo = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
@@ -139,7 +138,7 @@ fun PlayScreen(onBack: () -> Unit, viewModel: PlayViewModel = hiltViewModel()) {
                 onImport = { importFrom.launch(arrayOf("*/*")) },
             )
         },
-        onBack = { if (rating) rating = false else onBack() },
+        onBack = { rating = false },
     )
 
     leaving?.let { how ->
@@ -222,12 +221,13 @@ internal fun PlayContent(
         ZenythTopBar(
             title = null,
             leading = {
-                RoundBackButton(onBack)
+                val page = showRating && state.game == null
+                if (page) RoundBackButton(onBack)
                 Text(
-                    if (showRating && state.game == null) tr("내 렌주 레이팅", "My Renju rating", "我的连珠等级分") else tr("봇과 대국", "Play a bot", "与机器人对局"),
+                    if (page) tr("내 렌주 레이팅", "My Renju rating", "我的连珠等级分") else tr("봇과 대국", "Play a bot", "与机器人对局"),
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(start = 8.dp),
+                    modifier = Modifier.padding(start = if (page) 8.dp else 0.dp),
                 )
             },
             // The engine chip is the analysis engine's; bots have their own.

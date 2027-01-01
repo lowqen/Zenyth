@@ -18,8 +18,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.DarkMode
-import androidx.compose.material.icons.filled.LightMode
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.filled.Thermostat
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -68,14 +67,14 @@ val LocalSnackbarHostState = staticCompositionLocalOf { SnackbarHostState() }
 
 /**
  * What the top bar shows on its right, on every screen: the engine's state in a
- * word, and the theme switch. Provided once by the app shell, so no screen has
+ * word, and the way to settings. Provided once by the app shell, so no screen has
  * to know the engine exists to report on it (Zenyth Web `TopBar`).
  */
 data class ShellChrome(
     val connection: ConnectionState,
-    val dark: Boolean,
     val onStartEngine: () -> Unit,
-    val onToggleTheme: () -> Unit,
+    /** The gear (user request, 2027-01-01: it took the theme switch's place); null hides it. */
+    val onSettings: (() -> Unit)? = null,
     /** Threads the on-device engine is held to by heat or battery saver (T1), or null. */
     val thermalThreads: Int? = null,
 )
@@ -87,11 +86,10 @@ val LocalShellChrome = compositionLocalOf<ShellChrome?> { null }
  *
  * The subtitle under the title is gone (Zenyth Web's calm redesign): it repeated
  * what the tab already said and took a line of height from the board. On the
- * right, the engine chip and the theme switch, whichever screen this is.
+ * right, the engine chip and the settings gear, whichever screen this is.
  *
- * [title] null drops the title too — the board's header, where the selected tab
- * already says «보드» and the line is better spent on the board (UI overhaul P2).
- * [leading] then takes the left end: the board puts its 분석 | 대국 switch there.
+ * [title] null leaves the left end to [leading]: a page under another one puts
+ * its back button and name there.
  * [engineChip] false leaves the chip out for a while — a bar whose actions
  * need the room (the library's pick mode, L5-7 실기 «본 것» 2).
  *
@@ -215,7 +213,7 @@ fun RoundBackButton(
 }
 
 /**
- * The engine chip and the theme switch — the right end of every header, and on
+ * The engine chip and the settings gear — the right end of every header, and on
  * its own where a screen has no header (the board turned sideways, whose whole
  * height goes to the board).
  */
@@ -228,12 +226,14 @@ fun ShellActions(modifier: Modifier = Modifier, engineChip: Boolean = true) {
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         if (engineChip) EngineChip(chrome.connection, chrome.onStartEngine, thermalThreads = chrome.thermalThreads)
-        IconButton(onClick = chrome.onToggleTheme) {
-            Icon(
-                if (chrome.dark) Icons.Filled.LightMode else Icons.Filled.DarkMode,
-                contentDescription = if (chrome.dark) tr("밝은 테마", "Light theme", "浅色主题") else tr("어두운 테마", "Dark theme", "深色主题"),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        chrome.onSettings?.let { onSettings ->
+            IconButton(onClick = onSettings) {
+                Icon(
+                    Icons.Outlined.Settings,
+                    contentDescription = tr("설정", "Settings", "设置"),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }

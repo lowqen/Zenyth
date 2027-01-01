@@ -1,11 +1,6 @@
 package dev.gomoku.zenyth.core.designsystem
 
 import dev.gomoku.zenyth.BuildConfig
-import dev.gomoku.zenyth.feature.board.T10AskStrip
-import dev.gomoku.zenyth.core.model.T10Step
-import dev.gomoku.zenyth.core.model.T10State
-import dev.gomoku.zenyth.core.designsystem.component.BoardMarkColors
-import dev.gomoku.zenyth.core.designsystem.component.BoardMark
 import dev.gomoku.zenyth.core.designsystem.component.WavyProgress
 import dev.gomoku.zenyth.core.designsystem.component.OutlinedButton
 import dev.gomoku.zenyth.core.designsystem.component.FilledTonalButton
@@ -70,7 +65,6 @@ import dev.gomoku.zenyth.core.designsystem.component.ShellChrome
 import dev.gomoku.zenyth.core.designsystem.component.StatusDot
 import dev.gomoku.zenyth.core.designsystem.theme.ZenythTheme
 import dev.gomoku.zenyth.core.model.AnalysisSnapshot
-import dev.gomoku.zenyth.core.model.BoardMode
 import dev.gomoku.zenyth.core.model.CellTag
 import dev.gomoku.zenyth.core.model.ConnectionState
 import dev.gomoku.zenyth.core.model.Move
@@ -78,8 +72,8 @@ import dev.gomoku.zenyth.core.model.PvSnapshot
 import dev.gomoku.zenyth.core.model.SearchStats
 import dev.gomoku.zenyth.core.model.TagKind
 import dev.gomoku.zenyth.feature.board.AnalysisCard
+import dev.gomoku.zenyth.feature.board.AnalysisOptions
 import dev.gomoku.zenyth.feature.board.BoardLandscape
-import dev.gomoku.zenyth.feature.board.BoardModeSwitch
 import dev.gomoku.zenyth.feature.board.BoardPaneTabs
 import dev.gomoku.zenyth.feature.connection.ConnectionUiState
 import dev.gomoku.zenyth.feature.connection.EngineLogContent
@@ -88,7 +82,6 @@ import dev.gomoku.zenyth.core.model.EngineEndpoint
 import dev.gomoku.zenyth.feature.board.BoardPortrait
 import dev.gomoku.zenyth.feature.board.BoardUiState
 import dev.gomoku.zenyth.feature.board.EvalView
-import dev.gomoku.zenyth.feature.board.GameCard
 import dev.gomoku.zenyth.feature.board.GameFileActions
 import dev.gomoku.zenyth.feature.board.MoveToolbar
 import dev.gomoku.zenyth.feature.board.PositionCard
@@ -172,14 +165,11 @@ class DesignSystemScreenshotTest(private val variant: Variant) {
 
     @Test
     fun boardChrome() = shot("board_chrome") {
-        BoardModeSwitch(BoardMode.ANALYSIS, onMode = {})
         toolbar(analysing)
         toolbar(analysing.copy(analyzing = false))
-        toolbar(playing)
-        // The summary line the sheet rests on: read, nothing read yet, a game.
+        // The summary line the sheet rests on: read, nothing read yet.
         SummaryStrip(analysing)
         SummaryStrip(BoardUiState(connection = ConnectionState.Ready))
-        SummaryStrip(playing)
     }
 
     /**
@@ -218,12 +208,11 @@ class DesignSystemScreenshotTest(private val variant: Variant) {
             BoardLandscape(
                 ui = analysing,
                 board = { mod -> GomokuBoard(render = sampleRender, modifier = mod) },
-                modeSwitch = { BoardModeSwitch(BoardMode.ANALYSIS, onMode = {}) },
                 toolbar = { toolbar(analysing) },
                 summary = { SummaryStrip(analysing) },
                 cards = {
                     AnalysisCard(analysing, onPreview = {})
-                    PositionCard(analysing, noFiles, onResign = {}, onDraw = {})
+                    PositionCard(analysing, noFiles)
                 },
             )
         }
@@ -234,13 +223,12 @@ class DesignSystemScreenshotTest(private val variant: Variant) {
         BoardPortrait(
             ui = analysing,
             board = { mod -> GomokuBoard(render = sampleRender, modifier = mod) },
-            modeSwitch = { BoardModeSwitch(BoardMode.ANALYSIS, onMode = {}) },
             toolbar = { toolbar(analysing) },
             summary = { SummaryStrip(analysing) },
             cards = {
                 PositionStrip(analysing)
                 AnalysisCard(analysing, onPreview = {})
-                PositionCard(analysing, noFiles, onResign = {}, onDraw = {})
+                PositionCard(analysing, noFiles)
             },
             sheetUp = sheetUp,
             paneTabs = { BoardPaneTabs(log, onSelect = {}, Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) },
@@ -276,7 +264,6 @@ class DesignSystemScreenshotTest(private val variant: Variant) {
         onToggle = {},
         onRedo = {},
         onLast = {},
-        onSwapSides = {},
     )
 
     /**
@@ -333,7 +320,6 @@ class DesignSystemScreenshotTest(private val variant: Variant) {
     @Test
     fun boardMiniBar() = shot("board_mini") {
         MiniAnalysisContent(analysing, onOpen = {}, onPause = {})
-        toolbar(playing)
         WavyProgress(0f)
         WavyProgress(0.4f)
         WavyProgress(1f)
@@ -357,7 +343,7 @@ class DesignSystemScreenshotTest(private val variant: Variant) {
                 val density = LocalDensity.current
                 CompositionLocalProvider(
                     LocalDensity provides Density(density.density, fontScale),
-                    LocalShellChrome provides ShellChrome(ConnectionState.Thinking, dark, onStartEngine = {}, onToggleTheme = {}),
+                    LocalShellChrome provides ShellChrome(ConnectionState.Thinking, onStartEngine = {}, onSettings = {}),
                     LocalWaveFrames provides false,
                 ) {
                     Surface(Modifier.size(width, height), color = MaterialTheme.colorScheme.background) { content() }
@@ -377,7 +363,7 @@ class DesignSystemScreenshotTest(private val variant: Variant) {
                 connection = ConnectionState.Ready,
                 dark = variant.dark,
                 onStartEngine = {},
-                onToggleTheme = {},
+                onSettings = {},
             ),
         ) {
             ZenythTopBar(title = "보드")
@@ -500,14 +486,14 @@ class DesignSystemScreenshotTest(private val variant: Variant) {
         }
     }
 
-    /** The board's title-less header, a list screen's tall one, the full-width tabs (P2). */
+    /** The board's low header, a list screen's tall one, the full-width tabs (P2). */
     @OptIn(ExperimentalMaterial3Api::class)
     @Test
     fun headers() = shot("headers") {
         CompositionLocalProvider(
-            LocalShellChrome provides ShellChrome(ConnectionState.Ready, variant.dark, onStartEngine = {}, onToggleTheme = {}),
+            LocalShellChrome provides ShellChrome(ConnectionState.Ready, onStartEngine = {}, onSettings = {}),
         ) {
-            ZenythTopBar(title = null, height = 48.dp)
+            ZenythTopBar(title = "보드", height = 48.dp)
             ZenythCollapsingTopBar("설정", TopAppBarDefaults.exitUntilCollapsedScrollBehavior())
         }
         ZenythSegmented(
@@ -523,43 +509,13 @@ class DesignSystemScreenshotTest(private val variant: Variant) {
     fun analysisCards() = shot("analysis_cards") {
         AnalysisCard(BoardUiState(connection = ConnectionState.Ready), onPreview = {})
         AnalysisCard(analysing, onPreview = {})
-        PositionCard(analysing, noFiles, onResign = {}, onDraw = {})
+        PositionCard(analysing, noFiles)
     }
 
+    /** The rule among the analysis settings, where the game card had it. */
     @Test
-    fun gameCard() = shot("game_card") {
-        GameCard(
-            playing,
-            onComputerSide = {},
-            onMoveTime = {},
-            onStrength = {},
-            onRule = {},
-            onMoveNow = {},
-            onEngineMove = {},
-            onNote = {},
-        )
-    }
-
-    /** The Taraguchi-10 questions in the summary line's place, and the zone and offers on the board. */
-    @Test
-    fun taraguchi10() = shot("taraguchi10") {
-        listOf(T10Step.Swap(3), T10Step.Choice, T10Step.Offer, T10Step.Pick).forEach {
-            T10AskStrip(it, T10State(), onAnswer = {})
-        }
-        if (variant.fontScale == 1f) {
-            GomokuBoard(
-                render = sampleRender.copy(
-                    tags = emptyMap(),
-                    bestMark = null,
-                    zone = 4,
-                    marks = mapOf(
-                        Move(1, 1) to BoardMark("1", BoardMarkColors.Good),
-                        Move(13, 1) to BoardMark("10", BoardMarkColors.Good),
-                    ),
-                ),
-                modifier = Modifier.width(396.dp),
-            )
-        }
+    fun analysisOptions() = shot("analysis_options") {
+        AnalysisOptions(analysing, onAnalysisSec = {}, onMultiPv = {}, onPlayBest = {}, onNote = {}, onRule = {})
     }
 
     /**
@@ -579,9 +535,8 @@ class DesignSystemScreenshotTest(private val variant: Variant) {
         ).forEach { (tag, dark, hue) ->
             shot("theme_$tag", dark = dark, amoled = tag == "amoled", chromeHue = hue, fileTag = null) {
                 CompositionLocalProvider(
-                    LocalShellChrome provides ShellChrome(ConnectionState.Ready, dark, onStartEngine = {}, onToggleTheme = {}),
+                    LocalShellChrome provides ShellChrome(ConnectionState.Ready, onStartEngine = {}, onSettings = {}),
                 ) { ZenythTopBar(title = "보드") }
-                BoardModeSwitch(BoardMode.ANALYSIS, onMode = {})
                 AnalysisCard(analysing, onPreview = {})
                 calmPartsContent()
             }
@@ -686,13 +641,6 @@ class DesignSystemScreenshotTest(private val variant: Variant) {
             depth = 18,
             stats = SearchStats(depth = 18, selDepth = 27, evalCp = 120, winRatePct = 71, timeMs = 3_200, nodes = 1_230_000, speed = 384_000),
         ),
-    )
-
-    private val playing = BoardUiState(
-        render = sampleRender.copy(tags = emptyMap(), bestMark = null),
-        moveCount = stones.size,
-        connection = ConnectionState.Ready,
-        mode = BoardMode.GAME,
     )
 
     private val noFiles = GameFileActions(open = {}, save = {}, copyLink = {}, positionString = {}, saveImage = {}, saveShareCard = {})

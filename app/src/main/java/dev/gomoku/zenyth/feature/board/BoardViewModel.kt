@@ -14,7 +14,6 @@ import dev.gomoku.zenyth.core.model.BoardMode
 import dev.gomoku.zenyth.core.model.BoardShift
 import dev.gomoku.zenyth.core.model.BoardSymmetry
 import dev.gomoku.zenyth.core.model.BoardTransform
-import dev.gomoku.zenyth.core.model.ComputerSide
 import dev.gomoku.zenyth.core.model.ConnectionState
 import dev.gomoku.zenyth.core.model.DbOpResult
 import dev.gomoku.zenyth.core.model.DbState
@@ -25,16 +24,12 @@ import dev.gomoku.zenyth.core.model.GameReport
 import dev.gomoku.zenyth.core.model.GameState
 import dev.gomoku.zenyth.core.model.LngTable
 import dev.gomoku.zenyth.core.model.Move
-import dev.gomoku.zenyth.core.model.OpeningProtocol
 import dev.gomoku.zenyth.core.model.PositionLink
 import dev.gomoku.zenyth.core.model.PositionRecord
 import dev.gomoku.zenyth.core.model.ProveOverlay
 import dev.gomoku.zenyth.core.model.ProveProgress
 import dev.gomoku.zenyth.core.model.ReviewProgress
 import dev.gomoku.zenyth.core.model.ShareCard
-import dev.gomoku.zenyth.core.model.StoneColor
-import dev.gomoku.zenyth.core.model.Swap2Choice
-import dev.gomoku.zenyth.core.model.T10Choice
 import dev.gomoku.zenyth.core.model.TapResult
 import dev.gomoku.zenyth.core.model.ToolsState
 import dev.gomoku.zenyth.data.board.BoardImageIo
@@ -163,7 +158,6 @@ class BoardViewModel @Inject constructor(
         val toolbar: List<FunctionScripts.ToolbarItem>,
         val language: LngTable,
         val defending: Boolean,
-        val mode: BoardMode,
         val gameName: String?,
         val analysisSec: Int,
         val playBest: Boolean,
@@ -178,7 +172,7 @@ class BoardViewModel @Inject constructor(
             repository.state, previewPv, analyzing, game.forbidden, database.state, _notice,
             game.future, balancing, game.state, review.report, prove.overlay, prove.progress,
             tools.state, review.progress, appearance.toolbar, appearance.language, defending,
-            game.mode, game.gameName, analysisSecPref.state, playBestPref.state, linkBackup,
+            game.gameName, analysisSecPref.state, playBestPref.state, linkBackup,
             dbWaypointsPref.state,
         ),
     ) { values ->
@@ -201,13 +195,12 @@ class BoardViewModel @Inject constructor(
             toolbar = values[14] as List<FunctionScripts.ToolbarItem>,
             language = values[15] as LngTable,
             defending = values[16] as Boolean,
-            mode = values[17] as BoardMode,
-            gameName = values[18] as String?,
-            analysisSec = values[19] as Int,
-            playBest = values[20] as Boolean,
-            linkBackup = values[21] != null,
-            linkBackupTitle = (values[21] as LinkBackup?)?.title,
-            dbWaypoints = values[22] as Boolean,
+            gameName = values[17] as String?,
+            analysisSec = values[18] as Int,
+            playBest = values[19] as Boolean,
+            linkBackup = values[20] != null,
+            linkBackupTitle = (values[20] as LinkBackup?)?.title,
+            dbWaypoints = values[21] as Boolean,
         )
     }
 
@@ -220,6 +213,9 @@ class BoardViewModel @Inject constructor(
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), BoardUiState())
 
     init {
+        // First: a link that opens now puts aside the board this leaves.
+        viewModelScope.launch { leaveOldGameTab() }
+
         // The database reply is the desktop's *other* evaluation source
         // (`evalbar_update_from_database`, main.c:1750).
         database.state
@@ -252,24 +248,22 @@ class BoardViewModel @Inject constructor(
         links.position.filterNotNull().onEach { onOpenHandoff(it) }.launchIn(viewModelScope)
     }
 
-    // ---- tabs --------------------------------------------------------------
-
     /**
-     * Switch [분석] / [대국]. Analysis → game only stops the analysis (it does not
-     * play the best move); game → analysis abandons the engine's pending move —
-     * [GameRepository.setMode] does that half.
+     * The board had a second half, «대국», with a game of its own (until 0.16.0).
+     * Whoever was playing there comes back to that game here; a game waiting
+     * behind the analysis is offered with «두던 판으로 돌아가기».
      */
-    fun onMode(mode: BoardMode) {
-        if (researchBusy() != null && mode == BoardMode.GAME) {
-            _notice.value = researchBusy()
-            return
-        }
-        if (analyzing.value) stopAnalysis()
-        previewPv.value = null
-        viewModelScope.launch { game.setMode(mode) }
+    private suspend fun leaveOldGameTab() {
+        if (game.mode.value == BoardMode.GAME) game.setMode(BoardMode.ANALYSIS)
+        // One board can wait at a time; the game stays where it is until then.
+        if (linkBackup.value != null) return
+        val old = game.takeParkedGame() ?: return
+        val line = old.moves()
+        if (position.value.moves.take(line.size) == line) return
+        keepBoard(LinkBackup(line, old.size, tr("«대국»에 두던 판이 있습니다", "You had a game on the old Play board", "「对局」棋盘上有一盘未收起的棋")))
     }
 
-    /** «새 판»: the current tab's board starts over; colours and opening stay. */
+    /** «새 판»: the board starts over. */
     fun onNewBoard() = inGame {
         if (analyzing.value) stopAnalysis()
         records.value = emptyList()
@@ -277,21 +271,10 @@ class BoardViewModel @Inject constructor(
         game.newGame(resetClock = true)
     }
 
-    /** «진영 전환»: the engine takes the other colour. */
-    fun onSwapSides() = inGame {
-        val side = game.state.value.computerSide
-        if (side == ComputerSide.BLACK || side == ComputerSide.WHITE) game.setComputerSide(side.swapped())
-    }
-
     // ---- board -------------------------------------------------------------
 
     /**
-     * A tap goes to the game: depending on the rule and whose turn it is it
-     * places a stone, answers an opening step, or starts the engine's turn.
-     *
-     * One shortcut from Zenyth Web: when the engine plays Black on an empty board
-     * of a free opening, its first move is the centre — it is placed at once
-     * rather than searched for.
+     * A tap goes to the game, which places a stone or says why it cannot.
      */
     fun onTap(move: Move) {
         researchBusy()?.let {
@@ -300,24 +283,11 @@ class BoardViewModel @Inject constructor(
         }
         previewPv.value = null
         viewModelScope.launch {
-            if (centreFirstMove()) return@launch
             when (val result = game.tap(move)) {
                 is TapResult.Rejected -> _notice.value = result.reason
                 else -> Unit
             }
         }
-    }
-
-    /** Places the engine's first black stone on the centre. True when it did. */
-    private suspend fun centreFirstMove(): Boolean {
-        val pos = position.value
-        val st = game.state.value
-        if (game.mode.value != BoardMode.GAME || pos.moves.isNotEmpty()) return false
-        if (!st.computerSide.plays(StoneColor.BLACK) || st.thinking || st.over) return false
-        if (st.opening != OpeningProtocol.NONE) return false
-        game.replaceLine(listOf(Move(pos.size / 2, pos.size / 2)))
-        if (st.computerSide.plays(StoneColor.WHITE)) game.engineMove()
-        return true
     }
 
     fun onUndo() = inGame { game.undo() }
@@ -385,11 +355,6 @@ class BoardViewModel @Inject constructor(
             }
         }
         if (balancing.value) viewModelScope.launch { runCatching { repository.stop() } }
-        if (game.state.value.thinking) viewModelScope.launch { game.stopThinking() }
-    }
-
-    /** «지금 두기»: the engine plays what it has found so far. */
-    fun onMoveNow() {
         if (game.state.value.thinking) viewModelScope.launch { game.stopThinking() }
     }
 
@@ -599,58 +564,23 @@ class BoardViewModel @Inject constructor(
 
     // ---- game --------------------------------------------------------------
 
-    fun onComputerSide(side: ComputerSide) = inGame { game.setComputerSide(side) }
-
-    /** "엔진 착수" — the desktop's `thinking start` when a game is on. */
-    fun onEngineMove() = inGame {
-        if (centreFirstMove()) return@inGame
-        when (val result = game.engineMove()) {
-            is TapResult.Rejected -> _notice.value = result.reason
-            else -> Unit
-        }
-    }
-
-    fun onOfferDraw() = inGame { game.offerDraw() }
-    fun onResign() = inGame { game.resign() }
-    fun onSwapAnswer(yes: Boolean) = inGame { game.answerSwap(yes) }
-    fun onSwap2Answer(choice: Swap2Choice) = inGame { game.answerSwap2(choice) }
-    fun onT10(choice: T10Choice) = inGame { game.answerT10(choice) }
-    fun onFifthCount(count: Int) = inGame { game.answerFifthCount(count) }
     fun onDismissPrompt() = game.dismissPrompt()
 
     /**
-     * Engine move time (settings.txt line 7) on the desktop's custom level, or
-     * the unlimited level 0 when both time and strength are open.
+     * settings.txt line 3. The engine starts over on a new rule, so an analysis
+     * stops, and what was read under the old one goes; the stones stay.
      */
-    fun onMoveTime(ms: Long) = writeLevel(ms, uiState.value.strength)
-
-    fun onStrength(level: Int) = writeLevel(uiState.value.moveTimeMs, level)
-
-    private fun writeLevel(moveTimeMs: Long, strength: Int) {
-        viewModelScope.launch {
-            val nodes = GameLevels.all.firstOrNull { it.level == strength }?.maxNode
-            val unlimited = moveTimeMs <= 0 && nodes == null
-            settingsRepository.update {
-                if (unlimited) {
-                    it.copy(level = 0)
-                } else {
-                    it.copy(
-                        level = 1,
-                        timeoutTurnSec = if (moveTimeMs <= 0) GameLevels.UNLIMITED_TURN_SEC
-                        else ((moveTimeMs + 500) / 1000).toInt().coerceAtLeast(1),
-                        maxNode = nodes ?: GameLevels.NO_CAP,
-                    )
-                }
-            }
-        }
-    }
-
-    /** settings.txt line 3 — rule and opening; the desktop starts a new game. */
     fun onRule(rule: Int) {
-        viewModelScope.launch {
-            settingsRepository.set("rule", rule.toString())
-            game.newGame(resetClock = true)
+        if (rule == settings.value.engineRule) return
+        researchBusy()?.let {
+            _notice.value = it
+            return
         }
+        if (analyzing.value) stopAnalysis()
+        records.value = emptyList()
+        reading.value = null
+        previewPv.value = null
+        viewModelScope.launch { settingsRepository.set("rule", rule.toString()) }
     }
 
     fun onToggleForbidden() {

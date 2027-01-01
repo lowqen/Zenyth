@@ -87,6 +87,9 @@ class GameRepositoryImpl @Inject constructor(
 
     private val settings: AppSettings get() = settingsRepository.settings.value
 
+    /** The rule the board was last judged under. */
+    private var judgedRule: Int? = null
+
     /** Last computer-side value taken from the settings, to tell user edits from swaps. */
     private var seededSide: ComputerSide? = null
 
@@ -173,6 +176,10 @@ class GameRepositoryImpl @Inject constructor(
             analysisBase = null
             newGame(resetClock = true)
         }
+        // The stones stay; whether six wins and where Black may not play do not.
+        val ruleChanged = judgedRule != null && judgedRule != s.engineRule
+        judgedRule = s.engineRule
+        if (ruleChanged && !sizeChanged) afterPositionChange()
     }
 
     // ---- taps ---------------------------------------------------------------
@@ -1003,6 +1010,15 @@ class GameRepositoryImpl @Inject constructor(
         _gameName.value = next.name
         refreshForbidden()
         persist()
+    }
+
+    override suspend fun takeParkedGame(): SavedBoard? {
+        val slot = parkedGame ?: return null
+        parkedGame = null
+        persist()
+        val moves = slot.position.moves
+        if (moves.isEmpty()) return null
+        return SavedBoard.of(slot.position.size, moves, slot.future, slot.state.result, slot.name)
     }
 
     /** The analysis board: no colours for the engine, no opening protocol. */

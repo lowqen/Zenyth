@@ -23,7 +23,7 @@ import dev.gomoku.zenyth.domain.library.CoverKey
  *   container tones (light 90 → 80, dark 30 → 20), black stones at tone 10,
  *   white stones pearl ([PEARL]), the rim 3:1 off the background;
  * - **tint** ([coverScheme]): the detail page re-coloured from the cover, the
- *   way [dev.gomoku.zenyth.feature.board.WoodTheme] colours the board screen. An
+ *   way the board screen once wore its wood. An
  *   eclipse is not tinted — it is the app's own violet already.
  */
 object CoverPalette {
@@ -80,7 +80,7 @@ object CoverPalette {
 
     /**
      * [base] re-coloured from opening [k]'s hue — web `coverTint`, on the same
-     * frame as `woodScheme` (paper · ink · pale). The accent is ink, low in
+     * frame (paper · ink · pale). The accent is ink, low in
      * chroma, so it never passes for a colour that means something. An eclipse
      * returns [base]; a black (AMOLED) page keeps its black faces and takes
      * only the accents.

@@ -168,28 +168,17 @@ class BoardViewModelTest {
         }
 
     @Test
-    fun `the game tab shows none of the analysis on the board`() = boardTest { h ->
-        h.board(h8)
+    fun `changing the rule keeps the stones, stops the analysis and forgets its values`() = boardTest { h ->
+        h.board(h8, g7)
         h.act { onStartAnalyze() }
         h.pv(0, "0.62", "6,8 8,6")
-        assertThat(h.ui.render.tags).isNotEmpty()
+        assertThat(h.ui.shown).isNotNull()
 
-        h.game.modeFlow.value = BoardMode.GAME
-        h.scope.runCurrent()
-        assertThat(h.ui.render.tags).isEmpty()
-        assertThat(h.ui.render.ghosts).isEmpty()
-        assertThat(h.ui.render.bestMark).isNull()
-        assertThat(h.ui.eval).isNull()
-        assertThat(h.ui.moveGrade).isNull()
-    }
-
-    @Test
-    fun `switching to the game tab stops the analysis`() = boardTest { h ->
-        h.board(h8)
-        h.act { onStartAnalyze() }
-        h.act { onMode(BoardMode.GAME) }
+        h.act { onRule(0) }
+        assertThat(h.ui.baseRule).isEqualTo(0)
+        assertThat(h.ui.moveCount).isEqualTo(2)
         assertThat(h.ui.analyzing).isFalse()
-        assertThat(h.game.modeFlow.value).isEqualTo(BoardMode.GAME)
+        assertThat(h.ui.shown).isNull()
     }
 
     @Test

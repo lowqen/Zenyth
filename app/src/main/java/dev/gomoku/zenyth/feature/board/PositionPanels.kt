@@ -47,7 +47,6 @@ import androidx.compose.ui.unit.dp
 import dev.gomoku.zenyth.core.designsystem.component.CalmCard
 import dev.gomoku.zenyth.core.designsystem.component.CardTitle
 import dev.gomoku.zenyth.core.designsystem.component.GradeMark
-import dev.gomoku.zenyth.core.designsystem.component.Hint
 import dev.gomoku.zenyth.core.designsystem.theme.LocalReducedMotion
 import dev.gomoku.zenyth.core.designsystem.theme.ZenythTheme
 import dev.gomoku.zenyth.core.designsystem.theme.tabular
@@ -66,8 +65,7 @@ internal class GameFileActions(
 /**
  * The position card: the opening name chain with its 흑 5수 grade; the last
  * move's grade; the database's value and comment; the file this line came
- * from; and at its foot the file work as four labelled keys. On the game tab,
- * the two buttons that end a game.
+ * from; and at its foot the file work as four labelled keys.
  *
  * Whose move, how many and the last one were three tiles here; they went
  * (user request, 2026-10-31) — the board, the one-line strip and the sheet's
@@ -78,14 +76,12 @@ internal class GameFileActions(
 internal fun PositionCard(
     ui: PositionCardUi,
     files: GameFileActions,
-    onResign: () -> Unit,
-    onDraw: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     CalmCard(modifier) {
         CardTitle(tr("국면", "Position", "局面")) {
             Text(
-                ruleLabel(ui.rule),
+                ruleLabel(ui.baseRule),
                 modifier = Modifier.weight(1f),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -122,7 +118,7 @@ internal fun PositionCard(
                 }
             }
         }
-        if (ui.analysisTab && ui.db.enabled && ui.dbActive) {
+        if (ui.db.enabled && ui.dbActive) {
             KeyValue("DB") {
                 val v = ui.dbValue
                 Text(
@@ -143,16 +139,6 @@ internal fun PositionCard(
             KeyValue(tr("기보", "Game", "棋谱")) { Text(name, style = MaterialTheme.typography.bodyMedium) }
         }
         GameFileKeys(ui, files)
-        if (!ui.analysisTab) {
-            if (ui.game.offeringFifth) {
-                Hint(tr("5수 후보 ${ui.game.fifthCount}개를 놓으세요", "Place ${ui.game.fifthCount} fifth-move candidates", "请放置 ${ui.game.fifthCount} 个第5手打点"))
-            }
-            val playing = ui.game.result == null && ui.moveCount > 0
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = onResign, enabled = playing) { Text(tr("기권", "Resign", "认输")) }
-                OutlinedButton(onClick = onDraw, enabled = playing && ui.connection.isLive) { Text(tr("무승부", "Draw", "和棋")) }
-            }
-        }
     }
 }
 // The same card from the whole state — for callers that have nothing else,
@@ -161,10 +147,8 @@ internal fun PositionCard(
 internal fun PositionCard(
     ui: BoardUiState,
     files: GameFileActions,
-    onResign: () -> Unit,
-    onDraw: () -> Unit,
     modifier: Modifier = Modifier,
-) = PositionCard(ui.positionCardUi(), files, onResign, onDraw, modifier)
+) = PositionCard(ui.positionCardUi(), files, modifier)
 /**
  * The file work as four labelled keys (2026-10-31). It sat behind a small
  * «기보 ⌄» beside the title, which read as a label rather than a menu, so
@@ -260,8 +244,7 @@ private fun FileKey(
     }
 }
 /**
- * The position in one line, for narrow screens where the card would push the
- * game controls off the bottom: whose move, count and last, name and grade.
+ * The position in one line, for narrow screens where the card comes last: whose move, count and last, name and grade.
  */
 @Composable
 internal fun PositionStrip(ui: PositionStripUi, modifier: Modifier = Modifier) {

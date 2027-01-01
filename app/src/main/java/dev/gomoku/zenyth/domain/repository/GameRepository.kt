@@ -5,6 +5,7 @@ import dev.gomoku.zenyth.core.model.ComputerSide
 import dev.gomoku.zenyth.core.model.GameState
 import dev.gomoku.zenyth.core.model.Move
 import dev.gomoku.zenyth.core.model.Position
+import dev.gomoku.zenyth.core.model.SavedBoard
 import dev.gomoku.zenyth.core.model.Swap2Choice
 import dev.gomoku.zenyth.core.model.T10Choice
 import dev.gomoku.zenyth.core.model.TapResult
@@ -92,6 +93,12 @@ interface GameRepository {
      * was if the game has not moved since.
      */
     suspend fun setMode(mode: BoardMode) = Unit
+
+    /**
+     * The game the board's «대국» tab was left with, taken out for good: the tab is
+     * gone (2027-01-01) and its game would be out of reach. Null without one.
+     */
+    suspend fun takeParkedGame(): SavedBoard? = null
 
     /** The game file the current line was opened from, if any. */
     val gameName: StateFlow<String?> get() = NO_NAME

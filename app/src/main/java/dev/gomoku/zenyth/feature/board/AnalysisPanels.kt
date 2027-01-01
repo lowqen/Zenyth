@@ -39,6 +39,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.gomoku.zenyth.core.designsystem.component.CalmCard
 import dev.gomoku.zenyth.core.designsystem.component.CardTitle
+import dev.gomoku.zenyth.core.designsystem.component.ChoiceChips
 import dev.gomoku.zenyth.core.designsystem.component.DisclosureCard
 import dev.gomoku.zenyth.core.designsystem.component.FieldRow
 import dev.gomoku.zenyth.core.designsystem.component.Hint
@@ -208,7 +209,7 @@ private fun PvRow(pv: PvSnapshot, size: Int, strong: Boolean, onClick: () -> Uni
     }
 }
 /**
- * The analysis settings, folded: time, candidates, and whether a stop plays
+ * The analysis settings, folded: rule, time, candidates, and whether a stop plays
  * the best move. The head says the current values, which is all most people read.
  */
 @Composable
@@ -218,13 +219,18 @@ internal fun AnalysisOptions(
     onMultiPv: (Int) -> Unit,
     onPlayBest: (Boolean) -> Unit,
     onNote: (String) -> Unit,
+    onRule: (Int) -> Unit,
 ) {
     val time = if (ui.analysisSec <= 0) tr("무제한", "Unlimited", "不限时") else tr("${ui.analysisSec}초", "${ui.analysisSec}s", "${ui.analysisSec} 秒")
     DisclosureCard(
         id = "analysis-options",
         title = tr("분석 설정", "Analysis settings", "分析设置"),
-        summary = "$time · " + tr("후보 ${ui.multiPv}수", "${ui.multiPv} candidates", "候选 ${ui.multiPv} 手"),
+        summary = ruleLabel(ui.baseRule) + " · $time · " + tr("후보 ${ui.multiPv}수", "${ui.multiPv} candidates", "候选 ${ui.multiPv} 手"),
     ) {
+        // An opening rule from a PC file (3 to 7) reads as the rule under it.
+        FieldRow(tr("룰", "Rule", "规则"), note = tr("바꾸면 분석이 멈춥니다", "Changing it stops the analysis", "更改会停止分析")) {
+            ChoiceChips(options = (0..2).map { it to ruleLabel(it) }, selected = ui.baseRule, onSelect = onRule)
+        }
         FieldRow(tr("분석 시간", "Analysis time", "分析时间")) {
             TimePicker(
                 valueMs = ui.analysisSec * 1000L,
@@ -263,7 +269,8 @@ internal fun AnalysisOptions(
     onMultiPv: (Int) -> Unit,
     onPlayBest: (Boolean) -> Unit,
     onNote: (String) -> Unit,
-) = AnalysisOptions(ui.analysisOptionsUi(), onAnalysisSec, onMultiPv, onPlayBest, onNote)
+    onRule: (Int) -> Unit,
+) = AnalysisOptions(ui.analysisOptionsUi(), onAnalysisSec, onMultiPv, onPlayBest, onNote, onRule)
 /** The search tools that are not «analyse»: defences, balance, shape moves, the user's toolbar. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

@@ -1,7 +1,5 @@
 package dev.gomoku.zenyth.feature.board
 
-import dev.gomoku.zenyth.core.designsystem.component.BoardMark
-import dev.gomoku.zenyth.core.designsystem.component.BoardMarkColors
 import dev.gomoku.zenyth.core.designsystem.component.BoardRender
 import dev.gomoku.zenyth.core.designsystem.component.DbLabel
 import dev.gomoku.zenyth.core.designsystem.component.ReviewFocus
@@ -11,13 +9,11 @@ import dev.gomoku.zenyth.core.i18n.appLanguage
 import dev.gomoku.zenyth.core.i18n.tr
 import dev.gomoku.zenyth.core.model.AnalysisSnapshot
 import dev.gomoku.zenyth.core.model.AppSettings
-import dev.gomoku.zenyth.core.model.BoardMode
 import dev.gomoku.zenyth.core.model.BoardTransform
 import dev.gomoku.zenyth.core.model.DbCell
 import dev.gomoku.zenyth.core.model.FontSpec
 import dev.gomoku.zenyth.core.model.FunctionScripts
 import dev.gomoku.zenyth.core.model.GameReport
-import dev.gomoku.zenyth.core.model.GameState
 import dev.gomoku.zenyth.core.model.GradingPreset
 import dev.gomoku.zenyth.core.model.Move
 import dev.gomoku.zenyth.core.model.MoveGrader
@@ -30,9 +26,6 @@ import dev.gomoku.zenyth.core.model.PositionRecord
 import dev.gomoku.zenyth.core.model.ProvePhase
 import dev.gomoku.zenyth.core.model.ReviewProgress
 import dev.gomoku.zenyth.core.model.StoneColor
-import dev.gomoku.zenyth.core.model.T10Step
-import dev.gomoku.zenyth.core.model.t10Step
-import dev.gomoku.zenyth.core.model.t10Zone
 import dev.gomoku.zenyth.feature.board.BoardViewModel.Panel
 import dev.gomoku.zenyth.feature.board.BoardViewModel.Read
 import kotlinx.coroutines.flow.map
@@ -58,19 +51,17 @@ internal class BoardUiMapper(private val liveRecords: () -> List<PositionRecord>
         val current = read?.takeIf { it.moves == pos.moves }?.snap
         val hasData = read != null && (read.snap.pvs.isNotEmpty() || read.snap.stats.depth > 0)
         val stale = current == null && hasData
-        val analysisTab = p.mode == BoardMode.ANALYSIS
-        val quality = if (analysisTab) badgeFor(pos, p.report, config) else null
+        val quality = badgeFor(pos, p.report, config)
         return BoardUiState(
             render = buildRender(pos, current, p, config, quality),
             moveCount = pos.moves.size,
             connection = p.connection,
-            mode = p.mode,
             analyzing = p.analyzing,
             defending = p.defending,
             shown = current ?: read?.snap?.takeIf { stale },
             stale = stale,
             staleAt = if (stale) read.moves.size else 0,
-            eval = if (analysisTab) evalFor(pos, read, p) else null,
+            eval = evalFor(pos, read, p),
             multiPv = config.multiPv,
             previewPv = p.preview,
             winRateHistory = if (config.showWrGraph) winRates(history) else emptyList(),
@@ -78,7 +69,6 @@ internal class BoardUiMapper(private val liveRecords: () -> List<PositionRecord>
             playBestOnStop = p.playBest,
             showEvalBar = config.showEvalBar,
             showWrGraph = config.showWrGraph,
-            showWarning = config.showWarning,
             boardZoomPercent = config.boardZoomPercent,
             openingNames = openingNames(NamesKey(pos.moves, pos.size, appLanguage(), OpeningTables.names)),
             openingGrade = openingGrade(GradeKey(pos.moves, pos.size, OpeningTables.evals)),
@@ -94,13 +84,10 @@ internal class BoardUiMapper(private val liveRecords: () -> List<PositionRecord>
             positionString = positionString(BoardKey(pos.moves, pos.size)),
             game = p.game,
             moveTimeMs = GameLevels.moveTimeOf(config.level, config.timeoutTurnSec),
-            strength = GameLevels.strengthOf(config.level, config.maxNode),
             sideToMove = pos.sideToMove,
             showForbidden = config.showForbidden,
             isRenju = config.isRenju,
-            rule = config.rule,
-            showClock = config.showClock,
-            openingNeedsOddSize = config.openingNeedsOddSize,
+            baseRule = config.engineRule,
             research = researchRun(pos, p),
             toolbar = toolbar(p.toolbar),
             language = p.language,
@@ -236,12 +223,11 @@ internal class BoardUiMapper(private val liveRecords: () -> List<PositionRecord>
         config: AppSettings,
         quality: MoveQuality?,
     ): BoardRender {
-        val analysisTab = panel.mode == BoardMode.ANALYSIS
         // A review reading this line takes the board over: its place in the
         // game and the engine's best there — and none of the analysis overlay,
         // which belongs to whatever was read before.
         val review = reviewFocus(pos, panel.reviewProgress)
-        val shown = if (analysisTab && review == null) snap else null
+        val shown = if (review == null) snap else null
         val pv = when {
             panel.preview != null -> shown?.pvs?.firstOrNull { it.index == panel.preview }?.line
             else -> shown?.best?.line?.ifEmpty { shown.realtimeLine }
@@ -249,7 +235,7 @@ internal class BoardUiMapper(private val liveRecords: () -> List<PositionRecord>
         val ghosts = pv.filterNot { pos.moves.contains(it) }.take(GHOST_LIMIT)
         val bestMark = shown?.realtimeBest ?: shown?.best?.head
         val overlay = config.showAnalysis && shown != null
-        val dbShown = analysisTab && review == null && config.useDatabase && !panel.game.thinking
+        val dbShown = review == null && config.useDatabase && !panel.game.thinking
         val dbLabels = if (dbShown) {
             dbLabelsOf(DbLabelsKey(panel.db.snapshot.cells, config.showBoardText))
         } else {
@@ -281,20 +267,10 @@ internal class BoardUiMapper(private val liveRecords: () -> List<PositionRecord>
             prove = panel.prove.takeIf { it.active },
             review = review,
             blocked = panel.blocked,
-            zone = panel.game.t10Zone(pos.moves.size),
-            marks = t10Marks(panel.game, pos.moves.size),
             showNumbers = config.showNumber,
             textScale = fromSettings(config).textScale,
             palette = fromSettings(config).palette,
         )
-    }
-
-    /** The fifth-move candidates of Taraguchi-10, numbered. */
-    private fun t10Marks(game: GameState, n: Int): Map<Move, BoardMark> {
-        val step = game.t10Step(n)
-        if (step != T10Step.Offer && step != T10Step.Pick) return emptyMap()
-        val cells = if (step == T10Step.Offer) game.t10.draft else game.t10.offers
-        return cells.withIndex().associate { (i, m) -> m to BoardMark("${i + 1}", BoardMarkColors.Good) }
     }
 
     /**

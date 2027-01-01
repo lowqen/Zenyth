@@ -5,7 +5,6 @@ import android.os.Looper
 import androidx.lifecycle.viewModelScope
 import dev.gomoku.zenyth.PerfBaseline
 import dev.gomoku.zenyth.core.model.AppSettings
-import dev.gomoku.zenyth.core.model.BoardMode
 import dev.gomoku.zenyth.core.model.ClockSide
 import dev.gomoku.zenyth.core.model.ComputerSide
 import dev.gomoku.zenyth.core.model.GameClock
@@ -111,7 +110,6 @@ class BoardPipelineBaselineTest {
         idle()
 
         // ---- a game on the clock ----------------------------------------
-        rig.game.modeFlow.value = BoardMode.GAME
         rig.game.stateFlow.value = GameState(
             computerSide = ComputerSide.WHITE,
             clock = GameClock(limited = true, turnLimitMs = 60_000, matchLimitMs = 600_000).start(ClockSide.HUMAN),
