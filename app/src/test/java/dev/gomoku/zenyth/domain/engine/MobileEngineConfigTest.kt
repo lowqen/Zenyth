@@ -37,6 +37,18 @@ class MobileEngineConfigTest {
     }
 
     @Test
+    fun `the bots' engine shares the weights and keeps its own small table`() {
+        val out = MobileEngineConfig.renderForBots(template())
+        assertThat(out).contains("default_tt_size_kb = 16384")
+        assertThat(out).contains("default_thread_num = 1")
+        val files = Regex("""^(?:binary_file|weight_file\w*) = "(.*)"""", RegexOption.MULTILINE)
+            .findAll(out).map { it.groupValues[1] }.toList()
+        assertThat(files).hasSize(5)
+        // Relative to the bots' folder inside the engine's.
+        for (f in files) assertThat(File(shipped.parentFile, "bots/$f").normalize().exists()).isTrue()
+    }
+
+    @Test
     fun `changes those two lines and nothing else`() {
         val before = template().lines()
         val after = MobileEngineConfig.render(template(), LocalEngineProfile()).lines()
