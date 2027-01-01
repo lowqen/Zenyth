@@ -132,7 +132,9 @@ class PlayScreenshotTest {
 
     private fun rated(games: Int) = history(games).let { PlayState(records = it, rating = model.rate(it, it.maxOf { r -> r.date })) }
 
+    // Taller than the class's window, which would cut both ends off.
     @Test
+    @Config(qualifiers = "ko-rKR-w420dp-h2400dp-xhdpi")
     fun rating() = shot(
         "rating", rated(44).copy(reference = ReferenceState(ReferenceProfile(1850.0, 60.0, "2026-05-03"))), height = 2200, rating = true,
     )
