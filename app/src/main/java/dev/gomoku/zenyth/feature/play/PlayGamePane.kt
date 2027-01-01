@@ -115,7 +115,7 @@ private fun ResultActions(state: PlayState, game: PlayGame, catalog: BotCatalog,
         enabled = game.cells.isNotEmpty(),
         modifier = Modifier.fillMaxWidth(),
     ) { Text(tr("이 판 리뷰하기", "Review this game", "复盘这局")) }
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         FilledTonalButton(onClick = { actions.session?.rematch() }) { Text(tr("다시 두기", "Rematch", "再来一局")) }
         if (catalog.next(game.setup) != null) {
             FilledTonalButton(onClick = { actions.session?.nextBot() }) { Text(tr("다음 봇", "Next bot", "下一个机器人")) }
@@ -131,7 +131,7 @@ private fun HelpActions(state: PlayState, game: PlayGame, actions: PlayActions) 
     val over = game.result != null
     if (over && mode.undos == 0) return
     fun left(all: Int, used: Int) = if (all == Int.MAX_VALUE) "" else " ${all - used}"
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (mode.hints > 0 && !over) {
             FilledTonalButton(
                 onClick = { actions.session?.askHint() },
