@@ -69,15 +69,21 @@ object Opening26 {
     private val I9 = Move(x = CTR + 1, y = CTR - 1)  // (8,6)
     private val CENTER = Move(CTR, CTR)              // (7,7)
 
-    /** Canonical representative first-3 stones for opening [index], for mini boards. */
+    /**
+     * Representative first-3 stones for opening [index], for covers and mini
+     * boards: the third stone on the **right**, as opening charts print it.
+     * The tables above hold the classifier's canonical (left) side, so this is
+     * their mirror — across the H file for direct, across the diagonal through
+     * H8 and I9 for indirect. Same opening, and the 2nd stone stays put.
+     */
     fun representative(index: Int): List<Move> {
         require(index in 0 until COUNT)
         return if (index < 13) {
             val (dy, dx) = DTBL[index]
-            listOf(CENTER, H9, Move(CTR + dx, CTR + dy))
+            listOf(CENTER, H9, Move(CTR - dx, CTR + dy))
         } else {
             val (dy, dx) = ITBL[index - 13]
-            listOf(CENTER, I9, Move(CTR + dx, CTR + dy))
+            listOf(CENTER, I9, Move(CTR - dy, CTR - dx))
         }
     }
 
