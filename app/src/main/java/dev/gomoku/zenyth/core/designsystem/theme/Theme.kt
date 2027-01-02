@@ -29,17 +29,17 @@ import androidx.compose.ui.platform.LocalContext
  * borders; dark the same the other way (page 10, faces 18). `surfaceContainer`
  * is the face of every card and group row, and of the navigation bar.
  */
-private fun darkColors(c: ChromeRamps) = darkColorScheme(
-    primary = Violet.tone(80),
-    onPrimary = Violet.tone(20),
-    primaryContainer = Violet.tone(30),
-    onPrimaryContainer = Violet.tone(92),
-    inversePrimary = Violet.tone(40),
+private fun darkColors(c: ChromeRamps, a: Accent = Accent.Default) = darkColorScheme(
+    primary = a.primary.tone(80),
+    onPrimary = a.primary.tone(20),
+    primaryContainer = a.container.tone(30),
+    onPrimaryContainer = a.container.tone(92),
+    inversePrimary = a.primary.tone(40),
 
-    secondary = Lilac.tone(80),
-    onSecondary = Lilac.tone(20),
-    secondaryContainer = Lilac.tone(30),
-    onSecondaryContainer = Lilac.tone(92),
+    secondary = a.secondary.tone(80),
+    onSecondary = a.secondary.tone(20),
+    secondaryContainer = a.secondary.tone(30),
+    onSecondaryContainer = a.secondary.tone(92),
 
     tertiary = Clay.tone(80),
     onTertiary = Clay.tone(18),
@@ -57,7 +57,7 @@ private fun darkColors(c: ChromeRamps) = darkColorScheme(
     onSurface = c.neutral.tone(92),
     surfaceVariant = c.neutralVariant.tone(26),
     onSurfaceVariant = c.neutralVariant.tone(80),
-    surfaceTint = Violet.tone(80),
+    surfaceTint = a.primary.tone(80),
     inverseSurface = c.neutral.tone(90),
     inverseOnSurface = c.neutral.tone(20),
 
@@ -74,17 +74,17 @@ private fun darkColors(c: ChromeRamps) = darkColorScheme(
     surfaceContainerHighest = c.neutral.tone(26),
 )
 
-private fun lightColors(c: ChromeRamps) = lightColorScheme(
-    primary = Violet.tone(40),
+private fun lightColors(c: ChromeRamps, a: Accent = Accent.Default) = lightColorScheme(
+    primary = a.primary.tone(40),
     onPrimary = c.neutral.tone(100),
-    primaryContainer = Violet.tone(90),
-    onPrimaryContainer = Violet.tone(20),
-    inversePrimary = Violet.tone(80),
+    primaryContainer = a.container.tone(90),
+    onPrimaryContainer = a.container.tone(20),
+    inversePrimary = a.primary.tone(80),
 
-    secondary = Lilac.tone(40),
+    secondary = a.secondary.tone(40),
     onSecondary = c.neutral.tone(100),
-    secondaryContainer = Lilac.tone(90),
-    onSecondaryContainer = Lilac.tone(20),
+    secondaryContainer = a.secondary.tone(90),
+    onSecondaryContainer = a.secondary.tone(20),
 
     tertiary = Clay.tone(38),
     onTertiary = c.neutral.tone(100),
@@ -102,7 +102,7 @@ private fun lightColors(c: ChromeRamps) = lightColorScheme(
     onSurface = c.neutral.tone(10),
     surfaceVariant = c.neutralVariant.tone(90),
     onSurfaceVariant = c.neutralVariant.tone(30),
-    surfaceTint = Violet.tone(40),
+    surfaceTint = a.primary.tone(40),
     inverseSurface = c.neutral.tone(20),
     inverseOnSurface = c.neutral.tone(95),
 
@@ -125,12 +125,10 @@ private val LightColors = lightColors(ChromeRamps.Standard)
 /**
  * The two ramps the page is drawn from — the paper and the outlines.
  *
- * They are the only colour anything outside the app may move (decision D1 of
- * docs/engineering-notes.md §2). The wallpaper tone swaps their **hue** and keeps
+ * Decision D1 of docs/engineering-notes.md §2 let nothing else follow the
+ * wallpaper; since 2027-01 the accent may too, when the user says so ([Accent]). The wallpaper tone swaps their **hue** and keeps
  * their chroma, which is a few thousandths: the paper leans toward the
- * wallpaper, and nothing on screen starts to mean something. The accent
- * ([Violet], [Lilac]) does not follow the wallpaper — a wallpaper-green button
- * is exactly the collision D1 rules out — and Sage, Clay, Signal, the result
+ * wallpaper, and nothing on screen starts to mean something. Sage, Clay, Signal, the result
  * colours and the board are not chrome and never move.
  */
 internal class ChromeRamps(val neutral: TonalRamp, val neutralVariant: TonalRamp) {
@@ -167,13 +165,47 @@ internal fun ColorScheme.amoled(neutral: TonalRamp): ColorScheme = copy(
     surfaceBright = neutral.tone(24),
 )
 
-/** The scheme for one theme choice; [chromeHue] null is the app's own warm paper. */
-internal fun colorSchemeFor(dark: Boolean, amoled: Boolean, chromeHue: Float?): ColorScheme {
-    val chrome = chromeHue?.let(ChromeRamps::ofHue) ?: ChromeRamps.Standard
-    return when {
-        !dark -> if (chromeHue == null) LightColors else lightColors(chrome)
-        amoled -> (if (chromeHue == null) DarkColors else darkColors(chrome)).amoled(chrome.neutral)
-        else -> if (chromeHue == null) DarkColors else darkColors(chrome)
+/**
+ * «부드러운 바탕»: the light theme a few steps down — page 95, faces 92 — for a
+ * white that is too bright to read on. Only the paper moves, and the one result
+ * colour that needs it ([ZenythColors.Soft]).
+ */
+internal fun ColorScheme.softened(c: ChromeRamps): ColorScheme = copy(
+    background = c.neutral.tone(95),
+    surface = c.neutral.tone(95),
+    surfaceBright = c.neutral.tone(95),
+    surfaceDim = c.neutral.tone(84),
+    surfaceVariant = c.neutralVariant.tone(87),
+    outlineVariant = c.neutralVariant.tone(79),
+    surfaceContainerLowest = c.neutral.tone(97),
+    surfaceContainerLow = c.neutral.tone(93),
+    surfaceContainer = c.neutral.tone(92),
+    surfaceContainerHigh = c.neutral.tone(89),
+    surfaceContainerHighest = c.neutral.tone(86),
+)
+
+/**
+ * The scheme for one theme choice. [chromeHue] null leaves the paper on the
+ * accent's own hue, [accent] null is the app's violet.
+ */
+internal fun colorSchemeFor(
+    dark: Boolean,
+    amoled: Boolean,
+    chromeHue: Float?,
+    accent: Accent? = null,
+    soft: Boolean = false,
+): ColorScheme {
+    val own = accent?.takeUnless { it.isDefault }
+    val hue = chromeHue ?: own?.hue
+    val chrome = hue?.let(ChromeRamps::ofHue) ?: ChromeRamps.Standard
+    val plain = hue == null && own == null
+    val ink = own ?: Accent.Default
+    return if (dark) {
+        val scheme = if (plain) DarkColors else darkColors(chrome, ink)
+        if (amoled) scheme.amoled(chrome.neutral) else scheme
+    } else {
+        val scheme = if (plain) LightColors else lightColors(chrome, ink)
+        if (soft) scheme.softened(chrome) else scheme
     }
 }
 
@@ -210,32 +242,42 @@ object ZenythTheme {
  *   ([themeFollowsSystem]). The activity decides; this only paints.
  * @param amoled black page and containers in the dark theme ([amoled]).
  * @param chromeHue the wallpaper's hue for the chrome ramps, or null.
- *
- * **Full dynamic colour is deliberately not offered.** Material You would
- * repaint the chrome from the user's wallpaper, and this app already spends
- * colour on meaning: a wallpaper-green button next to a board where green means
- * "even" is a collision the user cannot switch off. What is offered instead is
- * the wallpaper's *hue* on the near-colourless chrome ramps ([ChromeRamps]).
+ * @param accent the colour of the controls, or null for the app's violet. It may
+ *   come from the wallpaper («동적 색상»). Until 2027-01 that was not offered, for
+ *   fear of a green button beside a green that means «even»; the user asked for
+ *   it, so the choice is theirs and the colours that mean something stay fixed.
+ * @param soft the light theme a few steps darker ([softened]).
+ * @param cupertino iOS-like shapes and parts ([Look.cupertino]).
  */
 @Composable
 fun ZenythTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     amoled: Boolean = false,
     chromeHue: Float? = null,
+    accent: Accent? = null,
+    soft: Boolean = false,
+    cupertino: Boolean = false,
     content: @Composable () -> Unit,
 ) {
-    val scheme = remember(darkTheme, amoled, chromeHue) { colorSchemeFor(darkTheme, amoled, chromeHue) }
+    val scheme = remember(darkTheme, amoled, chromeHue, accent, soft) { colorSchemeFor(darkTheme, amoled, chromeHue, accent, soft) }
+    val look = remember(chromeHue, accent, soft, cupertino) { Look(chromeHue, accent, soft, cupertino) }
+    val tokens = if (cupertino) ZenythTokens.Cupertino else ZenythTokens.Standard
     val context = LocalContext.current
     val reduced = remember(context) { reducedMotion(context) }
     CompositionLocalProvider(
-        LocalZenythColors provides if (darkTheme) ZenythColors.Dark else ZenythColors.Light,
-        LocalZenythTokens provides ZenythTokens.Standard,
+        LocalZenythColors provides when {
+            darkTheme -> ZenythColors.Dark
+            soft -> ZenythColors.Soft
+            else -> ZenythColors.Light
+        },
+        LocalZenythTokens provides tokens,
         LocalReducedMotion provides reduced,
+        LocalLook provides look,
     ) {
         MaterialTheme(
             colorScheme = scheme,
             typography = Typography,
-            shapes = Shapes,
+            shapes = if (cupertino) CupertinoShapes else Shapes,
             content = content,
         )
     }

@@ -23,8 +23,8 @@ android {
         targetSdk = 35
         // versionCode only ever goes up (18 was the withdrawn 0.15.3 test build,
         // 19 and 20 the two 0.15.0 builds).
-        versionCode = 21
-        versionName = "0.16.0"
+        versionCode = 22
+        versionName = "0.17.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -33,7 +33,7 @@ android {
     // label over a screen the app cannot translate. Chinese is listed with its
     // regions because AndroidX keeps its Chinese strings in values-zh-rCN/-rTW/-rHK.
     androidResources {
-        localeFilters += listOf("en", "ko", "zh", "zh-rCN", "zh-rTW", "zh-rHK")
+        localeFilters += listOf("en", "ko", "zh", "zh-rCN", "zh-rTW", "zh-rHK", "ja")
         // The NNUE weights are already LZ4 and the classical model is dense
         // binary: deflating them again costs install time and copy time and
         // saves nothing.
@@ -90,6 +90,16 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
+        }
+        // What a phone test runs: the release app - shrunk, not debuggable, its
+        // profile compiled in - under the debug build's ID and key. A debuggable
+        // app is interpreted where a release is compiled, so its animations
+        // stutter and say nothing about the app that ships.
+        create("preview") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".debug"
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += "release"
         }
     }
     compileOptions {

@@ -20,13 +20,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Explore
-import androidx.compose.material.icons.outlined.History
-import androidx.compose.material.icons.outlined.Leaderboard
 import androidx.compose.material.icons.outlined.QueryStats
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -36,6 +32,26 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.sp
+import dev.gomoku.zenyth.core.designsystem.component.ConnectedGroup
+import dev.gomoku.zenyth.core.designsystem.component.LocalSnackbarHostState
+import dev.gomoku.zenyth.core.designsystem.component.QuietSwitch
+import dev.gomoku.zenyth.core.designsystem.component.aboveBar
+import dev.gomoku.zenyth.core.designsystem.component.rememberCalmFling
+import dev.gomoku.zenyth.core.designsystem.theme.RowNoteStyle
+import dev.gomoku.zenyth.core.designsystem.theme.RowTitleStyle
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -44,17 +60,13 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.gomoku.zenyth.core.common.IoDispatcher
 import dev.gomoku.zenyth.core.designsystem.component.Button
 import dev.gomoku.zenyth.core.designsystem.component.WavyProgress
-import dev.gomoku.zenyth.core.designsystem.component.ZenythSheet
 import dev.gomoku.zenyth.core.designsystem.theme.MOTION_PANEL
 import dev.gomoku.zenyth.core.designsystem.theme.MOTION_QUICK
 import dev.gomoku.zenyth.core.i18n.tr
 import dev.gomoku.zenyth.core.model.PackBuildState
 import dev.gomoku.zenyth.data.explorer.ExplorerPackStore
-import dev.gomoku.zenyth.data.prefs.UiPrefs
 import dev.gomoku.zenyth.data.rankings.FreqStore
 import dev.gomoku.zenyth.data.rif.PackBuildManager
-import dev.gomoku.zenyth.feature.onboarding.DoneCard
-import dev.gomoku.zenyth.feature.onboarding.FeatureRow
 import dev.gomoku.zenyth.feature.onboarding.HeroIcon
 import dev.gomoku.zenyth.feature.onboarding.stepBodyStyle
 import dev.gomoku.zenyth.feature.onboarding.stepTitleStyle
@@ -68,51 +80,57 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.withContext
 
 /**
- * Leading people to the RenjuNet game data from the research tabs that need it
- * (docs/engineering-notes.md §5, R2). The openings' frequencies, scores and
- * games and the rankings' real-game tables are empty without it, and the old
- * card — one line and a button that opened a dialog — sat mid-list where it
- * was easy to scroll past.
+ * The openings and the rankings are made of RenjuNet's games and nothing else
+ * (user request, 2027-01-02): without them the tab is one quiet page that says
+ * how to add them, and no empty board or table behind it. The move order and
+ * the review never use the data.
  *
- * Three forms: a full card at the top of the tab ([GameDataCard]); a slim
- * banner it folds into on «나중에» ([GameDataBanner]); and, once per install,
- * a sheet the first time the openings or rankings are opened without data
- * ([GameDataSheet]). The move-order tab gets none: it never uses the data.
+ * [note] says what this tab shows once the data is there.
  */
-object GameDataPrompt {
-    enum class Form { NONE, CARD, BANNER }
-
-    /**
-     * Which form shows. [missing] is null until the disk has been looked at, so
-     * nothing flashes at start-up. A build in progress, or one that has just
-     * ended, keeps the card up — its progress and its result live there — and
-     * folding it away only ever applies to the waiting card.
-     */
-    fun form(missing: Boolean?, build: PackBuildState, collapsed: Boolean): Form = when {
-        build is PackBuildState.Running || build is PackBuildState.Done || build is PackBuildState.Failed -> Form.CARD
-        missing != true -> Form.NONE
-        collapsed -> Form.BANNER
-        else -> Form.CARD
+@Composable
+fun GameDataGate(
+    note: String,
+    modifier: Modifier = Modifier,
+    viewModel: GameDataViewModel = hiltViewModel(),
+    content: @Composable () -> Unit,
+) {
+    val missing by viewModel.missing.collectAsStateWithLifecycle()
+    val build by viewModel.build.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { viewModel.onFilePicked(it) }
+    // A build that ended while this tab is open shows itself: the page fills.
+    val snackbar = LocalSnackbarHostState.current
+    val done = build as? PackBuildState.Done
+    LaunchedEffect(done, missing) {
+        if (done != null && missing == false) {
+            viewModel.onAcknowledge()
+            snackbar.showSnackbar(
+                tr("데이터가 준비됐습니다 · 대국 %,d판", "The data is ready · %,d games", "数据已就绪 · 对局 %,d 盘", "データの準備ができました · 対局 %,d局").format(done.games),
+            )
+        }
     }
-
-    /** The sheet: once, and only when there is known to be nothing. */
-    fun sheet(missing: Boolean?, build: PackBuildState, seen: Boolean): Boolean =
-        missing == true && build is PackBuildState.Idle && !seen
-
-    const val COLLAPSED_PREF = "data.prompt.collapsed"
-    const val SHEET_PREF = "data.prompt.sheet"
+    // Null until the disk has been looked at: nothing, rather than a guide that flashes away.
+    QuietSwitch(missing, modifier.fillMaxSize()) { none ->
+        when (none) {
+            null -> Box(Modifier.fillMaxSize())
+            false -> content()
+            true -> GameDataGuide(
+                note = note,
+                build = build,
+                onPick = { picker.launch(arrayOf("*/*")) },
+                onOpenSite = { openRenjuNet(context) },
+                onCancel = viewModel::onCancel,
+            )
+        }
+    }
 }
 
-/**
- * The prompt's state, shared by the research screen (the sheet) and its tabs
- * (the card): one view model on the research tab's back-stack entry.
- */
+/** Whether the data is here, and the build that makes it. */
 @HiltViewModel
 class GameDataViewModel @Inject constructor(
     private val packs: ExplorerPackStore,
     private val freq: FreqStore,
     private val manager: PackBuildManager,
-    ui: UiPrefs,
     @IoDispatcher private val io: CoroutineDispatcher,
 ) : ViewModel() {
 
@@ -128,9 +146,6 @@ class GameDataViewModel @Inject constructor(
 
     val build: StateFlow<PackBuildState> = manager.state
 
-    val collapsed: UiPrefs.BoolPref = ui.bool(GameDataPrompt.COLLAPSED_PREF, false)
-    val sheetSeen: UiPrefs.BoolPref = ui.bool(GameDataPrompt.SHEET_PREF, false)
-
     fun onFilePicked(uri: Uri?) {
         if (uri != null) manager.start(uri)
     }
@@ -141,256 +156,133 @@ class GameDataViewModel @Inject constructor(
 }
 
 /**
- * Which form the prompt takes now — for a list that should add the slot as an
- * item only when there is something in it (an empty item still takes a gap).
+ * The page itself, in the middle of the tab: what is missing, the two steps (the
+ * download is the user's, in the browser — the licence keeps the app from
+ * fetching it), and one button. While the phone builds, the same place shows
+ * how far it is.
  */
 @Composable
-fun gameDataForm(viewModel: GameDataViewModel = hiltViewModel()): GameDataPrompt.Form {
-    val missing by viewModel.missing.collectAsStateWithLifecycle()
-    val build by viewModel.build.collectAsStateWithLifecycle()
-    val collapsed by viewModel.collapsed.state.collectAsStateWithLifecycle()
-    return GameDataPrompt.form(missing, build, collapsed)
-}
-
-/** The card or the banner, whichever [GameDataPrompt.form] says; nothing otherwise. */
-@Composable
-fun GameDataPromptSlot(modifier: Modifier = Modifier, viewModel: GameDataViewModel = hiltViewModel()) {
-    val build by viewModel.build.collectAsStateWithLifecycle()
-    val context = LocalContext.current
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { viewModel.onFilePicked(it) }
-    when (gameDataForm(viewModel)) {
-        GameDataPrompt.Form.NONE -> Unit
-        GameDataPrompt.Form.BANNER -> GameDataBanner(onExpand = { viewModel.collapsed.set(false) }, modifier = modifier)
-        GameDataPrompt.Form.CARD -> GameDataCard(
-            build = build,
-            onPick = { picker.launch(arrayOf("*/*")) },
-            onOpenSite = { openRenjuNet(context) },
-            onLater = { viewModel.collapsed.set(true) },
-            onCancel = viewModel::onCancel,
-            onAcknowledge = viewModel::onAcknowledge,
-            modifier = modifier,
-        )
-    }
-}
-
-/**
- * The full card, in the first-run setup's grammar: the icon in its circle, a
- * heavy title, a grey sentence, three things the data brings, then one thing
- * to do. The steps that happen elsewhere (the download is the user's, in the
- * browser — the licence keeps the app from fetching it) are one numbered line,
- * not a dialog. While the phone builds, the same place shows how far.
- */
-@Composable
-internal fun GameDataCard(
+internal fun GameDataGuide(
+    note: String,
     build: PackBuildState,
     onPick: () -> Unit,
     onOpenSite: () -> Unit,
-    onLater: () -> Unit,
     onCancel: () -> Unit,
-    onAcknowledge: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
-    Surface(modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge, color = scheme.surfaceContainer) {
-        Column(
-            Modifier.padding(horizontal = 20.dp, vertical = 24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            HeroIcon(Icons.Outlined.QueryStats)
-            Spacer(Modifier.height(20.dp))
-            Text(
-                tr("실전 대국 데이터를 추가하세요", "Add the real-game data", "添加实战对局数据"),
-                style = stepTitleStyle(),
-                textAlign = TextAlign.Center,
-            )
-            Spacer(Modifier.height(12.dp))
-            Text(
-                tr(
-                    "RenjuNet 의 실제 대국 기록으로 폰 안에서 만듭니다. 기록은 이 기기 밖으로 나가지 않습니다",
-                    "Built on this phone from RenjuNet's records of real games. They never leave it",
-                    "用 RenjuNet 的实战对局记录在本机生成，记录不会离开本设备",
-                ),
-                style = stepBodyStyle(),
-                color = scheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
-            Spacer(Modifier.height(24.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                FeatureRow(
-                    Icons.Outlined.Explore,
-                    tr("다음 수마다 실전 빈도와 승률", "Real-game frequency and score for every next move", "每一步后续着法的实战频率与胜率"),
-                    title = tr("오프닝", "Openings", "开局"),
-                )
-                FeatureRow(
-                    Icons.Outlined.Leaderboard,
-                    tr("26주형과 5수 모양의 실전 승률 · 빈도", "Real-game scores of the 26 openings and the 5th-move shapes", "26 种开局与第 5 手形状的实战胜率 · 频率"),
-                    title = tr("랭킹", "Rankings", "排行"),
-                )
-                FeatureRow(
-                    Icons.Outlined.History,
-                    tr("이 국면을 지난 실제 대국을 보드에 올리기", "Put the real games through this position on the board", "把经过此局面的实战对局放到棋盘上"),
-                    title = tr("실제 기보", "Real games", "实战棋谱"),
-                )
-            }
-            Spacer(Modifier.height(24.dp))
-            AnimatedContent(
-                targetState = build,
-                contentKey = { it::class },
-                transitionSpec = { fadeIn(tween(MOTION_PANEL)) togetherWith fadeOut(tween(MOTION_QUICK)) },
-                label = "gameDataState",
-            ) { state ->
-                when (state) {
-                    is PackBuildState.Running -> Building(state, onCancel)
-                    is PackBuildState.Done -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        DoneCard(
-                            tr(
-                                "데이터가 준비됐습니다 · 대국 %,d판",
-                                "The data is ready · %,d games",
-                                "数据已就绪 · 对局 %,d 盘",
-                            ).format(state.games),
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        TextButton(onClick = onAcknowledge) { Text(tr("확인", "OK", "确定")) }
-                    }
-                    is PackBuildState.Failed -> Waiting(
-                        onPick, onOpenSite, onLater,
-                        failure = tr("만들지 못했습니다: ", "The build did not finish: ", "未能生成：") + state.message,
-                    )
-                    PackBuildState.Idle -> Waiting(onPick, onOpenSite, onLater)
-                }
-            }
-        }
-    }
-}
-
-/** The way in: how to get the file, the one filled pill, and the two quiet ways out. */
-@Composable
-private fun Waiting(onPick: () -> Unit, onOpenSite: () -> Unit, onLater: () -> Unit, failure: String? = null) {
-    val scheme = MaterialTheme.colorScheme
-    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        failure?.let {
-            Text(it, style = MaterialTheme.typography.bodyMedium, color = scheme.error, textAlign = TextAlign.Center)
-            Spacer(Modifier.height(12.dp))
-        }
+    Column(
+        modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState(), flingBehavior = rememberCalmFling())
+            .padding(aboveBar(PaddingValues(horizontal = 24.dp, vertical = 20.dp)))
+            .wrapContentWidth()
+            .widthIn(max = 420.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        HeroIcon(Icons.Outlined.QueryStats)
+        Spacer(Modifier.height(20.dp))
         Text(
-            tr(
-                "① renju.net 에서 «XML» 기보 파일(약 43MB)을 받고 ② 아래에서 고르면, 폰이 몇 초 만에 만듭니다",
-                "① Download the «XML» game file from renju.net (about 43 MB), ② pick it below, and the phone builds the data in seconds",
-                "① 从 renju.net 下载 «XML» 棋谱文件(约 43MB)，② 在下方选择，手机几秒内即可生成",
-            ),
-            style = MaterialTheme.typography.bodyMedium.copy(lineBreak = androidx.compose.ui.text.style.LineBreak.Heading),
-            color = scheme.onSurfaceVariant,
+            if (build is PackBuildState.Running || build is PackBuildState.Done) tr("데이터를 만들고 있어요", "Building the data", "正在生成数据", "データを作っています")
+            else tr("실전 대국 데이터를 추가해 주세요", "Add the real-game data", "请添加实战对局数据", "実戦データを追加してください"),
+            style = stepTitleStyle().copy(fontSize = 22.sp, lineHeight = 30.sp),
             textAlign = TextAlign.Center,
         )
-        Spacer(Modifier.height(16.dp))
-        Button(onClick = onPick, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
-            Text(tr("받은 파일 고르기", "Pick the file", "选择下载的文件"), style = MaterialTheme.typography.titleMedium)
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            TextButton(onClick = onOpenSite) { Text(tr("renju.net 열기", "Open renju.net", "打开 renju.net")) }
-            TextButton(onClick = onLater) {
-                Text(tr("나중에", "Later", "以后再说"), color = scheme.onSurfaceVariant)
+        Spacer(Modifier.height(8.dp))
+        Text(note, style = stepBodyStyle(), color = scheme.onSurfaceVariant, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(28.dp))
+        AnimatedContent(
+            targetState = build,
+            contentKey = { it is PackBuildState.Running || it is PackBuildState.Done },
+            transitionSpec = { fadeIn(tween(MOTION_PANEL)) togetherWith fadeOut(tween(MOTION_QUICK)) },
+            label = "gameDataState",
+        ) { state ->
+            when (state) {
+                is PackBuildState.Running -> Building(state, onCancel)
+                is PackBuildState.Done -> Building(null, onCancel)
+                is PackBuildState.Failed -> Steps(
+                    onPick, onOpenSite,
+                    failure = tr("만들지 못했습니다: ", "The build did not finish: ", "未能生成：", "作成できませんでした: ") + state.message,
+                )
+                PackBuildState.Idle -> Steps(onPick, onOpenSite)
             }
         }
     }
 }
 
-/** A build under way: its phase, the wave, and that it goes on without this screen. */
 @Composable
-private fun Building(state: PackBuildState.Running, onCancel: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
+private fun Steps(onPick: () -> Unit, onOpenSite: () -> Unit, failure: String? = null) {
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        val fraction = state.fraction
+        ConnectedGroup {
+            row(onClick = onOpenSite) {
+                Step(
+                    1,
+                    tr("renju.net에서 XML 받기", "Get the XML from renju.net", "从 renju.net 下载 XML", "renju.net で XML を入手"),
+                    tr("약 43MB · 눌러서 열기", "About 43 MB · tap to open", "约 43MB · 点按打开", "約43MB・タップで開く"),
+                ) {
+                    Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+                }
+            }
+            row {
+                Step(
+                    2,
+                    tr("받은 파일 고르기", "Pick the file", "选择下载的文件", "入手したファイルを選ぶ"),
+                    tr("폰 안에서 몇 초 만에 만들어요", "The phone builds the data in seconds", "手机几秒内即可生成", "端末の中で数秒で作ります"),
+                )
+            }
+        }
+        failure?.let {
+            Spacer(Modifier.height(12.dp))
+            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
+        }
+        Spacer(Modifier.height(16.dp))
+        Button(onClick = onPick, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+            Text(tr("파일 고르기", "Pick the file", "选择文件", "ファイルを選ぶ"), style = MaterialTheme.typography.titleMedium)
+        }
+    }
+}
+
+@Composable
+private fun Step(number: Int, title: String, note: String, trailing: @Composable () -> Unit = {}) {
+    val scheme = MaterialTheme.colorScheme
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(32.dp).clip(CircleShape).background(scheme.secondaryContainer), contentAlignment = Alignment.Center) {
+            Text("$number", style = MaterialTheme.typography.titleSmall, color = scheme.onSecondaryContainer)
+        }
+        Spacer(Modifier.width(16.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = RowTitleStyle)
+            Text(note, style = RowNoteStyle, color = scheme.onSurfaceVariant)
+        }
+        trailing()
+    }
+}
+
+/** A build under way: its phase, the wave, and that it goes on without this screen. Null as it ends. */
+@Composable
+private fun Building(state: PackBuildState.Running?, onCancel: () -> Unit) {
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        val fraction = if (state == null) 1f else state.fraction
         Text(
-            state.phase.label + (fraction?.let { " · ${(it * 100).toInt()}%" } ?: ""),
+            listOfNotNull(state?.phase?.label, fraction?.let { "${(it * 100).toInt()}%" }).joinToString(" · "),
             style = MaterialTheme.typography.titleSmall,
         )
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(12.dp))
         WavyProgress(fraction = fraction ?: 0f, modifier = Modifier.fillMaxWidth())
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(12.dp))
         Text(
             tr(
                 "앱을 나가도 계속되고, 알림에서도 볼 수 있습니다",
                 "It goes on if you leave the app, and shows in a notification",
                 "离开应用也会继续，也可以在通知中查看",
+                "アプリを離れても続き、通知でも確認できます",
             ),
-            style = MaterialTheme.typography.labelMedium,
-            color = scheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
-        TextButton(onClick = onCancel) { Text(tr("중지", "Stop", "停止")) }
-    }
-}
-
-/** The card folded away: one line that says what is off, and the way back to it. */
-@Composable
-internal fun GameDataBanner(onExpand: () -> Unit, modifier: Modifier = Modifier) {
-    val scheme = MaterialTheme.colorScheme
-    Surface(
-        onClick = onExpand,
-        modifier = modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
-        color = scheme.surfaceContainer,
-    ) {
-        Row(
-            Modifier.padding(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(Icons.Outlined.QueryStats, contentDescription = null, tint = scheme.primary, modifier = Modifier.size(22.dp))
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)) {
-                Text(tr("실전 대국 데이터가 없습니다", "No real-game data", "没有实战对局数据"), style = MaterialTheme.typography.titleSmall)
-                Text(
-                    tr("빈도 · 승률 · 실제 기보가 비어 있습니다", "Frequencies, scores and games are empty", "频率 · 胜率 · 实战棋谱为空"),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = scheme.onSurfaceVariant,
-                )
-            }
-            TextButton(onClick = onExpand) { Text(tr("추가", "Add", "添加")) }
-        }
-    }
-}
-
-/**
- * Once per install, the first time the openings or the rankings open with no
- * data: the same offer, short, in a sheet. Any way out of it counts as seen.
- */
-@Composable
-fun GameDataSheetOnce(viewModel: GameDataViewModel = hiltViewModel()) {
-    val missing by viewModel.missing.collectAsStateWithLifecycle()
-    val build by viewModel.build.collectAsStateWithLifecycle()
-    val seen by viewModel.sheetSeen.state.collectAsStateWithLifecycle()
-    if (!GameDataPrompt.sheet(missing, build, seen)) return
-    val context = LocalContext.current
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { viewModel.onFilePicked(it) }
-    GameDataSheet(
-        onPick = {
-            viewModel.sheetSeen.set(true)
-            picker.launch(arrayOf("*/*"))
-        },
-        onOpenSite = { openRenjuNet(context) },
-        onDismiss = { viewModel.sheetSeen.set(true) },
-    )
-}
-
-@Composable
-private fun GameDataSheet(onPick: () -> Unit, onOpenSite: () -> Unit, onDismiss: () -> Unit) {
-    ZenythSheet(
-        title = tr("실전 대국 데이터를 추가할까요?", "Add the real-game data?", "要添加实战对局数据吗？"),
-        onDismiss = onDismiss,
-        dismiss = { TextButton(onClick = onDismiss) { Text(tr("나중에", "Later", "以后再说")) } },
-        confirm = { Button(onClick = onPick) { Text(tr("받은 파일 고르기", "Pick the file", "选择下载的文件")) } },
-    ) {
-        Text(
-            tr(
-                "오프닝의 실전 빈도 · 승률 · 실제 기보와 랭킹의 실전 표는 RenjuNet 대국 데이터로 채워집니다. renju.net 에서 «XML» 파일을 받아 고르면 폰이 몇 초 만에 만듭니다.",
-                "The openings' real-game frequencies, scores and games and the rankings' tables come from RenjuNet's game data. Download the «XML» file from renju.net and pick it, and the phone builds it in seconds.",
-                "开局的实战频率、胜率、实战棋谱以及排行的实战表格都来自 RenjuNet 对局数据。从 renju.net 下载 «XML» 文件并选择它，手机几秒内即可生成。",
-            ),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        TextButton(onClick = onOpenSite) { Text(tr("renju.net 열기", "Open renju.net", "打开 renju.net")) }
+        TextButton(onClick = onCancel, enabled = state != null) { Text(tr("중지", "Stop", "停止", "中止")) }
     }
 }
 

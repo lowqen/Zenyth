@@ -14,7 +14,12 @@ const val PLAY_SIZE = Move.DEFAULT_SIZE
 
 @Serializable
 enum class PlayOpening {
-    NONE, SWAP_FIRST, TARAGUCHI10,
+    NONE,
+
+    /** No longer offered (0.17.0). Kept so that old games and records, this app's and the web's, still open. */
+    SWAP_FIRST,
+
+    TARAGUCHI10,
 
     /** Five stones already down, about even: the reference games' ([Reference]). */
     BALANCED,
@@ -56,6 +61,9 @@ data class PlaySetup(
     val mode: PlayMode = PlayMode.CHALLENGE,
     val blind: PlayBlind = PlayBlind.OFF,
 ) {
+    /** This setup for a new game: an opening no longer offered becomes free Renju. */
+    fun offered(): PlaySetup = if (opening == PlayOpening.SWAP_FIRST) copy(opening = PlayOpening.NONE) else this
+
     companion object {
         const val ENGINE = "engine"
 

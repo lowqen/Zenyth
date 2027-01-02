@@ -1,11 +1,7 @@
 package dev.gomoku.zenyth.feature.onboarding
 
 import android.app.Application
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -51,31 +47,44 @@ class OnboardingScreenshotTest(private val variant: Variant) {
         ).map { arrayOf(it) }
     }
 
-    private val steps = listOf(SetupStep.Welcome, SetupStep.Notifications)
+    private val steps = SetupStep.entries
 
-    /** 1/2: the mark, the welcome, three things the app does; the language pill up top. */
+    /** On a shorter phone, the size of the board's own shots: the README stands them side by side. */
     @Test
-    fun welcome() = screen("setup_welcome") { setup(index = 0) }
+    fun welcome() = screen("setup_welcome", height = 771) { setup(SetupStep.Welcome) }
 
-    /** 2/2 waiting for an answer: the two buttons, «시작하기» greyed. */
     @Test
-    fun notificationsAsk() = screen("setup_notifications") { setup(index = 1) }
+    fun language() = screen("setup_language") { setup(SetupStep.Language) }
 
-    /** 2/2 granted: the card in place of the buttons, «시작하기» live. */
+    /** Waiting for an answer: «알림 켜기» and «건너뛰기». */
     @Test
-    fun notificationsOn() = screen("setup_notifications_on") { setup(index = 1, on = true) }
+    fun notificationsAsk() = screen("setup_notifications") { setup(SetupStep.Notifications) }
+
+    /** Granted outside the setup: one button, «시작하기». */
+    @Test
+    fun notificationsOn() = once("setup_notifications_on") { setup(SetupStep.Notifications, on = true) }
 
     /** Refused twice: the button goes to the system settings. */
     @Test
-    fun notificationsBlocked() = screen("setup_notifications_blocked") { setup(index = 1, blocked = true) }
+    fun notificationsBlocked() = once("setup_notifications_blocked") { setup(SetupStep.Notifications, blocked = true) }
 
-    /** The language sheet's body: «기기 설정» chosen. */
+    /** Android 12 and below: the welcome alone, without dots. */
     @Test
-    fun languageList() = screen("setup_language", height = null) {
-        Column(Modifier.width(420.dp).padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            LanguageList(current = "", onChoose = {})
-        }
-    }
+    fun welcomeAlone() = once("setup_welcome_alone") { setup(SetupStep.Welcome, steps = listOf(SetupStep.Welcome)) }
+
+    /** A phone turned over, and a tablet: the words beside the board, or below it. */
+    @Test
+    @Config(qualifiers = "+w900dp-h420dp-land")
+    fun languageSideways() = once("setup_language_sideways", width = 860, height = 400) { setup(SetupStep.Language) }
+
+    @Test
+    @Config(qualifiers = "+w900dp-h420dp-land")
+    fun notificationsSideways() =
+        once("setup_notifications_sideways", width = 860, height = 400) { setup(SetupStep.Notifications) }
+
+    @Test
+    @Config(qualifiers = "+w840dp-h1280dp")
+    fun welcomeTablet() = once("setup_welcome_tablet", width = 800, height = 1220) { setup(SetupStep.Welcome) }
 
     /** The tour's pages (O3): rows, the two pictured parts, dots, the pill. */
     @Test
@@ -102,15 +111,15 @@ class OnboardingScreenshotTest(private val variant: Variant) {
 
     @Test
     @Config(qualifiers = "+en-rUS")
-    fun welcomeEnglish() = once("setup_welcome_en") { setup(index = 0, language = "English") }
+    fun welcomeEnglish() = once("setup_welcome_en") { setup(SetupStep.Welcome) }
 
     @Test
     @Config(qualifiers = "+zh-rCN")
-    fun welcomeChinese() = once("setup_welcome_zh") { setup(index = 0, language = "中文") }
+    fun welcomeChinese() = once("setup_welcome_zh") { setup(SetupStep.Welcome) }
 
     @Test
     @Config(qualifiers = "+en-rUS")
-    fun notificationsEnglish() = once("setup_notifications_en") { setup(index = 1) }
+    fun notificationsEnglish() = once("setup_notifications_en") { setup(SetupStep.Notifications) }
 
     @Test
     @Config(qualifiers = "+en-rUS")
@@ -121,14 +130,39 @@ class OnboardingScreenshotTest(private val variant: Variant) {
     fun tourResearchChinese() = once("tour_research_zh") { tour(TourPage.Research) }
 
     @Test
-    fun welcomeLargestFont() = once("setup_welcome_200", fontScale = 2f) { setup(index = 0) }
+    @Config(qualifiers = "+zh-rCN")
+    fun languageChinese() = once("setup_language_zh") { setup(SetupStep.Language) }
+
+    @Test
+    @Config(qualifiers = "+ja-rJP")
+    fun welcomeJapanese() = once("setup_welcome_ja") { setup(SetupStep.Welcome) }
+
+    @Test
+    @Config(qualifiers = "+ja-rJP")
+    fun languageJapanese() = once("setup_language_ja") { setup(SetupStep.Language) }
+
+    @Test
+    fun welcomeLargestFont() = once("setup_welcome_200", fontScale = 2f) { setup(SetupStep.Welcome) }
+
+    @Test
+    fun languageLargestFont() = once("setup_language_200", fontScale = 2f) { setup(SetupStep.Language) }
+
+    @Test
+    fun notificationsLargestFont() =
+        once("setup_notifications_200", fontScale = 2f) { setup(SetupStep.Notifications) }
 
     @Test
     fun tourEngineLargestFont() = once("tour_engine_200", fontScale = 2f) { tour(TourPage.Engine) }
 
-    private fun once(name: String, fontScale: Float = 1f, content: @Composable () -> Unit) {
+    private fun once(
+        name: String,
+        fontScale: Float = 1f,
+        width: Int = 411,
+        height: Int = 860,
+        content: @Composable () -> Unit,
+    ) {
         assumeTrue(!variant.dark && variant.fontScale == 1f)
-        screen(name, fontScale = fontScale, fileTag = null, content = content)
+        screen(name, width = width, height = height, fontScale = fontScale, fileTag = null, content = content)
     }
 
     @Composable
@@ -145,10 +179,14 @@ class OnboardingScreenshotTest(private val variant: Variant) {
     }
 
     @Composable
-    private fun setup(index: Int, on: Boolean = false, blocked: Boolean = false, language: String = "한국어") = SetupContent(
+    private fun setup(
+        step: SetupStep,
+        on: Boolean = false,
+        blocked: Boolean = false,
+        steps: List<SetupStep> = this.steps,
+    ) = SetupContent(
         steps = steps,
-        index = index,
-        languageLabel = language,
+        index = steps.indexOf(step),
         notificationsOn = on,
         notificationsBlocked = blocked,
         onLanguage = {},
@@ -158,10 +196,11 @@ class OnboardingScreenshotTest(private val variant: Variant) {
         onSkipNotifications = {},
     )
 
-    /** A phone screen under the status bar: 411 × 860dp, or the content's own height. */
+    /** A phone screen under the status bar: 411 × 860dp unless it says otherwise. */
     private fun screen(
         name: String,
-        height: Int? = 860,
+        width: Int = 411,
+        height: Int = 860,
         fontScale: Float = variant.fontScale,
         fileTag: String? = variant.tag,
         content: @Composable () -> Unit,
@@ -174,8 +213,7 @@ class OnboardingScreenshotTest(private val variant: Variant) {
                     LocalDensity provides Density(density.density, fontScale),
                     LocalWaveFrames provides false,
                 ) {
-                    val size = if (height != null) Modifier.size(411.dp, height.dp) else Modifier
-                    Surface(size, color = MaterialTheme.colorScheme.surface) { content() }
+                    Surface(Modifier.size(width.dp, height.dp), color = MaterialTheme.colorScheme.surface) { content() }
                 }
             }
         }

@@ -15,7 +15,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
-import dev.gomoku.zenyth.core.designsystem.theme.LocalReducedMotion
+import dev.gomoku.zenyth.core.designsystem.theme.ChromeMotion
 import kotlin.math.roundToInt
 
 /*
@@ -97,7 +97,7 @@ fun FilledTonalButton(
 @Composable
 internal fun pressShape(interaction: MutableInteractionSource): Shape {
     val pressed by interaction.collectIsPressedAsState()
-    val reduced = LocalReducedMotion.current
+    val reduced = ChromeMotion.still
     val percent by animateFloatAsState(
         targetValue = if (pressed && !reduced) PressedCorner else 50f,
         animationSpec = spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMediumLow),

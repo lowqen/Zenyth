@@ -58,31 +58,31 @@ internal fun KeyValue(key: String, content: @Composable () -> Unit) {
     }
 }
 internal fun ruleLabel(rule: Int): String = when (rule) {
-    0 -> tr("자유 오목", "Freestyle", "无禁手")
-    1 -> tr("표준 오목", "Standard", "六不赢")
-    2 -> tr("렌주", "Renju", "连珠")
-    3 -> tr("첫 수 교환", "Swap after 1st", "一手交换")
-    4 -> tr("렌주 RIF", "Renju RIF", "连珠 RIF")
+    0 -> tr("자유 오목", "Freestyle", "无禁手", "フリースタイル")
+    1 -> tr("표준 오목", "Standard", "六不赢", "スタンダード")
+    2 -> tr("렌주", "Renju", "连珠", "連珠")
+    3 -> tr("첫 수 교환", "Swap after 1st", "一手交换", "初手後スワップ")
+    4 -> tr("렌주 RIF", "Renju RIF", "连珠 RIF", "連珠 RIF")
     5 -> "Soosorv-8"
-    6 -> tr("스왑2", "Swap2", "两次交换")
-    7 -> tr("타라구치-10", "Taraguchi-10", "塔拉山口-10")
+    6 -> tr("스왑2", "Swap2", "两次交换", "Swap2")
+    7 -> tr("타라구치-10", "Taraguchi-10", "塔拉山口-10", "タラグチ-10")
     else -> "?"
 }
 internal fun evalText(mate: Int?, cp: Int?): String = when {
     mate != null && mate > 0 -> "+M$mate"
     mate != null && mate < 0 -> "-M${-mate}"
     cp != null -> "$cp"
-    else -> tr("없음", "None", "无")
+    else -> tr("없음", "None", "无", "なし")
 }
 internal fun dbValueText(stmMate: Int?, stmRate: Double): String =
     if (stmMate != null) {
-        (if (stmMate > 0) tr("승", "Win", "胜") else tr("패", "Loss", "负")) + " " + (kotlin.math.abs(stmMate).takeIf { it > 0 }?.toString() ?: "*")
+        (if (stmMate > 0) tr("승", "Win", "胜", "勝") else tr("패", "Loss", "负", "負")) + " " + (kotlin.math.abs(stmMate).takeIf { it > 0 }?.toString() ?: "*")
     } else {
         "${(stmRate * 100).roundToInt()}%"
     }
 /** Nodes and speed only need their magnitude: 1.23M reads at a glance. */
 internal fun compact(n: Long?): String = when {
-    n == null -> tr("없음", "None", "无")
+    n == null -> tr("없음", "None", "无", "なし")
     n < 1_000 -> "$n"
     n < 1_000_000 -> "%.${if (n < 10_000) 1 else 0}fK".format(n / 1e3)
     n < 1_000_000_000 -> "%.${if (n < 10_000_000) 2 else 1}fM".format(n / 1e6)

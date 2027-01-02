@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import dev.gomoku.zenyth.core.designsystem.theme.ChromeMotion
+import dev.gomoku.zenyth.core.designsystem.theme.LocalMotionPlan
 import dev.gomoku.zenyth.core.designsystem.theme.LocalReducedMotion
 import dev.gomoku.zenyth.core.designsystem.theme.MOTION_PANEL
 import dev.gomoku.zenyth.core.designsystem.theme.MOTION_VALUE
@@ -95,7 +96,7 @@ class Stagger internal constructor(private val active: Boolean, private val born
 
 @Composable
 fun rememberStagger(): Stagger {
-    val reduced = LocalReducedMotion.current
+    val reduced = LocalReducedMotion.current || !LocalMotionPlan.current.lists
     val played = rememberSaveable { mutableStateOf(false) }
     val stagger = remember { Stagger(active = !reduced && !played.value, bornAt = SystemClock.uptimeMillis()) }
     LaunchedEffect(Unit) { played.value = true }

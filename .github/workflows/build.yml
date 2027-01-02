@@ -40,6 +40,9 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
 
+      - name: F-Droid recipe names this version and engine
+        run: python3 tools/check_fdroid.py
+
       - name: Grant execute permission to gradlew
         run: chmod +x gradlew
 
@@ -139,13 +142,49 @@ jobs:
           org.gradle.workers.max=4
           PROPS
 
+      - name: Fixed debug signing key
+        env:
+          DEBUG_KEYSTORE: ${{ secrets.DEBUG_KEYSTORE }}
+        run: |
+          if [ -n "$DEBUG_KEYSTORE" ]; then
+            mkdir -p ~/.android
+            echo "$DEBUG_KEYSTORE" | base64 -d > ~/.android/debug.keystore
+            echo "debug key: fixed (secret)"
+          else
+            echo "debug key: throwaway (no DEBUG_KEYSTORE secret)"
+          fi
+
       # The release build shrinks with R8 (docs/engineering-notes.md §3
       # Phase 7-1). It runs on every push, unsigned, so a missing keep rule fails
       # here and not on a release day.
-      - name: Assemble release APK (R8)
-        run: ./gradlew assembleRelease --configuration-cache --stacktrace
+      # The preview build is the same app under the debug ID and key: the one to
+      # put on a phone, because a debuggable app runs its screens uncompiled.
+      - name: Assemble release and preview APKs (R8)
+        run: ./gradlew assembleRelease assemblePreview --configuration-cache --stacktrace
 
       # The engine's binaries and weights inside the release APK, byte for byte
       # the repo's - shrinking must never reach the engine.
       - name: Engine files untouched
         run: python3 .github/scripts/check_engine_files.py app/build/outputs/apk/release/*.apk
+
+      - name: Same checks on the preview APK, and its compile profile
+        run: |
+          python3 .github/scripts/check_engine_files.py app/build/outputs/apk/preview/*.apk
+          for apk in app/build/outputs/apk/release/*.apk app/build/outputs/apk/preview/*.apk; do
+            unzip -l "$apk" | grep 'assets/dexopt/baseline.prof'
+            unzip -p "$apk" AndroidManifest.xml | tr -d '\0' | grep -qa ProfileInstallerInitializer && echo "$apk installs its profile"
+          done
+
+      - name: Name the preview APK
+        id: name
+        run: |
+          VERSION=$(sed -n 's/^ *versionName = "\(.*\)"/\1/p' app/build.gradle.kts)
+          echo "artifact=Zenyth-$VERSION-test-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload preview APK
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.name.outputs.artifact }}
+          path: app/build/outputs/apk/preview/*.apk
+          if-no-files-found: error
+          retention-days: 14

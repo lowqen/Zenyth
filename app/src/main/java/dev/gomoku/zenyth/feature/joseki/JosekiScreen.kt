@@ -1,5 +1,7 @@
 package dev.gomoku.zenyth.feature.joseki
 
+import dev.gomoku.zenyth.core.designsystem.component.heldWhile
+import dev.gomoku.zenyth.core.designsystem.component.LocalBarInset
 import dev.gomoku.zenyth.core.designsystem.component.ZenythCollapsingTopBar
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.material3.TopAppBarDefaults
@@ -57,6 +59,19 @@ fun JosekiScreen(
         if (uri != null) viewModel.onExportPsq(uri)
     }
 
+    val exportOne = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) viewModel.onExportOne(uri)
+    }
+
+    val page = when {
+        ui.lesson != null && ui.course != null -> JosekiPage.LESSON
+        ui.course != null -> JosekiPage.COURSE
+        ui.editing != null -> JosekiPage.EDITOR
+        else -> JosekiPage.LIST
+    }
+    val live = ui
+    QuietSwitch(page, modifier.fillMaxSize()) { shown ->
+    val ui = heldWhile(shown == page, live)
     val lesson = ui.lesson
     val course = ui.course
     val editing = ui.editing
@@ -65,14 +80,15 @@ fun JosekiScreen(
     val onList = lesson == null && course == null && editing == null
     val header = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Column(
-        modifier
+        Modifier
             .fillMaxSize()
-            .then(if (onList) Modifier.nestedScroll(header.nestedScrollConnection) else Modifier),
+            // Only the two lists run under a frosted bar.
+            .then(if (onList) Modifier.nestedScroll(header.nestedScrollConnection) else Modifier.padding(bottom = LocalBarInset.current)),
     ) {
         if (onList) {
-            ZenythCollapsingTopBar(title = tr("정석", "Joseki", "定式"), scrollBehavior = header)
+            ZenythCollapsingTopBar(title = tr("정석", "Joseki", "定式", "定石"), scrollBehavior = header)
         } else {
-            ZenythTopBar(title = tr("정석", "Joseki", "定式"))
+            ZenythTopBar(title = tr("정석", "Joseki", "定式", "定石"))
         }
         when {
             lesson != null && course != null -> LessonPage(ui, course, lesson, viewModel)
@@ -85,12 +101,17 @@ fun JosekiScreen(
                 onCourse = viewModel::onOpenCourse,
                 onOpening = viewModel::onShowOpening,
             )
-            editing != null -> JosekiEditor(ui, editing, viewModel) {
-                exportPsq.launch("${editing.title.ifBlank { "joseki" }}.psq")
+            editing != null -> {
+                val name = editing.title.ifBlank { "joseki" }
+                JosekiEditor(
+                    ui, editing, viewModel,
+                    onExportPsq = { exportPsq.launch("$name.psq") },
+                    onExportJson = { exportOne.launch("$name.json") },
+                )
             }
             else -> {
                 ZenythSegmented(
-                    options = listOf(0 to tr("공식 커리큘럼", "Curriculum", "官方课程"), 1 to tr("내 정석", "My joseki", "我的定式")),
+                    options = listOf(0 to tr("공식 커리큘럼", "Curriculum", "官方课程", "公式カリキュラム"), 1 to tr("내 정석", "My joseki", "我的定式", "自分の定石")),
                     selection = nav.tab,
                     onSelect = viewModel::onTab,
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
@@ -118,4 +139,8 @@ fun JosekiScreen(
             }
         }
     }
+    }
 }
+
+/** In the order they open over each other. */
+private enum class JosekiPage { LIST, EDITOR, COURSE, LESSON }

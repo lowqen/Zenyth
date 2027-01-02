@@ -1,17 +1,35 @@
 package dev.gomoku.zenyth.feature.explorer
 
+import dev.gomoku.zenyth.core.designsystem.component.PillBadge
+import androidx.compose.runtime.remember
+import dev.gomoku.zenyth.core.model.Move
+import dev.gomoku.zenyth.core.designsystem.component.GomokuBoard
+import dev.gomoku.zenyth.core.designsystem.component.BoardRender
+import dev.gomoku.zenyth.feature.research.ResearchLead
+import dev.gomoku.zenyth.feature.research.ResearchTitle
+import dev.gomoku.zenyth.feature.research.ResearchEdges
+import dev.gomoku.zenyth.feature.research.RowGap
+import dev.gomoku.zenyth.feature.research.JoinedRow
+import dev.gomoku.zenyth.feature.research.BoardCard
+import dev.gomoku.zenyth.feature.research.BoardKey
+import dev.gomoku.zenyth.feature.research.block
+import dev.gomoku.zenyth.feature.research.joinedRows
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ChevronLeft
+import androidx.compose.material.icons.filled.FirstPage
+import androidx.compose.material.icons.outlined.AccountTree
+import dev.gomoku.zenyth.core.designsystem.component.DisclosureCard
+import dev.gomoku.zenyth.core.designsystem.component.dialogIn
+import dev.gomoku.zenyth.core.designsystem.component.aboveBar
 import dev.gomoku.zenyth.core.designsystem.component.ChipRow
 import dev.gomoku.zenyth.core.designsystem.component.ZenythFilterChip
 import dev.gomoku.zenyth.core.designsystem.component.rememberCalmFling
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,14 +40,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import dev.gomoku.zenyth.core.designsystem.component.Button
 import dev.gomoku.zenyth.core.designsystem.component.FlatCard as Card
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import dev.gomoku.zenyth.core.designsystem.component.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -43,8 +59,6 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -57,7 +71,6 @@ import dev.gomoku.zenyth.core.designsystem.theme.ZenythTheme
 import dev.gomoku.zenyth.core.designsystem.theme.tabular
 import dev.gomoku.zenyth.core.i18n.tr
 import dev.gomoku.zenyth.core.model.MoveOrderFormat
-import kotlin.math.roundToInt
 
 /**
  * 수순 탐색기 — the DAG of move orders that end in exactly these stones
@@ -83,101 +96,92 @@ fun MoveOrderSection(
 
     ui.applyPrompt?.let { prompt ->
         AlertDialog(
+            modifier = Modifier.dialogIn(),
             onDismissRequest = viewModel::onDismissApplyPrompt,
-            title = { Text(tr("돌 위치가 바뀝니다", "The stones will move", "棋子位置会改变")) },
+            title = { Text(tr("돌 위치가 바뀝니다", "The stones will move", "棋子位置会改变", "石の位置が変わります")) },
             text = { Text(prompt) },
             confirmButton = {
-                TextButton(onClick = { viewModel.onApply(confirmed = true) }) { Text(tr("놓기", "Place", "放置")) }
+                TextButton(onClick = { viewModel.onApply(confirmed = true) }) { Text(tr("놓기", "Place", "放置", "置く")) }
             },
             dismissButton = {
-                TextButton(onClick = viewModel::onDismissApplyPrompt) { Text(tr("취소", "Cancel", "取消")) }
+                TextButton(onClick = viewModel::onDismissApplyPrompt) { Text(tr("취소", "Cancel", "取消", "キャンセル")) }
             },
         )
     }
 
+    MoveOrderPage(
+        ui,
+        MoveOrderActions(
+            onOptions = viewModel::onOptionsChange,
+            onBack = viewModel::onBack,
+            onRoot = viewModel::onRoot,
+            onApply = { viewModel.onApply() },
+            onDrill = { cell ->
+                viewModel.onSelect(cell)
+                viewModel.onDrill(cell)
+            },
+        ),
+        modifier,
+    )
+}
+
+internal class MoveOrderActions(
+    val onOptions: (MoveOrderOptions) -> Unit = {},
+    val onBack: () -> Unit = {},
+    val onRoot: () -> Unit = {},
+    val onApply: () -> Unit = {},
+    val onDrill: (Int) -> Unit = {},
+)
+
+@Composable
+internal fun MoveOrderPage(ui: MoveOrderUiState, actions: MoveOrderActions, modifier: Modifier = Modifier) {
     LazyColumn(
         modifier = modifier.fillMaxHeight().wrapContentWidth().widthIn(max = ReadingWidth),
-        contentPadding = PaddingValues(12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        contentPadding = aboveBar(ResearchEdges),
+        verticalArrangement = Arrangement.spacedBy(RowGap),
         flingBehavior = rememberCalmFling(),
     ) {
-        item {
-            Card(Modifier.fillMaxWidth()) {
-                Column(
-                    Modifier.padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Text(ui.headline, style = MaterialTheme.typography.titleMedium)
-                    if (ui.note.isNotEmpty()) {
-                        Text(ui.note, style = MaterialTheme.typography.bodySmall)
-                    }
-                    ui.openingLabel?.let {
-                        Text(it, style = MaterialTheme.typography.bodySmall)
-                    }
-                    if (ui.computing) LinearProgressIndicator(Modifier.fillMaxWidth())
+        block("lead") {
+            ResearchLead(
+                Icons.Outlined.AccountTree,
+                ui.headline,
+                note = listOfNotNull(ui.openingLabel, ui.note.takeIf { it.isNotEmpty() }).joinToString("\n"),
+            ) {
+                if (ui.computing) LinearProgressIndicator(Modifier.fillMaxWidth())
+                Button(onClick = actions.onApply, enabled = ui.canApply, modifier = Modifier.fillMaxWidth()) {
+                    Text(tr("이 수순을 보드에 놓기", "Put this order on the board", "把此手顺放到棋盘上", "この手順を盤に並べる"))
                 }
             }
         }
 
-        item {
-            dev.gomoku.zenyth.core.designsystem.component.DisclosureCard(
+        block("board") {
+            BoardCard(
+                board = { MiniBoard(ui = ui, onTapCell = { cell -> if (ui.rows.any { it.cell == cell }) actions.onDrill(cell) }) },
+            ) {
+                BoardKey(Icons.Filled.FirstPage, tr("처음으로", "To start", "到开头", "最初へ"), ui.canBack, actions.onRoot)
+                BoardKey(Icons.Filled.ChevronLeft, tr("한 수 뒤로", "Back one", "后退一步", "一手戻る"), ui.canBack, actions.onBack)
+                Text(
+                    ui.breadcrumb + (ui.orientation?.let { "  [$it]" } ?: ""),
+                    modifier = Modifier.weight(1f).padding(start = 6.dp, end = 8.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+
+        block("rules") {
+            DisclosureCard(
                 id = "sequence-options",
-                title = tr("규칙", "Rules", "规则"),
-            ) { OptionChips(ui, viewModel::onOptionsChange) }
-        }
-
-        item {
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(12.dp)) {
-                    Text(
-                        ui.breadcrumb,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontFamily = FontFamily.Monospace,
-                    )
-                    ui.orientation?.let {
-                        Text("[$it]", style = MaterialTheme.typography.labelSmall)
-                    }
-                    Row(
-                        Modifier.padding(top = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        OutlinedButton(onClick = viewModel::onBack, enabled = ui.canBack) {
-                            Text(tr("한 수 뒤로", "Back one", "后退一步"))
-                        }
-                        OutlinedButton(onClick = viewModel::onRoot, enabled = ui.canBack) {
-                            Text(tr("처음으로", "To start", "到开头"))
-                        }
-                        Button(onClick = { viewModel.onApply() }, enabled = ui.canApply) {
-                            Text(tr("보드에 놓기", "Put on the board", "放到棋盘上"))
-                        }
-                    }
-                }
-            }
-        }
-
-        item {
-            MiniBoard(
-                ui = ui,
-                onTapCell = { cell ->
-                    if (ui.rows.any { it.cell == cell }) viewModel.onDrill(cell)
-                },
-            )
+                title = tr("규칙", "Rules", "规则", "ルール"),
+            ) { OptionChips(ui, actions.onOptions) }
         }
 
         if (ui.rows.isNotEmpty()) {
-            item {
-                Text(
-                    tr("다음 수 ${ui.rows.size}가지", "${ui.rows.size} continuations", "后续着法 ${ui.rows.size} 种"),
-                    style = MaterialTheme.typography.titleSmall,
-                )
+            block("next") {
+                ResearchTitle(tr("다음 수 ${ui.rows.size}가지", "${ui.rows.size} continuations", "后续着法 ${ui.rows.size} 种", "次の手 ${ui.rows.size}通り"))
             }
-            items(ui.rows, key = { it.cell }) { row ->
-                CandidateRow(
-                    row = row,
-                    selected = ui.selected == row.cell,
-                    onSelect = { viewModel.onSelect(row.cell) },
-                    onDrill = { viewModel.onDrill(row.cell) },
-                )
+            joinedRows(ui.rows, key = { it.cell }) { i, row ->
+                CandidateRow(i, ui.rows.size, row, selected = ui.selected == row.cell, onDrill = { actions.onDrill(row.cell) })
             }
         }
     }
@@ -191,64 +195,65 @@ private fun OptionChips(ui: MoveOrderUiState, onChange: (MoveOrderOptions) -> Un
         ZenythFilterChip(
             selected = o.openingRule,
             onClick = { onChange(o.copy(openingRule = !o.openingRule)) },
-            label = { Text(tr("오프닝 규칙", "Opening rule", "开局规则")) },
+            label = { Text(tr("오프닝 규칙", "Opening rule", "开局规则", "開局規定")) },
         )
         ZenythFilterChip(
             selected = o.move2Fix,
             // H9/I9 is a sub-rule of the opening rule (main.c:6140)
             enabled = o.openingRule,
             onClick = { onChange(o.copy(move2Fix = !o.move2Fix)) },
-            label = { Text(tr("2수 H9/I9", "Move 2 at H9/I9", "第2手 H9/I9")) },
+            label = { Text(tr("2수 H9/I9", "Move 2 at H9/I9", "第2手 H9/I9", "2手目 H9/I9")) },
         )
         ZenythFilterChip(
             selected = o.noFive,
             onClick = { onChange(o.copy(noFive = !o.noFive)) },
-            label = { Text(tr("중간 오목 금지", "No five before the end", "禁止中途成五")) },
+            label = { Text(tr("중간 오목 금지", "No five before the end", "禁止中途成五", "途中の五を禁止")) },
         )
         ZenythFilterChip(
             selected = o.symmetry,
             onClick = { onChange(o.copy(symmetry = !o.symmetry)) },
-            label = { Text(tr("환원(회전·반전)", "Fold rotations and mirrors", "合并旋转·翻转")) },
+            label = { Text(tr("환원(회전·반전)", "Fold rotations and mirrors", "合并旋转·翻转", "回転・反転をまとめる")) },
         )
     }
 }
 
 @Composable
 private fun CandidateRow(
+    index: Int,
+    count: Int,
     row: MoveOrderRow,
     selected: Boolean,
-    onSelect: () -> Unit,
     onDrill: () -> Unit,
 ) {
-    Card(Modifier.fillMaxWidth().clickable { onSelect(); onDrill() }) {
-        Row(
-            Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+    JoinedRow(index, count, onClick = onDrill) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             val skin = ZenythTheme.board
             Box(
                 Modifier.width(30.dp).height(30.dp)
                     .background(if (row.isBlack) skin.blackLow else skin.whiteHigh, CircleShape),
             )
-            Column(Modifier.weight(1f).padding(start = 10.dp)) {
+            Column(Modifier.weight(1f).padding(start = 14.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        row.label,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                    )
+                    if (row.actual) PillBadge(tr("실제 대국", "This game", "实战对局", "実際の対局"), accent = true)
+                }
                 Text(
-                    row.label + if (row.actual) tr("  ← 실제 대국", "  ← this game", "  ← 实战对局") else "",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                )
-                Text(
-                    tr("수순 ${row.countText}가지 · ${row.sharePercent}%", "${row.countText} orders · ${row.sharePercent}%", "手顺 ${row.countText} 种 · ${row.sharePercent}%"),
+                    tr("수순 ${row.countText}가지 · ${row.sharePercent}%", "${row.countText} orders · ${row.sharePercent}%", "手顺 ${row.countText} 种 · ${row.sharePercent}%", "手順 ${row.countText}通り · ${row.sharePercent}%"),
                     style = MaterialTheme.typography.labelSmall.tabular(),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             Box(
                 Modifier.width(60.dp).height(8.dp)
-                    .background(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.extraSmall),
+                    .background(MaterialTheme.colorScheme.surfaceContainerHighest, CircleShape),
             ) {
                 Box(
                     Modifier.fillMaxWidth(row.sharePercent / 100f).height(8.dp)
-                        .background(MaterialTheme.colorScheme.primary, MaterialTheme.shapes.extraSmall),
+                        .background(MaterialTheme.colorScheme.primary, CircleShape),
                 )
             }
         }
@@ -263,39 +268,19 @@ private fun CandidateRow(
 @Composable
 private fun MiniBoard(ui: MoveOrderUiState, onTapCell: (Int) -> Unit) {
     val size = ui.boardSize
-    val onSurface = MaterialTheme.colorScheme.onSurface
-    // The explorer's board is the same wood as the real one: two boards on the
-    // same screen in different materials looked like two programs.
     val skin: BoardSkin = ZenythTheme.board
     val plies = MaterialTheme.colorScheme.error
     val selectedRing = MaterialTheme.colorScheme.primary
-    Canvas(
-        Modifier.fillMaxWidth().aspectRatio(1f)
-            .background(skin.wood, MaterialTheme.shapes.medium)
-            .pointerInput(size, ui.rows) {
-                detectTapGestures { offset ->
-                    val g = BoardGeometry(kotlin.math.min(this.size.width, this.size.height).toFloat(), size)
-                    val x = ((offset.x - g.origin) / g.step).roundToInt()
-                    val y = ((offset.y - g.origin) / g.step).roundToInt()
-                    if (x in 0 until size && y in 0 until size) onTapCell(y * size + x)
-                }
-            },
-    ) {
+    val render = remember(ui.prefix, size) {
+        BoardRender(size = size, stones = ui.prefix.map { Move(it % size, it / size) })
+    }
+    // The app's own board with the drilled moves on it, as the openings tab
+    // has; only the stones still to come are drawn over it, on its geometry.
+    Box(Modifier.fillMaxWidth()) {
+    GomokuBoard(render = render, modifier = Modifier.fillMaxWidth(), onTap = { onTapCell(it.y * size + it.x) })
+    Canvas(Modifier.fillMaxWidth().aspectRatio(1f)) {
         val g = BoardGeometry(kotlin.math.min(this.size.width, this.size.height), size)
-        // Widths scale with the grid, like the main board: fixed pixels are what
-        // made every line here a hairline on a tablet.
         val hair = (g.step / 45f).coerceAtLeast(1f)
-        val grid = skin.line
-        for (i in 0 until size) {
-            drawLine(grid, Offset(g.origin, g.cy(i)), Offset(g.cx(size - 1), g.cy(i)), hair)
-            drawLine(grid, Offset(g.cx(i), g.origin), Offset(g.cx(i), g.cy(size - 1)), hair)
-        }
-        if (size == 15) {
-            for ((sy, sx) in listOf(3 to 3, 3 to 11, 7 to 7, 11 to 3, 11 to 11)) {
-                drawCircle(grid, g.step * 0.10f, Offset(g.cx(sx), g.cy(sy)))
-            }
-        }
-
         val candidates = ui.rows.associateBy { it.cell }
         val inPrefix = ui.prefix.toSet()
 
@@ -315,19 +300,6 @@ private fun MiniBoard(ui: MoveOrderUiState, onTapCell: (Int) -> Unit) {
             drawCircle(skin.blackRim, g.radius, Offset(cx, cy), alpha = 0.4f, style = Stroke(hair))
             val text = MoveOrderFormat.plies(ghost.plies)
             if (text.isNotEmpty()) label(text, cx, cy, g.step * 0.30f, plies)
-        }
-
-        // the drilled prefix: solid stones with their move numbers
-        for ((i, cell) in ui.prefix.withIndex()) {
-            val black = i % 2 == 0
-            val cx = g.cx(cell % size)
-            val cy = g.cy(cell / size)
-            drawCircle(if (black) skin.blackLow else skin.whiteHigh, g.radius, Offset(cx, cy))
-            drawCircle(
-                if (black) skin.blackRim else skin.whiteRim,
-                g.radius, Offset(cx, cy), alpha = 0.8f, style = Stroke(hair),
-            )
-            label("${i + 1}", cx, cy, g.step * 0.42f, if (black) skin.whiteHigh else skin.blackLow)
         }
 
         // candidates: translucent next stone + a ring graded by share
@@ -353,9 +325,7 @@ private fun MiniBoard(ui: MoveOrderUiState, onTapCell: (Int) -> Unit) {
                 if (row.isBlack) skin.whiteHigh else skin.blackLow,
             )
         }
-        if (ui.rows.isEmpty() && ui.prefix.isEmpty() && ui.ghosts.isEmpty()) {
-            label("—", g.cx(size / 2), g.cy(size / 2), g.step, onSurface)
-        }
+    }
     }
 }
 

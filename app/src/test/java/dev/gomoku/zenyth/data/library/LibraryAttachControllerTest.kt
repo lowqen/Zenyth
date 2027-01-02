@@ -77,6 +77,10 @@ class LibraryAttachControllerTest {
             idles++
         }
 
+        override suspend fun tableForConversion(small: Boolean) {
+            sent += if (small) "table small" else "table back"
+        }
+
         override suspend fun send(command: EngineCommand) {
             sent += command.serialize(CoordMapper())
             when {
@@ -118,7 +122,7 @@ class LibraryAttachControllerTest {
         val app = AppDirSource(File(tmp.root, "library")).also { it.dir.mkdirs() }
         val tree = FakeDocTree()
         val saf = TreeSource("saf-1", SourceKind.SAF, "연구", tree, verifier = okVerifier, clock = { now })
-        val store = AttachedDbStore(app, engineDir) { now }
+        val store = AttachedDbStore(app, engineDir, clock = { now })
         val engine = Engine()
         val db = Db(engine)
         val keepAlive = EngineKeepAlive()
@@ -252,6 +256,56 @@ class LibraryAttachControllerTest {
         r.controller.switchTo(r.app, b)
 
         assertThat(r.engine.sent.first()).isEqualTo("INFO usedatabase 0")
+    }
+
+    @Test
+    fun `a conversion runs with the old database and the table let go`() = runBlocking<Unit> {
+        val r = Rig().started()
+        val a = r.appEntry("A")
+        val b = r.appEntry("B")
+        r.attachApp(a)
+        val activity = DbActivity()
+        val c = LibraryAttachController(
+            r.engine, r.db, r.store, { r.app }, r.copier, r.keepAlive, scope, { now }, stoppedGraceMs = 0,
+            upgrade = { e ->
+                r.engine.sent += "convert"
+                e.copy(file = "${e.id}.zdb")
+            },
+            isPending = { true }, activity = activity,
+        )
+        c.start()
+        withTimeout(5_000) { r.engine.fake.responseFlow.subscriptionCount.first { it >= 2 } }
+
+        val out = c.switchTo(r.app, b)
+
+        val pathB = r.app.fileOf("${b.id}.zdb").absolutePath
+        assertThat(out).isEqualTo(AttachOutcome.Attached(pathB, live = true))
+        assertThat(r.engine.sent).containsExactly(
+            "yxcompactdatabase", "INFO usedatabase 0", "table small", "convert", "table back", "yxsetdatabase\n$pathB", "ABOUT",
+        ).inOrder()
+        assertThat(activity.work.value).isNull()
+        assertThat(activity.news.value!!.ready).isTrue()
+    }
+
+    @Test
+    fun `with no room for the new one the old one comes back`() = runBlocking<Unit> {
+        val r = Rig().started()
+        val a = r.appEntry("A")
+        r.attachApp(a)
+        val b = r.appEntry("B")
+        val pathB = r.app.fileOf(b.file).absolutePath
+        val c = LibraryAttachController(
+            r.engine, r.db, r.store, { r.app }, r.copier, r.keepAlive, scope, { now }, stoppedGraceMs = 0,
+            hasRoom = { it.path != pathB },
+        )
+        c.start()
+        withTimeout(5_000) { r.engine.fake.responseFlow.subscriptionCount.first { it >= 2 } }
+
+        assertThat(c.switchTo(r.app, b)).isInstanceOf(AttachOutcome.Failed::class.java)
+
+        assertThat(r.engine.sent).contains("yxsetdatabase\n${r.app.fileOf(a.file).absolutePath}")
+        assertThat(r.engine.sent).doesNotContain("yxsetdatabase\n$pathB")
+        assertThat(r.store.attached()!!.entryId).isEqualTo(a.id)
     }
 
     // ── staging ──────────────────────────────────────────────────────

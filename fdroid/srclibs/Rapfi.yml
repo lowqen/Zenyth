@@ -1,7 +1,6 @@
 # fdroiddata 의 srclibs/Rapfi.yml 로 들어간다.
-# 엔진(GPL-3.0-or-later)의 소스. 안드로이드 크로스 컴파일 패치가 android
-# 브랜치에 있고, 그 패치는 Rapfi/CMakeLists.txt 한 파일뿐이다 —
-# ① 실행 파일 이름을 lib*.so 로(안드로이드는 nativeLibraryDir 에서 추출된
-#    lib*.so 만 exec 할 수 있다), ② bionic 에는 libpthread 가 따로 없다.
+# 엔진(GPL-3.0-or-later)의 소스. android 브랜치 = upstream 0.45.3 + 안드로이드 빌드 패치
+# + 이 저장소의 tools/patches/6d448614/ + zstd 1.6.0(BSD-3-Clause, DB 압축).
+# 패치는 탐색 결과를 바꾸지 않는다 — BENCH 해시가 upstream 과 같다.
 RepoType: git
 Repo: https://github.com/lowqen/rapfi.git

@@ -1,8 +1,22 @@
 package dev.gomoku.zenyth.feature.settings
 
+import dev.gomoku.zenyth.core.designsystem.component.Arriving
+import dev.gomoku.zenyth.core.designsystem.component.dialogIn
 import dev.gomoku.zenyth.core.designsystem.component.ZenythFilterChip
 import dev.gomoku.zenyth.core.designsystem.component.ZenythSwitch
-import dev.gomoku.zenyth.core.designsystem.component.QuietSwitch
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.runtime.mutableIntStateOf
+import dev.gomoku.zenyth.core.designsystem.component.aboveBar
+import dev.gomoku.zenyth.core.designsystem.theme.LocalLook
+import dev.gomoku.zenyth.core.designsystem.theme.LocalMotionPlan
+import dev.gomoku.zenyth.core.designsystem.theme.LocalReducedMotion
+import dev.gomoku.zenyth.core.designsystem.theme.MOTION_QUICK
+import dev.gomoku.zenyth.navigation.pageIn
+import dev.gomoku.zenyth.navigation.pageOut
 import androidx.activity.compose.BackHandler
 import dev.gomoku.zenyth.core.designsystem.theme.RowNoteStyle
 import dev.gomoku.zenyth.core.designsystem.theme.RowTitleStyle
@@ -67,16 +81,18 @@ import dev.gomoku.zenyth.feature.data.RifBuildDialog
 import dev.gomoku.zenyth.feature.onboarding.LocalOpenTour
 
 /**
- * Settings, as a list of pages (UI overhaul 2, M3): the first page names the
- * kinds of setting, each opens one level down with a round back button, and
+ * Settings, as a set of pages (UI overhaul 2, M3): the first page shows the
+ * kinds of setting as tiles, each opens one level down with a round back button, and
  * the desktop's own entries — generated from
  * [dev.gomoku.zenyth.core.model.DesktopSettings], so they cannot drift from
  * the file layout — are one more page in expert mode. The pages are this
  * screen's own state, not navigation routes: the tab bar stays where it is and
- * the system back goes up a page before it leaves the tab.
+ * the system back goes up a page before it leaves settings. [onBack] returns to
+ * the screen the gear was tapped on.
  */
 @Composable
 fun SettingsScreen(
+    onBack: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
@@ -103,14 +119,25 @@ fun SettingsScreen(
     // rememberSaveable, not remember: a rotation — or the language change,
     // which recreates the activity — is exactly when losing the open page or
     // dialog is most annoying.
-    var showAbout by rememberSaveable { mutableStateOf(false) }
-    var showLicenses by rememberSaveable { mutableStateOf(false) }
     var showWhatsNew by rememberSaveable { mutableStateOf(false) }
     var showRifBuild by rememberSaveable { mutableStateOf(false) }
     var pageName by rememberSaveable { mutableStateOf(SettingsPage.Root.name) }
     val page = SettingsPage.valueOf(pageName)
     val open: (SettingsPage) -> Unit = { pageName = it.name }
-    BackHandler(enabled = page != SettingsPage.Root) { open(SettingsPage.Root) }
+    var licenseId by rememberSaveable { mutableStateOf("") }
+    // The licences open from 정보 and from a search; back goes to 정보 either way.
+    var designTab by rememberSaveable { mutableIntStateOf(0) }
+    val up = {
+        if (page == SettingsPage.Search) viewModel.onQuery("")
+        open(
+            when (page) {
+                SettingsPage.LicenseText -> SettingsPage.Licenses
+                SettingsPage.Licenses -> SettingsPage.About
+                else -> SettingsPage.Root
+            },
+        )
+    }
+    BackHandler(enabled = page != SettingsPage.Root) { up() }
 
     // One snackbar for the whole app (see [LocalSnackbarHostState]).
     val snackbar = LocalSnackbarHostState.current
@@ -129,7 +156,12 @@ fun SettingsScreen(
 
     val actions = SettingsActions(
         onOpen = open,
+        onDesign = {
+            designTab = it
+            open(SettingsPage.Design)
+        },
         onQuery = viewModel::onQuery,
+        focusSearch = true,
         onValue = viewModel::onValue,
         onDark = { viewModel.onValue("darkMode", if (it) "1" else "0") },
         onPro = { on ->
@@ -156,34 +188,51 @@ fun SettingsScreen(
         onClearDebugLog = viewModel::onClearDebugLog,
         onReset = viewModel::onReset,
         onRifBuild = { showRifBuild = true },
-        onAbout = { showAbout = true },
-        onLicenses = { showLicenses = true },
+        onWhatsNew = { showWhatsNew = true },
+        onLicense = {
+            licenseId = it
+            open(SettingsPage.LicenseText)
+        },
         onTour = LocalOpenTour.current,
     )
 
-    QuietSwitch(page, modifier.fillMaxSize()) { shown ->
-        SettingsPageFrame(
-            title = shown.title,
-            onBack = if (shown == SettingsPage.Root) null else ({ open(SettingsPage.Root) }),
-            sections = settingsSections(shown, ui, actions, pro, prefs),
-        )
-    }
+    val moves = LocalMotionPlan.current.pages && !LocalReducedMotion.current
+    val whole = LocalLook.current.cupertino
+    AnimatedContent(
+        targetState = page,
+        modifier = modifier.fillMaxSize(),
+        transitionSpec = {
+            if (!moves) {
+                fadeIn(tween(MOTION_QUICK)) togetherWith fadeOut(tween(MOTION_QUICK))
+            } else {
+                // Down a page from the right, back up from the left.
+                val side = if (targetState.depth < initialState.depth) -1 else 1
+                (pageIn(side, whole) togetherWith pageOut(side, whole)).apply { targetContentZIndex = if (side > 0) 1f else 0f }
+            }
+        },
+        label = "settingsPage",
+    ) { shown -> Arriving(null, Modifier.fillMaxSize()) {
+        val search = { open(SettingsPage.Search) }
+        when {
+            shown == SettingsPage.Design && prefs != null ->
+                DesignPage(ui, actions, prefs, designTab, { designTab = it }, onBack = up, onSearch = search)
+            shown == SettingsPage.About -> AboutPage(actions, onBack = up, onSearch = search)
+            shown == SettingsPage.Licenses -> LicensesPage(onBack = up, onOpen = actions.onLicense)
+            shown == SettingsPage.LicenseText -> LicenseTextPage(licenseId, onBack = up)
+            else -> SettingsPageFrame(
+                title = shown.title,
+                onBack = if (shown == SettingsPage.Root) onBack else up,
+                onSearch = if (shown == SettingsPage.Root) ({ open(SettingsPage.Search) }) else null,
+                sections = settingsSections(shown, ui, actions, pro, prefs),
+            )
+        }
+    } }
 
-    if (showAbout) {
-        AboutDialog(
-            onDismiss = { showAbout = false },
-            onShowLicenses = { showAbout = false; showLicenses = true },
-            onShowWhatsNew = { showAbout = false; showWhatsNew = true },
-        )
-    }
-    if (showLicenses) {
-        LicensesDialog(onDismiss = { showLicenses = false })
-    }
     if (showWhatsNew) {
         val context = LocalContext.current
         val notes = remember { WhatsNew.load(context) }
         WhatsNewDialog(
-            if (notes.isEmpty) ReleaseNotes(intro = tr("이 버전의 안내가 없습니다.", "No notes for this version.", "此版本没有说明。")) else notes,
+            if (notes.isEmpty) ReleaseNotes(intro = tr("이 버전의 안내가 없습니다.", "No notes for this version.", "此版本没有说明。", "このバージョンの案内はありません。")) else notes,
             onDismiss = { showWhatsNew = false },
         )
     }
@@ -202,16 +251,17 @@ fun SettingsScreen(
 private fun SettingsPageFrame(
     title: String,
     onBack: (() -> Unit)?,
+    onSearch: (() -> Unit)?,
     sections: List<SettingsSection>,
 ) {
     val header = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Column(Modifier.fillMaxSize().nestedScroll(header.nestedScrollConnection)) {
-        ZenythCollapsingTopBar(title = title, scrollBehavior = header, onBack = onBack)
+        ZenythCollapsingTopBar(title = title, scrollBehavior = header, onBack = onBack, onSearch = onSearch)
         // The blocks rise in one after another as a page opens (P5).
         val stagger = rememberStagger()
         LazyColumn(
             modifier = Modifier.weight(1f).fillMaxWidth(),
-            contentPadding = PaddingValues(ZenythTheme.tokens.screenPadding),
+            contentPadding = aboveBar(PaddingValues(ZenythTheme.tokens.screenPadding)),
             verticalArrangement = Arrangement.spacedBy(ZenythTheme.tokens.listGap),
             flingBehavior = rememberCalmFling(),
         ) {
@@ -239,12 +289,12 @@ internal fun LocalEngineCard(
     onDatabase: (Boolean) -> Unit,
     onServerEnabled: (Boolean) -> Unit,
 ) {
-    ConnectedGroup(title = tr("기기 내 엔진", "On-device engine", "本机引擎")) {
+    ConnectedGroup(title = tr("기기 내 엔진", "On-device engine", "本机引擎", "端末内エンジン")) {
         row {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(tr("해시 크기 (MB)", "Hash size (MB)", "哈希表大小 (MB)"), style = RowTitleStyle)
-                    Hint(tr("길게 읽을수록 도움 · 그만큼 메모리", "Helps long searches · costs that much memory", "长时间搜索更有利 · 占用同等内存"))
+                    Text(tr("해시 크기 (MB)", "Hash size (MB)", "哈希表大小 (MB)", "ハッシュの大きさ (MB)"), style = RowTitleStyle)
+                    Hint(tr("길게 읽을수록 도움 · 그만큼 메모리", "Helps long searches · costs that much memory", "长时间搜索更有利 · 占用同等内存", "長く読むほど役立ち、その分メモリを使います"))
                 }
                 CommitField(
                     value = ui.localProfile.hashMb.toString(),
@@ -263,6 +313,7 @@ internal fun LocalEngineCard(
                         "메모리 부족으로 ${cap} MB 로 줄여 씀 · 다시 고르면 풀림",
                         "Cut to $cap MB after running out of memory · pick again to lift",
                         "因内存不足降为 $cap MB · 重新选择即可解除",
+                        "メモリ不足のため ${cap} MB に減らしています · 選び直すと戻ります",
                     ),
                     color = MaterialTheme.colorScheme.error,
                 )
@@ -271,9 +322,9 @@ internal fun LocalEngineCard(
         row {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(tr("DB 사용", "Use the database", "使用数据库"), style = RowTitleStyle)
+                    Text(tr("DB 사용", "Use the database", "使用数据库", "DB を使う"), style = RowTitleStyle)
                     // The library's attached entry (L5-4) — chosen in the library.
-                    Hint(ui.localDbTitle ?: tr("라이브러리에서 고른 DB", "The one picked in the library", "在资料库中选择的数据库"))
+                    Hint(ui.localDbTitle ?: tr("라이브러리에서 고른 DB", "The one picked in the library", "在资料库中选择的数据库", "ライブラリで選んだ DB"))
                 }
                 ZenythSwitch(checked = ui.localProfile.useDatabase, onCheckedChange = onDatabase)
             }
@@ -287,6 +338,7 @@ internal fun LocalEngineCard(
                             "${mb} MB · 엔진이 그만큼 메모리를 더 씀",
                             "$mb MB · the engine holds it all in memory",
                             "$mb MB · 引擎会多占这么多内存",
+                            "${mb} MB · エンジンがその分メモリを多く使います",
                         ),
                         color = MaterialTheme.colorScheme.error,
                     )
@@ -298,12 +350,12 @@ internal fun LocalEngineCard(
         row {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(tr("서버 엔진 사용", "Use a server engine", "使用服务器引擎"), style = RowTitleStyle)
-                    Hint(tr("직접 운영하는 Rapfi 서버 (Tailscale)", "A Rapfi server you run (Tailscale)", "你自己运行的 Rapfi 服务器 (Tailscale)"))
+                    Text(tr("서버 엔진 사용", "Use a server engine", "使用服务器引擎", "サーバーエンジンを使う"), style = RowTitleStyle)
+                    Hint(tr("직접 운영하는 Rapfi 서버 (Tailscale)", "A Rapfi server you run (Tailscale)", "你自己运行的 Rapfi 服务器 (Tailscale)", "自分で運用する Rapfi サーバー (Tailscale)"))
                 }
                 ZenythSwitch(checked = ui.serverEnabled, onCheckedChange = onServerEnabled)
             }
-            if (!ui.localMode) Hint(tr("지금은 서버 엔진을 씁니다", "The server engine is in use", "当前正在使用服务器引擎"))
+            if (!ui.localMode) Hint(tr("지금은 서버 엔진을 씁니다", "The server engine is in use", "当前正在使用服务器引擎", "今はサーバーエンジンを使っています"))
         }
     }
 }
@@ -321,24 +373,24 @@ internal fun ServerEngineCard(
     onLocalMode: (Boolean) -> Unit,
     onEndpoint: (host: String, port: String) -> Unit,
 ) {
-    ConnectedGroup(title = tr("연결할 엔진", "Engine to use", "要连接的引擎")) {
+    ConnectedGroup(title = tr("연결할 엔진", "Engine to use", "要连接的引擎", "接続するエンジン")) {
         row {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 ZenythFilterChip(
                     selected = ui.localMode,
                     onClick = { onLocalMode(true) },
                     enabled = !ui.connected,
-                    label = { Text(tr("기기 내 엔진", "On-device", "本机引擎")) },
+                    label = { Text(tr("기기 내 엔진", "On-device", "本机引擎", "端末内エンジン")) },
                 )
                 ZenythFilterChip(
                     selected = !ui.localMode,
                     onClick = { onLocalMode(false) },
                     enabled = !ui.connected,
-                    label = { Text(tr("서버", "Server", "服务器")) },
+                    label = { Text(tr("서버", "Server", "服务器", "サーバー")) },
                 )
             }
             if (ui.connected) {
-                Hint(tr("엔진을 끈 뒤 바꿉니다 · 보드 ▸ 로그", "Stop the engine to change it · Board ▸ Log", "关闭引擎后才能更改 · 棋盘 ▸ 日志"))
+                Hint(tr("엔진을 끈 뒤 바꿉니다 · 보드 ▸ 로그", "Stop the engine to change it · Board ▸ Log", "关闭引擎后才能更改 · 棋盘 ▸ 日志", "エンジンを停止してから変更します · 盤 ▸ ログ"))
             }
         }
         row {
@@ -349,14 +401,14 @@ internal fun ServerEngineCard(
                     keyboard = KeyboardType.Uri,
                     modifier = Modifier.weight(1f),
                     // There is no default address — the server is the user's own.
-                    supporting = tr("서버 (Tailscale) · 예: 100.x.y.z", "Server (Tailscale) · e.g. 100.x.y.z", "服务器 (Tailscale) · 例: 100.x.y.z"),
+                    supporting = tr("서버 (Tailscale) · 예: 100.x.y.z", "Server (Tailscale) · e.g. 100.x.y.z", "服务器 (Tailscale) · 例: 100.x.y.z", "サーバー (Tailscale) · 例: 100.x.y.z"),
                 )
                 CommitField(
                     value = ui.endpoint.port.toString(),
                     onCommit = { port -> onEndpoint(ui.endpoint.host, port) },
                     keyboard = KeyboardType.Number,
                     modifier = Modifier.width(96.dp),
-                    supporting = tr("포트", "Port", "端口"),
+                    supporting = tr("포트", "Port", "端口", "ポート"),
                 )
             }
             // The server link is plain TCP (piskvork has no encryption); only
@@ -368,11 +420,12 @@ internal fun ServerEngineCard(
                         "Tailscale 이나 사설망 주소가 아닌 것 같습니다. 서버 엔진 연결은 암호화되지 않아, 오가는 국면과 명령이 경로 위에서 그대로 보입니다.",
                         "This does not look like a Tailscale or private-network address. The server engine link is not encrypted: positions and commands cross the network in the clear.",
                         "这似乎不是 Tailscale 或局域网地址。服务器引擎连接不加密，局面和命令会以明文在网络上传输。",
+                        "Tailscale やプライベートネットワークのアドレスではないようです。サーバーエンジンとの通信は暗号化されないため、やり取りする局面とコマンドが途中でそのまま見えます。",
                     ),
                     color = MaterialTheme.colorScheme.error,
                 )
             } else if (ui.serverChosen && !ui.endpoint.isConfigured) {
-                Hint(tr("주소를 넣어야 서버 엔진을 시작합니다", "The server engine starts once it has an address", "填写地址后才能启动服务器引擎"), color = MaterialTheme.colorScheme.error)
+                Hint(tr("주소를 넣어야 서버 엔진을 시작합니다", "The server engine starts once it has an address", "填写地址后才能启动服务器引擎", "アドレスを入力するとサーバーエンジンを起動できます"), color = MaterialTheme.colorScheme.error)
             }
         }
     }
@@ -424,14 +477,14 @@ internal fun SettingRow(
 internal fun ResetRow(onReset: () -> Unit) {
     var asking by remember { mutableStateOf(false) }
     if (!asking) {
-        TextButton(onClick = { asking = true }) { Text(tr("PC 기본값으로 되돌리기", "Back to the PC defaults", "恢复 PC 默认值")) }
+        TextButton(onClick = { asking = true }) { Text(tr("PC 기본값으로 되돌리기", "Back to the PC defaults", "恢复 PC 默认值", "PC の初期値に戻す")) }
     } else {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = {
                 onReset()
                 asking = false
-            }) { Text(tr("되돌리기", "Reset", "恢复")) }
-            TextButton(onClick = { asking = false }) { Text(tr("취소", "Cancel", "取消")) }
+            }) { Text(tr("되돌리기", "Reset", "恢复", "元に戻す")) }
+            TextButton(onClick = { asking = false }) { Text(tr("취소", "Cancel", "取消", "キャンセル")) }
         }
     }
 }
@@ -502,6 +555,7 @@ private fun ChoiceEditor(
     }
     if (open) {
         AlertDialog(
+            modifier = Modifier.dialogIn(),
             onDismissRequest = { open = false },
             title = { Text(title) },
             text = {
@@ -526,7 +580,7 @@ private fun ChoiceEditor(
                 }
             },
             confirmButton = {
-                Button(onClick = { open = false }) { Text(tr("닫기", "Close", "关闭")) }
+                Button(onClick = { open = false }) { Text(tr("닫기", "Close", "关闭", "閉じる")) }
             },
         )
     }

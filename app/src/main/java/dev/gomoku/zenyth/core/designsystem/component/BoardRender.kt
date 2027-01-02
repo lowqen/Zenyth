@@ -7,7 +7,6 @@ import dev.gomoku.zenyth.core.model.CellTag
 import dev.gomoku.zenyth.core.model.DbCellKind
 import dev.gomoku.zenyth.core.model.Move
 import dev.gomoku.zenyth.core.model.MoveQuality
-import dev.gomoku.zenyth.core.model.ProveOverlay
 
 /**
  * Everything the board needs to draw one frame (pure data → easy to preview).
@@ -36,15 +35,13 @@ data class BoardRender(
     val palette: TagPalette = TagPalette(),       // saturation/value settings
     /** Review grades on played stones (settings_dev line 4, `mq_badge_pixbuf`). */
     val badges: Map<Move, MoveQuality> = emptyMap(),
-    /** Prove overlay while a proof runs; null when none does. */
-    val prove: ProveOverlay? = null,
     /** Where a running game review is reading; null when none runs over this line. */
     val review: ReviewFocus? = null,
     /**
-     * Half of the desktop's 500 ms prove heartbeat (`provepulse`, main.c:9212),
-     * which a review's focus stone beats to as well.
+     * Half of the desktop's 500 ms heartbeat (main.c:9212), which the stone a
+     * review is reading beats to.
      */
-    val provePulse: Boolean = false,
+    val reviewPulse: Boolean = false,
     /**
      * Size of the text drawn on points — analysis tags and database values —
      * from the desktop's "Board Text Font" (settings.txt line 44). The families

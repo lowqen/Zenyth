@@ -17,8 +17,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
  * thinking is a phone that gets its vibration turned off.
  *
  * Named by what happened rather than by the vibration, so the board, the move
- * bar and a settings switch cannot drift into three vocabularies. Nothing calls
- * this yet; the board takes it up in P3 (docs/engineering-notes.md §2).
+ * bar and a settings switch cannot drift into three vocabularies.
  */
 class ZenythHaptics internal constructor(
     private val feedback: HapticFeedback,
@@ -30,7 +29,7 @@ class ZenythHaptics internal constructor(
     /** A tap that does nothing: a forbidden point, an occupied one, not your turn. */
     fun refused() = perform(HapticFeedbackType.Reject)
 
-    /** Five in a row, a resignation accepted, a proof finished. */
+    /** Five in a row, a resignation accepted. */
     fun decided() = perform(HapticFeedbackType.Confirm)
 
     /** A long press took — the board-text dialog, a context action. */

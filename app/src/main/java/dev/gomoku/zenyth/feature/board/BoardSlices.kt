@@ -7,7 +7,6 @@ import dev.gomoku.zenyth.core.model.DbPositionValue
 import dev.gomoku.zenyth.core.model.DbState
 import dev.gomoku.zenyth.core.model.FontSpec
 import dev.gomoku.zenyth.core.model.FunctionScripts
-import dev.gomoku.zenyth.core.model.GameClock
 import dev.gomoku.zenyth.core.model.GameState
 import dev.gomoku.zenyth.core.model.LngTable
 import dev.gomoku.zenyth.core.model.Move
@@ -17,8 +16,8 @@ import dev.gomoku.zenyth.core.model.StoneColor
 
 /*
  * What each card of the board screen reads, and nothing else (Phase 4 of
- * docs/engineering-notes.md §3). `uiState` changes with every engine line and
- * every clock tick; a card handed the whole [BoardUiState] was composed again
+ * docs/engineering-notes.md §3). `uiState` changes with every engine line;
+ * a card handed the whole [BoardUiState] was composed again
  * each time, though for nearly every card nothing it shows had changed. Handed
  * its slice, a card is skipped until one of its own values changes: a slice is
  * an immutable value, compared by equality.
@@ -29,11 +28,6 @@ import dev.gomoku.zenyth.core.model.StoneColor
  * own getters, so each rule has one home.
  */
 
-/** The game without its clock, which ticks four times a second; only [ClockRow] reads the clock. */
-private val NoClock = GameClock()
-
-private val BoardUiState.gameWithoutClock: GameState get() = game.copy(clock = NoClock)
-
 /** The two facts of the board a card prints: its size and its last move. */
 @Immutable
 internal data class RenderSpot(val lastMove: Move?, val size: Int)
@@ -42,7 +36,7 @@ private val BoardUiState.renderSpot: RenderSpot get() = RenderSpot(render.lastMo
 
 @Immutable
 internal data class PositionCardUi(
-    val rule: Int,
+    val baseRule: Int,
     val game: GameState,
     val sideToMove: StoneColor,
     val futureCount: Int,
@@ -51,7 +45,6 @@ internal data class PositionCardUi(
     val openingNames: List<String>,
     val openingGrade: OpeningEval.Grade?,
     val moveGrade: MoveQuality?,
-    val analysisTab: Boolean,
     val db: DbState,
     val dbActive: Boolean,
     val dbValue: DbPositionValue?,
@@ -61,8 +54,8 @@ internal data class PositionCardUi(
 )
 
 internal fun BoardUiState.positionCardUi() = PositionCardUi(
-    rule = rule,
-    game = gameWithoutClock,
+    baseRule = baseRule,
+    game = game,
     sideToMove = sideToMove,
     futureCount = futureCount,
     moveCount = moveCount,
@@ -70,7 +63,6 @@ internal fun BoardUiState.positionCardUi() = PositionCardUi(
     openingNames = openingNames,
     openingGrade = openingGrade,
     moveGrade = moveGrade,
-    analysisTab = analysisTab,
     db = db,
     dbActive = dbActive,
     dbValue = dbValue,
@@ -91,7 +83,7 @@ internal data class PositionStripUi(
 
 internal fun BoardUiState.positionStripUi() = PositionStripUi(
     sideToMove = sideToMove,
-    game = gameWithoutClock,
+    game = game,
     moveCount = moveCount,
     render = renderSpot,
     openingNames = openingNames,
@@ -99,9 +91,9 @@ internal fun BoardUiState.positionStripUi() = PositionStripUi(
 )
 
 @Immutable
-internal data class AnalysisOptionsUi(val analysisSec: Int, val multiPv: Int, val playBestOnStop: Boolean)
+internal data class AnalysisOptionsUi(val analysisSec: Int, val multiPv: Int, val playBestOnStop: Boolean, val baseRule: Int)
 
-internal fun BoardUiState.analysisOptionsUi() = AnalysisOptionsUi(analysisSec, multiPv, playBestOnStop)
+internal fun BoardUiState.analysisOptionsUi() = AnalysisOptionsUi(analysisSec, multiPv, playBestOnStop, baseRule)
 
 @Immutable
 internal data class ToolsCardUi(
@@ -128,48 +120,20 @@ internal fun BoardUiState.toolsCardUi() = ToolsCardUi(
     connection = connection,
 )
 
-/** The game card without its clock; [ClockRow] reads that on its own. */
-@Immutable
-internal data class GameCardUi(
-    val connection: ConnectionState,
-    val game: GameState,
-    val strength: Int,
-    val unlimitedTurn: Boolean,
-    val engineOnMove: Boolean,
-    val moveTimeMs: Long,
-    val rule: Int,
-    val openingNeedsOddSize: Boolean,
-    val showClock: Boolean,
-)
-
-internal fun BoardUiState.gameCardUi() = GameCardUi(
-    connection = connection,
-    game = gameWithoutClock,
-    strength = strength,
-    unlimitedTurn = unlimitedTurn,
-    engineOnMove = engineOnMove,
-    moveTimeMs = moveTimeMs,
-    rule = rule,
-    openingNeedsOddSize = openingNeedsOddSize,
-    showClock = showClock,
-)
-
 @Immutable
 internal data class MoveToolbarUi(
     val game: GameState,
     val canUndo: Boolean,
     val canRedo: Boolean,
-    val analysisTab: Boolean,
     val analyzing: Boolean,
     val balancing: Boolean,
     val canAnalyze: Boolean,
 )
 
 internal fun BoardUiState.moveToolbarUi() = MoveToolbarUi(
-    game = gameWithoutClock,
+    game = game,
     canUndo = canUndo,
     canRedo = canRedo,
-    analysisTab = analysisTab,
     analyzing = analyzing,
     balancing = balancing,
     canAnalyze = canAnalyze,
@@ -177,7 +141,6 @@ internal fun BoardUiState.moveToolbarUi() = MoveToolbarUi(
 
 @Immutable
 internal data class SummaryUi(
-    val analysisTab: Boolean,
     val connection: ConnectionState,
     val game: GameState,
     val sideToMove: StoneColor,
@@ -189,9 +152,8 @@ internal data class SummaryUi(
 )
 
 internal fun BoardUiState.summaryUi() = SummaryUi(
-    analysisTab = analysisTab,
     connection = connection,
-    game = gameWithoutClock,
+    game = game,
     sideToMove = sideToMove,
     moveCount = moveCount,
     shown = shown,

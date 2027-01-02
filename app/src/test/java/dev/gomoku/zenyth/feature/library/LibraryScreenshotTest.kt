@@ -1,5 +1,14 @@
 package dev.gomoku.zenyth.feature.library
 
+import dev.gomoku.zenyth.navigation.fadeAbove
+import dev.gomoku.zenyth.navigation.ZenythBottomBar
+import dev.gomoku.zenyth.navigation.Destination
+import dev.gomoku.zenyth.core.model.ConnectionState
+import dev.gomoku.zenyth.data.library.AttachedDbStore
+import dev.gomoku.zenyth.data.library.DbStep
+import dev.gomoku.zenyth.data.library.DbWork
+import dev.gomoku.zenyth.core.designsystem.component.ShellChrome
+import dev.gomoku.zenyth.core.designsystem.component.LocalShellChrome
 import android.app.Application
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -62,6 +71,26 @@ class LibraryScreenshotTest(private val variant: Variant) {
     @Test
     fun home() = screen("library_home", 411.dp, 900.dp) { LibraryHome(homeUi, LibraryHomeActions()) }
 
+    /** The page as the app shows it: the header's own keys above, the floating bar below. */
+    @Test
+    fun homeInShell() {
+        assumeTrue(variant.fontScale == 1f)
+        screen("library_shell", 411.dp, 820.dp) {
+            CompositionLocalProvider(
+                LocalShellChrome provides ShellChrome(ConnectionState.Ready, onStartEngine = {}, onSettings = {}),
+            ) {
+                Column {
+                    LibraryHome(homeUi.copy(cards = homeUi.cards + homeUi.cards.map { it.copy(id = it.id + "2", attached = false) }), LibraryHomeActions(), Modifier.weight(1f))
+                    ZenythBottomBar(
+                        selected = Destination.Library,
+                        onSelect = {},
+                        modifier = Modifier.fadeAbove(MaterialTheme.colorScheme.surface),
+                    )
+                }
+            }
+        }
+    }
+
     @Test
     fun homeList() {
         assumeTrue(variant.fontScale == 1f)
@@ -99,6 +128,15 @@ class LibraryScreenshotTest(private val variant: Variant) {
         }
     }
 
+    /** What the bar over the tabs says while a large database is on its way, and after. */
+    @Test
+    fun activityBar() = shot("library_activity") {
+        DbActivityContent(DbActivityViewModel.working(DbWork("렌주 대형 DB", DbStep.CONVERT), 12))
+        DbActivityContent(DbActivityViewModel.working(DbWork("렌주 대형 DB", DbStep.LOAD), 1))
+        DbActivityContent(DbBarUi(DbBarKind.READY, "«렌주 대형 DB» 준비됐어요", "이제 보드에서 바로 볼 수 있어요"))
+        DbActivityContent(DbBarUi(DbBarKind.PROBLEM, "렌주 대형 DB", AttachedDbStore.tooLarge()))
+    }
+
     @Test
     fun coverSheet() = shot("library_cover_sheet") {
         CoverSheetBody("연습 DB", LibraryCover(LibraryCover.OPENING, opening = 4, seed = 0), autoOpening = 4) {}
@@ -125,7 +163,7 @@ class LibraryScreenshotTest(private val variant: Variant) {
     fun pickMode() = screen("library_select", 411.dp, 900.dp) { LibraryHome(homeUi.copy(picked = listOf("b", "a")), LibraryHomeActions()) }
 
     private val mergeRows = listOf(
-        MergeRow("b", "화월 연구", CoverKey(1), 0, "렌주 · 4,210 국면", "renju-15"),
+        MergeRow("b", "화월 연구", CoverKey(3), 0, "4,210 국면 · 렌주 15", "renju-15"),
         MergeRow("a", "연습 DB", CoverKey(4), 0, "렌주 · 12,840 국면", "renju-15"),
         MergeRow("e", "자유룰 메모", CoverKey.E0, 2, "자유 · 310 국면", "freestyle-15"),
     )
@@ -201,6 +239,19 @@ class LibraryScreenshotTest(private val variant: Variant) {
         }
     }
 
+    /** The indirect openings, the eclipses and the ring at the size a shelf shows them, with code and name. */
+    @Test
+    fun coversFull() {
+        assumeTrue(variant.fontScale == 1f)
+        shot("library_covers_full") {
+            CoverKey.ALL.drop(13).chunked(3).forEach { row ->
+                androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    row.forEach { k -> dev.gomoku.zenyth.core.designsystem.cover.DbCover(k, Modifier.size(112.dp), seed = k.code, corner = 20.dp) }
+                }
+            }
+        }
+    }
+
     // ---- fixtures -------------------------------------------------------------
 
     private val homeUi = LibraryUiState(
@@ -210,12 +261,13 @@ class LibraryScreenshotTest(private val variant: Variant) {
             SourceChip("saf1", "폴더: 기보", folder = true, lost = false),
         ),
         sourceId = "app",
-        now = LibraryCard("a", "연습 DB", CoverKey(4), 0, "렌주 · 12,840 국면 · 3.1MB", attached = true),
+        now = LibraryCard("a", "연습 DB", CoverKey(4), 0, "12,840 국면 · 렌주 15", attached = true),
         cards = listOf(
-            LibraryCard("a", "연습 DB", CoverKey(4), 0, "렌주 · 12,840 국면 · 3.1MB", attached = true),
-            LibraryCard("b", "화월 연구", CoverKey(1), 0, "렌주 · 4,210 국면"),
-            LibraryCard("c", "새 DB", CoverKey.E1, 3, "비어 있음"),
-            LibraryCard("d", "포월 정석", CoverKey(16), 0, "세는 중 42%", working = true),
+            LibraryCard("a", "연습 DB", CoverKey(4), 0, "12,840 국면 · 렌주 15", attached = true),
+            LibraryCard("b", "화월 연구", CoverKey(3), 0, "4,210 국면 · 렌주 15"),
+            LibraryCard("c", "새 DB", CoverKey.EMPTY, 3, "비어 있음", hasFile = false),
+            LibraryCard("d", "포월 정석", CoverKey(19), 0, "세는 중 42%", working = true),
+            LibraryCard("e", "우월 · 직접 20", CoverKey(5), 0, "1.2만 국면 · 렌주 15"),
         ),
         trash = listOf(TrashRow("t", "옛 DB", "2026. 11. 20.")),
     )

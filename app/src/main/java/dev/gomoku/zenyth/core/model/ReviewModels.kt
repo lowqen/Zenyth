@@ -29,8 +29,6 @@ data class ReviewProgress(
     val index: Int = 0,
     val total: Int = 0,
     val budget: ReviewBudget = ReviewBudget(),
-    /** Queue position when the run came from the queue, else null. */
-    val queue: QueueProgress? = null,
     /**
      * The line under review and its board size: the board finds where the
      * engine is in it, and shows it there (2026-10-31, in place of the badge).
@@ -64,6 +62,8 @@ data class ReviewCheckpoint(
     val skipOpening: Boolean,
     /** [AppSettings.engineRule] the records were read under. */
     val rule: Int,
+    /** [GameReport.engineLog] so far. */
+    val engineLog: List<String> = emptyList(),
 ) {
     /**
      * Whether a review started now would only repeat this one. A different
@@ -75,19 +75,6 @@ data class ReviewCheckpoint(
             this.budget.byDepth == budget.byDepth &&
             (if (budget.byDepth) this.budget.depth == budget.depth else this.budget.seconds == budget.seconds)
 }
-
-data class QueueProgress(val index: Int, val total: Int, val name: String)
-
-/** One game waiting in the analysis queue. */
-data class QueueEntry(
-    val uri: String,
-    val name: String,
-    val status: QueueStatus = QueueStatus.PENDING,
-    /** Summary line once the game has been reviewed or has failed. */
-    val result: String = "",
-)
-
-enum class QueueStatus { PENDING, RUNNING, DONE, FAILED }
 
 /**
  * A finished review: the graded line plus everything the report screen and the
@@ -110,12 +97,14 @@ data class GameReport(
     val createdAt: Long = 0,
     /** Names the saved review; empty for one that was never saved. */
     val id: String = "",
+    /** What the engine read at each searched position, a line each; empty in reviews saved before 0.17. */
+    val engineLog: List<String> = emptyList(),
 ) {
     val moveCount: Int get() = moves.size
 
     /** The same review graded by another preset. */
     fun regraded(preset: GradingPreset): GameReport =
-        if (preset == this.preset) this else of(title, data, budget, preset, skipOpening, createdAt, ruleName, id)
+        if (preset == this.preset) this else of(title, data, budget, preset, skipOpening, createdAt, ruleName, id, engineLog)
 
     companion object {
         fun of(
@@ -127,6 +116,7 @@ data class GameReport(
             createdAt: Long,
             ruleName: String = "Freestyle Gomoku",
             id: String = "",
+            engineLog: List<String> = emptyList(),
         ): GameReport {
             val graded = MoveGrader.grade(data, preset, skipOpening)
             return GameReport(
@@ -142,6 +132,7 @@ data class GameReport(
                 ruleName = ruleName,
                 createdAt = createdAt,
                 id = id,
+                engineLog = engineLog,
             )
         }
 

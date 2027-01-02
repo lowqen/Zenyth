@@ -69,9 +69,15 @@ class AttachedDbStore(
     /** Before the engine opens an app-storage entry: into ZDB when it can be. */
     private val upgrade: suspend (LibraryEntry) -> LibraryEntry = { it },
     private val clock: () -> Long = System::currentTimeMillis,
+    /** Is there memory for the engine to hold this file ([ZdbStore.hasRoomFor])? */
+    private val hasRoom: (File) -> Boolean = { true },
+    /** A database left out at the start, and why. */
+    private val onLeftOut: (title: String) -> Unit = {},
 ) {
-    @Inject constructor(sources: LibrarySources, installer: LocalEngineInstaller, zdb: ZdbStore) : this(
+    @Inject constructor(sources: LibrarySources, installer: LocalEngineInstaller, zdb: ZdbStore, activity: DbActivity) : this(
         sources.app, installer.engineDir,
+        hasRoom = { zdb.hasRoomFor(it, extra = ENGINE_BYTES) },
+        onLeftOut = { title -> activity.problem(title, tooLarge()) },
         upgrade = { e -> if (LocalEngineProcesses.awaitExit(4_000)) zdb.upgrade(e, quietMs = 10_000) else e },
     )
 
@@ -196,7 +202,7 @@ class AttachedDbStore(
      *
      * Null only when even that failed — the template's `rapfi.db` then, as before.
      */
-    suspend fun bootPath(title: String = tr("내 DB", "My DB", "我的数据库")): String? = bootLock.withLock {
+    suspend fun bootPath(title: String = tr("내 DB", "My DB", "我的数据库", "自分の DB")): String? = bootLock.withLock {
         withContext(Dispatchers.IO) {
             sweepTemps()
             val migrated = LegacyDbMigration(engineDir, app, clock).run(title)
@@ -219,6 +225,13 @@ class AttachedDbStore(
                 setAttached(a)
             }
             if (a.sourceId == AppDirSource.ID) a = currentFileOf(a)
+            // One too large for the memory there is would take the app down at every start.
+            if (!hasRoom(File(a.path))) {
+                val left = attachedTitle().orEmpty()
+                a = runCatching { lightEntry(a!!.entryId) ?: newAppEntry(title) }.getOrNull() ?: return@withContext null
+                setAttached(a)
+                onLeftOut(left)
+            }
             runCatching { sweepBackups() }
             a.path
         }
@@ -239,6 +252,13 @@ class AttachedDbStore(
         val path = app.fileOf(upgrade(entry).file).absolutePath
         return if (path == a.path) a else a.copy(path = path).also { setAttached(it) }
     }
+
+    /** The app-storage database used last that there is room for, other than [except]. */
+    private suspend fun lightEntry(except: String): AttachedDb? = ManifestLocks.with(app.id) { app.readManifest() }.entries
+        .filter { it.live && it.id != except }
+        .sortedByDescending { it.lastOpenedAt ?: 0 }
+        .map { AttachedDb(it.id, AppDirSource.ID, app.fileOf(it.file).absolutePath) }
+        .firstOrNull { hasRoom(File(it.path)) }
 
     /** A new «내 DB» in app storage — an entry with no file yet. */
     suspend fun newAppEntry(title: String): AttachedDb {
@@ -267,6 +287,16 @@ class AttachedDbStore(
     companion object {
         const val STAGING_DIR = "staging"
         const val ATTACHED_FILE = ".attached.json"
+
+        /** The engine before its database: its own 95 MB and a middling table. */
+        private const val ENGINE_BYTES = 300L shl 20
+
+        fun tooLarge() = tr(
+            "이 폰의 남은 메모리로는 열 수 없어요. 다른 앱을 닫거나 DB를 나눈 뒤 다시 열어 보세요",
+            "There is not enough free memory to open it. Close other apps, or split the DB, and try again",
+            "剩余内存不足，无法打开。请关闭其他应用或拆分数据库后重试",
+            "空きメモリが足りず開けません。ほかのアプリを閉じるか、DB を分割してからお試しください",
+        )
         private const val TMP_SUFFIX = LibraryFileNames.TMP
         private val DB_EXT = Regex("\\.db$", RegexOption.IGNORE_CASE)
     }

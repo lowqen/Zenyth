@@ -41,6 +41,19 @@ class Opening26Test {
     }
 
     @Test
+    fun representativesLeanRight() {
+        for (i in 0 until Opening26.COUNT) {
+            val third = Opening26.representative(i)[2]
+            // Right of the line through the first two stones, or on it.
+            val side = if (Opening26.isDirect(i)) third.x - 7 else (third.x - 7) + (third.y - 7)
+            assertThat(side).isAtLeast(0)
+        }
+        // Kagetsu (D4) = h8 h9 i9, Hogetsu (I7) = h8 i9 i7.
+        assertThat(Opening26.representative(3)).isEqualTo(moves("h8", "h9", "i9"))
+        assertThat(Opening26.representative(19)).isEqualTo(moves("h8", "i9", "i7"))
+    }
+
+    @Test
     fun rotatedInputMapsToSameOpening() {
         // A D4-rotated D1 must still classify as D1: rotate h8/h9/h10 90°.
         // Centre stays h8; the straight line just points a different way.

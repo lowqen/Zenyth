@@ -5,7 +5,7 @@ import dev.gomoku.zenyth.core.model.Placement
 
 /**
  * piskvork / Gomocup commands plus the Rapfi extensions the desktop uses.
- * [serialize] returns the full command text; multi-line commands (BOARD) embed
+ * [serialize] returns the full command text; multi-line commands (YXBOARD) embed
  * '\n' and the transport writes each physical line.
  */
 sealed interface EngineCommand {
@@ -15,20 +15,8 @@ sealed interface EngineCommand {
         override fun serialize(coord: CoordMapper) = "START $size"
     }
 
-    data object Begin : EngineCommand {
-        override fun serialize(coord: CoordMapper) = "BEGIN"
-    }
-
     data object Restart : EngineCommand {
         override fun serialize(coord: CoordMapper) = "RESTART"
-    }
-
-    data class Turn(val move: Move) : EngineCommand {
-        override fun serialize(coord: CoordMapper) = "TURN ${coord.toWire(move)}"
-    }
-
-    data class Board(val stones: List<Placement>) : EngineCommand {
-        override fun serialize(coord: CoordMapper) = boardBlock("BOARD", stones, coord)
     }
 
     /** Rapfi: set an analysis board without committing a move. */
@@ -87,56 +75,11 @@ sealed interface EngineCommand {
     }
 
     /**
-     * The remaining match budget, pushed before every engine turn — the desktop
-     * sends this in front of each `BOARD`/`TURN` (main.c:2742).
+     * The remaining match budget; a review sets it so high that it
+     * never cuts a search short.
      */
     data class InfoTimeLeft(val ms: Long) : EngineCommand {
         override fun serialize(coord: CoordMapper) = "INFO time_left ${ms.coerceAtLeast(0)}"
-    }
-
-    /** Desktop console `draw` / `resign` (main.c:11212). */
-    data object YxDraw : EngineCommand {
-        override fun serialize(coord: CoordMapper) = "yxdraw"
-    }
-
-    data object YxResign : EngineCommand {
-        override fun serialize(coord: CoordMapper) = "yxresign"
-    }
-
-    /**
-     * Swap2 negotiation steps. Step 1 asks the engine to open with three stones,
-     * steps 2 and 3 ask it to judge the position the user just built — the board
-     * is pushed separately with `YXBOARD` first, as the desktop does.
-     */
-    data class YxSwap2Step(val step: Int) : EngineCommand {
-        override fun serialize(coord: CoordMapper) = "yxswap2step$step"
-    }
-
-    /**
-     * Soosorv-8 negotiation steps. Unlike Swap2 these carry the move list
-     * themselves: `yxsoosorvstep2` + `y,x` lines + `done` (main.c:2807), and
-     * steps 4/5 take the number of fifth moves.
-     */
-    data class YxSoosorvStep(
-        val step: Int,
-        val fifthCount: Int? = null,
-        val moves: List<Move> = emptyList(),
-    ) : EngineCommand {
-        override fun serialize(coord: CoordMapper): String = buildString {
-            append("yxsoosorvstep")
-            append(step)
-            if (fifthCount != null) {
-                append(' ')
-                append(fifthCount)
-            }
-            if (moves.isNotEmpty()) {
-                for (m in moves) {
-                    append('\n')
-                    append(coord.toWire(m))
-                }
-                append("\ndone")
-            }
-        }
     }
 
     /**

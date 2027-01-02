@@ -65,7 +65,7 @@ object MemoryGate {
 
 /**
  * When the background stats count gives way (L5 design §2.2, the mobile part):
- * the engine is searching (an analysis, or a review · proof holding
+ * the engine is searching (an analysis, or a review holding
  * `EngineBusy`), or the phone is at SEVERE heat or worse. User jobs never
  * yield.
  */

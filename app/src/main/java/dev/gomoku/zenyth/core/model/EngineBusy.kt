@@ -10,19 +10,13 @@ import javax.inject.Singleton
  * "A long engine job owns the engine right now."
  *
  * [ConnectionState.Thinking] already says that for an analysis or a balance
- * search, because those go through `EngineRepository.analyze`. A review and a
- * proof do not: they send `YXNBEST` / `YXSEARCHDEFEND` themselves, so the
- * connection stayed `Ready` for hours at a time and the database's auto-save
- * timer read that as "the engine is idle" — then wrote the whole file out from
- * under a search that was still mutating it.
+ * search, because those go through `EngineRepository.analyze`. A review does
+ * not: it sends `YXNBEST` itself, so the connection stayed `Ready` for the whole
+ * run and the database's auto-save timer read that as "the engine is idle" —
+ * then wrote the whole file out from under a search still adding to it.
  *
- * They could mark the connection instead, but a proof settles a node between
- * searches, and the connection returns to `Ready` at each of those. This is
- * held for the **whole run**, which is what the question "may I rewrite the
- * database file now?" actually needs.
- *
- * A holder rather than a repository dependency: the database repository is what
- * a proof asks to save, so it cannot ask the proof anything back.
+ * Held for the **whole run**, which is what the question "may I rewrite the
+ * database file now?" needs.
  */
 @Singleton
 class EngineBusy @Inject constructor() {
@@ -43,7 +37,6 @@ class EngineBusy @Inject constructor() {
     }
 
     companion object {
-        const val PROVE = "prove"
         const val REVIEW = "review"
     }
 }

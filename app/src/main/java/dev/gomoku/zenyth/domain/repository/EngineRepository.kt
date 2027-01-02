@@ -61,7 +61,7 @@ interface EngineRepository {
 
     /**
      * An analysis ([analyze]) is searching right now — not a game move, a
-     * balance, a review or a proof. What the background auto-stop watches.
+     * balance, or a review. What the background auto-stop watches.
      */
     val analysisRunning: StateFlow<Boolean> get() = NO_SESSION
 
@@ -120,13 +120,6 @@ interface EngineRepository {
      */
     suspend fun balance(position: Position, two: Boolean, bias: Int = 0): List<Move>
 
-    /**
-     * Read [position] for at most [nodes] nodes and return the search's last
-     * state with up to [lines] best moves, or null when the engine did not
-     * answer. The game's own level is back in place when this returns.
-     */
-    suspend fun evaluate(position: Position, lines: Int, nodes: Long): AnalysisSnapshot? = null
-
     /** YXSTOP: ends the running search, which then reports its best move. */
     suspend fun stop()
 
@@ -136,6 +129,12 @@ interface EngineRepository {
      * sent before that moment is lost.
      */
     suspend fun awaitIdle() = Unit
+
+    /**
+     * The on-device engine's table down to next to nothing ([small]), or back to
+     * the profile's: a large database being converted beside it needs the memory.
+     */
+    suspend fun tableForConversion(small: Boolean) = Unit
 }
 
 private val NO_SESSION: StateFlow<Boolean> = kotlinx.coroutines.flow.MutableStateFlow(false)

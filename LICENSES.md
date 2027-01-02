@@ -17,16 +17,18 @@
 | **Yixin-Board 로부터의 이식분** (프로토콜·국면 키·오프닝 프레임 키·설정 표 등) | [accreator/Yixin-Board](https://github.com/accreator/Yixin-Board) → [dhbloo/Yixin-Board](https://github.com/dhbloo/Yixin-Board) | **BSD 2-Clause**, © 2009–2017 Kai Sun | 저작권 고지 + 무보증 조항을 **바이너리에 동반되는 문서에 재현** |
 | **Rapfi 엔진** `jniLibs/arm64-v8a/libengine.so` | [dhbloo/rapfi](https://github.com/dhbloo/rapfi) | **GPL-3.0-or-later** | 라이선스 전문 동봉 + **대응 소스 제공** (§3) |
 | **Zstandard 1.6.0** (엔진 안에 정적 링크, ZDB 저장소) | [facebook/zstd](https://github.com/facebook/zstd) | **BSD 3-Clause** | 저작권 고지 동봉(`assets/licenses/BSD-3-Clause-zstd.txt`) |
+| **LZ4 · cpptoml · cxxopts · SIMDe** (엔진 안에 정적 링크) | Rapfi 의 `external/` | **BSD 2-Clause**(LZ4) · **MIT**(나머지) | 고지 동봉(`BSD-2-Clause-LZ4.txt`, `MIT-*.txt`) |
 | **NNUE 가중치** `assets/engine/*.bin.lz4`, `model220723.bin` | [dhbloo/rapfi-networks](https://github.com/dhbloo/rapfi-networks) | **CC0 1.0** (공유 저작물) | 없음 (출처 표기는 예의) |
 | **엔진 설정 템플릿** `assets/engine/config.toml` | Rapfi 배포본의 설정 예시에서 파생 | GPL-3.0 (Rapfi 일부로 취급) | §3 과 함께 |
 | **오프닝 명칭 표** `assets/opening_names.txt` | 이 프로젝트에서 작성 | BSD 2-Clause (이 앱과 동일) | — |
 | **리포트 템플릿** `assets/report_*.html` | 이 프로젝트에서 작성 | BSD 2-Clause | — |
 | **Pretendard** → `res/font/rapfi_sans.ttf` (KS X 1001 한글 2,350자 + 라틴 · 기호 부분집합, 예약 글꼴 이름 규정에 따라 내부 이름을 RapfiSans 로 바꿈) | [orioncactus/pretendard](https://github.com/orioncactus/pretendard) 1.3.9 | **SIL OFL 1.1** | 라이선스 전문 동봉(`assets/licenses/OFL-1.1-Pretendard.txt`). 부분집합은 OFL 이 허락하는 수정이며, 글꼴만 따로 팔지 않는다 |
+| **Noto Serif KR SemiBold** → `res/font/cover_serif.ttf` (라이브러리 표지의 주형 이름 28자 부분집합, 내부 이름은 ZenythCoverSerif) | [notofonts/noto-cjk](https://github.com/notofonts/noto-cjk) 2.003 | **SIL OFL 1.1** | 라이선스 전문 동봉(`assets/licenses/OFL-1.1-Noto-Serif-KR.txt`) |
 | AndroidX · Jetpack Compose · Kotlin · Hilt/Dagger · kotlinx-coroutines · kotlinx-serialization | Google / JetBrains | **Apache-2.0** | 고지 (본 파일) |
 | Okio | Square | **Apache-2.0** | 고지 (본 파일) |
 
-앱 안에서도 볼 수 있다: **설정 ▸ ⓘ ▸ 라이선스 전문**. GPL-3.0 과 BSD 2-Clause
-전문이 `assets/licenses/` 로 APK 에 동봉된다.
+앱 안에서도 볼 수 있다: **설정 ▸ 정보 ▸ 라이선스**. 위 구성요소의 전문이 모두
+`assets/licenses/` 로 APK 에 동봉되고, 화면의 목록(`LicensesPage.kt`)과 파일이 맞는지 시험이 확인한다.
 
 ---
 
@@ -57,10 +59,10 @@ APK 가 `libengine.so` 를 담고 있으므로, APK 를 남에게 주는 순간 
 1. **라이선스 전문을 함께 준다.** → `assets/licenses/GPL-3.0.txt` 로 APK 안에 있고
    앱에서 읽을 수 있다.
 2. **대응 소스를 제공한다.** 우리는 upstream 을 그대로 쓰지 않고 CMake 를 두 군데
-   고쳤고(안드로이드 링크·출력 이름) 0.16.0 부터 결과 불변 속도 패치 셋(K1 ~ K3)과
+   고쳤고(안드로이드 링크·출력 이름) 결과 불변 속도 패치들(0.16.0 부터)과 ZDB 저장소 · zstd(0.17.0 부터),
    dotprod 판의 PGO 프로필을 더했으므로, 그 수정본이 소스다:
    - 저장소: `https://github.com/lowqen/rapfi` 브랜치 `android`, 릴리스마다 태그
-     `zenyth-v<버전>`(0.15.0 = `8d16fc2c`, 0.16.0 = `e1c363e`)
+     `zenyth-v<버전>`(0.15.0 = `8d16fc2c`, 0.16.0 = `e1c363e`, 0.17.0 = `d8c1a3ac`)
    - **이 저장소는 반드시 공개여야 한다.** 비공개면 GPL 위반이다.
    - 빌드 재현 절차: `Zenyth/tools/build_engine_android.sh`
    - 정확한 커밋은 `app/src/main/jniLibs/ENGINE_VERSION.txt` 에 적혀 있다.
@@ -143,6 +145,6 @@ renju.net 에서 직접 받아 자기 기기로 반입한다. 데이터가 없�
 - [ ] 릴리스 노트에 GPL 소스 링크와 이 파일 링크
 - [ ] APK 에 RenjuNet 파생 파일이 없는지 확인:
       `unzip -l app-release.apk | grep -iE "renju_(stats|games)|freq_data"` → **0건**
-- [ ] 앱 안 라이선스 화면이 열리는지 (설정 ▸ ⓘ ▸ 라이선스 전문)
+- [ ] 앱 안 라이선스 화면이 열리는지 (설정 ▸ 정보 ▸ 라이선스)
 - [ ] Play 스토어에 올릴 생각이면 §3 의 주의를 먼저 해결
 - [ ] 키스토어·`keystore.properties` 가 커밋에 없는지

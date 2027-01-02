@@ -30,7 +30,7 @@ import dev.gomoku.zenyth.core.i18n.tr
 @Composable
 fun StepDots(current: Int, labels: List<String>, modifier: Modifier = Modifier) {
     val label = labels.getOrNull(current - 1).orEmpty()
-    val spoken = tr("${current}/${labels.size}단계: $label", "Step $current of ${labels.size}: $label", "第 $current/${labels.size} 步: $label")
+    val spoken = tr("${current}/${labels.size}단계: $label", "Step $current of ${labels.size}: $label", "第 $current/${labels.size} 步: $label", "ステップ ${current}/${labels.size}: ${label}")
     Row(
         modifier.clearAndSetSemantics { contentDescription = spoken },
         horizontalArrangement = Arrangement.spacedBy(6.dp),

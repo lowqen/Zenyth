@@ -12,10 +12,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.AlertDialog
-import dev.gomoku.zenyth.core.designsystem.component.Button
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -39,6 +35,7 @@ import dev.gomoku.zenyth.core.designsystem.component.LocalUiPrefs
 import dev.gomoku.zenyth.feature.connection.ConnectionViewModel
 import dev.gomoku.zenyth.feature.connection.EngineLogPane
 import kotlinx.coroutines.flow.MutableStateFlow
+import dev.gomoku.zenyth.core.designsystem.component.LocalStoneSound
 import dev.gomoku.zenyth.core.designsystem.component.rememberZenythHaptics
 import dev.gomoku.zenyth.core.designsystem.component.renderBoardPng
 import dev.gomoku.zenyth.core.designsystem.component.renderShareCardPng
@@ -87,7 +84,6 @@ fun BoardScreen(
      */
     engineLog: ConnectionViewModel? = null,
     /** Opens «봇과 대국»; null hides its card. */
-    onPlay: (() -> Unit)? = null,
 ) {
     val ui by viewModel.uiState.collectAsStateWithLifecycle()
     // [개요 | 로그], remembered across launches; the old engine route sets it too.
@@ -100,27 +96,23 @@ fun BoardScreen(
         logPref?.set(on)
     }
     val logPane: @Composable (Modifier) -> Unit = { mod -> engineLog?.let { EngineLogPane(it, mod) } }
-    // What the eval bar, the sheet's wave and the clock row read, each changing
-    // only when its own value does. Read through the whole state, every engine
-    // line or clock tick composed all three again.
+    // What the eval bar and the sheet's wave read, each changing only when its
+    // own value does. Read through the whole state, every engine line composed
+    // both again.
     val eval by remember { derivedStateOf(structuralEqualityPolicy()) { ui.eval } }
     val timedRun by remember { derivedStateOf(structuralEqualityPolicy()) { ui.timedRun() } }
-    val clock by remember { derivedStateOf(structuralEqualityPolicy()) { ui.game.clock } }
-    var confirmReset by remember { mutableStateOf(false) }
     var labelTarget by remember { mutableStateOf<Move?>(null) }
     var showBalance by remember { mutableStateOf(false) }
     var showPosition by remember { mutableStateOf(false) }
-    var confirmResign by remember { mutableStateOf(false) }
 
-    // `prove_pulse_tick` (main.c:9206): the focus stone blinks twice a second
-    // while a proof runs — and a review's, which the board shows the same way.
-    var provePulse by remember { mutableStateOf(false) }
-    val proving = ui.render.prove != null || ui.render.review != null
-    LaunchedEffect(proving) {
-        provePulse = false
-        while (proving) {
+    // The stone a review is reading blinks twice a second (main.c:9206).
+    var reviewPulse by remember { mutableStateOf(false) }
+    val reviewing = ui.render.review != null
+    LaunchedEffect(reviewing) {
+        reviewPulse = false
+        while (reviewing) {
             kotlinx.coroutines.delay(500)
-            provePulse = !provePulse
+            reviewPulse = !reviewPulse
         }
     }
 
@@ -166,7 +158,7 @@ fun BoardScreen(
                 val link = viewModel.linkText()
                 scope.launch {
                     clipboard.setClipEntry(plainTextClip(link))
-                    viewModel.onNotice(tr("이 국면의 링크를 복사했습니다", "Copied a link to this position", "已复制此局面的链接"))
+                    viewModel.onNotice(tr("이 국면의 링크를 복사했습니다", "Copied a link to this position", "已复制此局面的链接", "この局面のリンクをコピーしました"))
                 }
             },
             positionString = { showPosition = true },
@@ -176,17 +168,22 @@ fun BoardScreen(
     }
 
     // Haptics at the thresholds (UI overhaul P3): the user's own stone landing,
-    // a tap that did nothing, a game decided. The engine's moves are silent —
-    // the hand did nothing. The view model is not asked: a tap is matched to
+    // a tap that did nothing, a game decided. The engine's moves do not buzz —
+    // the hand did nothing — but every stone that lands is heard. The view model is not asked: a tap is matched to
     // what the state does next (a stone on that point, or a notice) within a
     // second and a half, and forgotten after that.
     val haptics = rememberZenythHaptics()
+    val stoneSound = LocalStoneSound.current
+    LaunchedEffect(stoneSound) { viewModel.enginePlayed.collect { stoneSound.play() } }
     var pendingTap by remember { mutableStateOf<PendingTap?>(null) }
     fun takeTap(): PendingTap? = pendingTap?.takeIf { SystemClock.uptimeMillis() - it.at < 1_500 }.also { pendingTap = null }
     LaunchedEffect(ui.moveCount, ui.render.lastMove) {
         val tap = pendingTap ?: return@LaunchedEffect
         if (ui.moveCount > tap.moves) {
-            if (takeTap()?.cell == ui.render.lastMove) haptics.stonePlaced()
+            if (takeTap()?.cell == ui.render.lastMove) {
+                haptics.stonePlaced()
+                stoneSound.play()
+            }
         }
     }
     var lastResult by remember { mutableStateOf(ui.game.result) }
@@ -206,9 +203,6 @@ fun BoardScreen(
         }
     }
 
-    val onNewBoard: () -> Unit = {
-        if (ui.showWarning && ui.moveCount > 0 && !ui.analysisTab) confirmReset = true else viewModel.onNewBoard()
-    }
     val toggleAnalysis: () -> Unit = {
         if (ui.analyzing || ui.balancing) viewModel.onStopAnalyze() else viewModel.onStartAnalyze()
     }
@@ -219,7 +213,7 @@ fun BoardScreen(
                 render = ui.render,
                 // Read where the board is drawn: the blink redraws the board
                 // and composes nothing.
-                provePulse = { provePulse },
+                reviewPulse = { reviewPulse },
                 scale = ui.boardScale,
                 onTap = { cell ->
                     pendingTap = PendingTap(cell, ui.moveCount, SystemClock.uptimeMillis())
@@ -234,53 +228,43 @@ fun BoardScreen(
             )
         }
     }
-    val modeSwitch: @Composable () -> Unit = { BoardModeSwitch(ui.mode, viewModel::onMode) }
     val toolbar: @Composable () -> Unit = {
         MoveToolbar(
             ui = ui.moveToolbarUi(),
-            onNewBoard = onNewBoard,
+            onNewBoard = viewModel::onNewBoard,
             onFirst = viewModel::onFirst,
             onUndo = viewModel::onUndo,
             onToggle = toggleAnalysis,
             onRedo = viewModel::onRedo,
             onLast = viewModel::onLast,
-            onSwapSides = viewModel::onSwapSides,
         )
     }
     val pro = LocalProMode.current
     val cards: @Composable ColumnScope.(Boolean) -> Unit = { wide ->
         if (ui.linkBackup) LinkBackupCard(ui.linkBackupTitle, viewModel::onRestoreLinkBackup, viewModel::onDropLinkBackup)
         // Wide: the position card leads. Narrow: one line instead, the card after
-        // the tab's own card, so «지금 두기» is never pushed off the screen.
+        // the engine's, which the board is read with.
         if (wide) {
-            PositionCard(ui.positionCardUi(), files, onResign = { confirmResign = true }, onDraw = viewModel::onOfferDraw)
+            PositionCard(ui.positionCardUi(), files)
         } else {
             PositionStrip(ui.positionStripUi())
         }
-        if (ui.analysisTab) {
-            AnalysisCard(ui, viewModel::onPreviewPv)
-            if (ui.showWrGraph) {
-                EvalGraphCard(ui.winRateHistory, ui.moveCount, ui.moveCount + ui.futureCount, viewModel::onJumpTo)
-            }
-            AnalysisOptions(ui.analysisOptionsUi(), viewModel::onAnalysisSec, viewModel::onMultiPvChange, viewModel::onPlayBestOnStop, viewModel::onNotice)
-        } else {
-            onPlay?.let { PlayEntryCard(it) }
-            GameCard(
-                ui = ui.gameCardUi(),
-                clock = { clock },
-                onComputerSide = viewModel::onComputerSide,
-                onMoveTime = viewModel::onMoveTime,
-                onStrength = viewModel::onStrength,
-                onRule = viewModel::onRule,
-                onMoveNow = viewModel::onMoveNow,
-                onEngineMove = viewModel::onEngineMove,
-                onNote = viewModel::onNotice,
-            )
+        AnalysisCard(ui, viewModel::onPreviewPv)
+        if (ui.showWrGraph) {
+            EvalGraphCard(ui.winRateHistory, ui.moveCount, ui.moveCount + ui.futureCount, viewModel::onJumpTo)
         }
-        if (!wide) PositionCard(ui.positionCardUi(), files, onResign = { confirmResign = true }, onDraw = viewModel::onOfferDraw)
+        AnalysisOptions(
+            ui.analysisOptionsUi(),
+            viewModel::onAnalysisSec,
+            viewModel::onMultiPvChange,
+            viewModel::onPlayBestOnStop,
+            viewModel::onNotice,
+            viewModel::onRule,
+        )
+        if (!wide) PositionCard(ui.positionCardUi(), files)
         // Defences, balance, transforms, the user's scripts: expert tools,
         // shown in «고급 사용자 모드» only.
-        if (ui.analysisTab && pro) {
+        if (pro) {
             ToolsCard(
                 ui = ui.toolsCardUi(),
                 onDefend = viewModel::onSearchDefend,
@@ -300,15 +284,14 @@ fun BoardScreen(
         // this one's constraints.
         val width = maxWidth
         val landscape = width > maxHeight && width >= 560.dp
-        val showBar = ui.showEvalBar && ui.analysisTab
+        val showBar = ui.showEvalBar
         if (landscape) {
             BoardLandscape(
                 showBar = showBar,
                 eval = { eval },
                 board = board,
-                modeSwitch = modeSwitch,
                 toolbar = toolbar,
-                summary = { SummaryStrip(ui.summaryUi(), onT10 = viewModel::onT10) },
+                summary = { SummaryStrip(ui.summaryUi()) },
                 cards = { cards(true) },
                 paneTabs = { BoardPaneTabs(showLog, onPane) },
                 showLog = showLog,
@@ -320,9 +303,8 @@ fun BoardScreen(
                 eval = { eval },
                 timedRun = { timedRun },
                 board = board,
-                modeSwitch = modeSwitch,
                 toolbar = toolbar,
-                summary = { SummaryStrip(ui.summaryUi(), onT10 = viewModel::onT10) },
+                summary = { SummaryStrip(ui.summaryUi()) },
                 cards = { cards(width >= 600.dp) },
                 paneTabs = { BoardPaneTabs(showLog, onPane, Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) },
                 showLog = showLog,
@@ -348,7 +330,7 @@ fun BoardScreen(
                 showPosition = false
                 viewModel.onLoadPositionString(text)
             },
-            onCopied = { viewModel.onNotice(tr("국면 문자열을 복사했습니다", "Position string copied", "已复制局面代码")) },
+            onCopied = { viewModel.onNotice(tr("국면 문자열을 복사했습니다", "Position string copied", "已复制局面代码", "局面の文字列をコピーしました")) },
         )
     }
     labelTarget?.let { cell ->
@@ -364,41 +346,11 @@ fun BoardScreen(
             },
         )
     }
-    if (confirmReset) {
-        AlertDialog(
-            onDismissRequest = { confirmReset = false },
-            title = { Text(tr("새 판을 시작할까요?", "Start a new board?", "开始新棋盘吗?")) },
-            text = { Text(tr("${ui.moveCount}수를 지웁니다", "Clears ${ui.moveCount} moves", "将清除 ${ui.moveCount} 手")) },
-            confirmButton = {
-                Button(onClick = {
-                    confirmReset = false
-                    viewModel.onNewBoard()
-                }) { Text(tr("새 판", "New board", "新棋盘")) }
-            },
-            dismissButton = { TextButton(onClick = { confirmReset = false }) { Text(tr("취소", "Cancel", "取消")) } },
-        )
-    }
-    if (confirmResign) {
-        AlertDialog(
-            onDismissRequest = { confirmResign = false },
-            title = { Text(tr("기권할까요?", "Resign?", "要认输吗?")) },
-            confirmButton = {
-                Button(onClick = {
-                    confirmResign = false
-                    viewModel.onResign()
-                }) { Text(tr("기권", "Resign", "认输")) }
-            },
-            dismissButton = { TextButton(onClick = { confirmResign = false }) { Text(tr("취소", "Cancel", "取消")) } },
-        )
-    }
-    ui.game.prompt?.let { prompt ->
-        GamePromptDialog(
-            prompt = prompt,
+    ui.game.forbiddenTap?.let { cell ->
+        ForbiddenDialog(
+            cell = cell,
             size = ui.render.size,
-            onSwap = viewModel::onSwapAnswer,
-            onSwap2 = viewModel::onSwap2Answer,
-            onFifthCount = viewModel::onFifthCount,
-            onDismiss = viewModel::onDismissPrompt,
+            onDismiss = viewModel::onDismissForbidden,
         )
     }
 }
@@ -410,7 +362,7 @@ fun BoardScreen(
 @Composable
 private fun ZoomableBoard(
     render: BoardRender,
-    provePulse: () -> Boolean,
+    reviewPulse: () -> Boolean,
     scale: Float,
     onTap: (Move) -> Unit,
     onLongPress: (Move) -> Unit,
@@ -422,7 +374,7 @@ private fun ZoomableBoard(
                 modifier = Modifier.fillMaxWidth(scale),
                 onTap = onTap,
                 onLongPress = onLongPress,
-                provePulse = provePulse,
+                reviewPulse = reviewPulse,
             )
         }
         return
@@ -445,7 +397,7 @@ private fun ZoomableBoard(
                 modifier = Modifier.width(width),
                 onTap = onTap,
                 onLongPress = onLongPress,
-                provePulse = provePulse,
+                reviewPulse = reviewPulse,
             )
         }
     }

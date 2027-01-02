@@ -47,28 +47,28 @@ object ReportFormats {
     // ---- Markdown ----------------------------------------------------------
 
     fun markdown(report: GameReport): String = buildString {
-        append(tr("# 게임 리뷰: ", "# Game review: ", "# 对局复盘:")).append(report.title).append("\n\n")
-        append(tr("- 수: ", "- Moves: ", "- 手数:")).append(report.moveCount)
-            .append(tr(", 수당 ", ", per move ", "，每手")).append(report.budget.label).append('\n')
-        append(tr("- 정확도: 흑 **", "- Accuracy: Black **", "- 准确度: 黑 **")).append(fixed(report.tally.blackAccuracy ?: 0.0, 1))
-            .append(tr("%** / 백 **", "%** / White **", "%** / 白 **")).append(fixed(report.tally.whiteAccuracy ?: 0.0, 1))
+        append(tr("# 게임 리뷰: ", "# Game review: ", "# 对局复盘:", "# 棋譜レビュー: ")).append(report.title).append("\n\n")
+        append(tr("- 수: ", "- Moves: ", "- 手数:", "- 手数: ")).append(report.moveCount)
+            .append(tr(", 수당 ", ", per move ", "，每手", "、一手あたり ")).append(report.budget.label).append('\n')
+        append(tr("- 정확도: 흑 **", "- Accuracy: Black **", "- 准确度: 黑 **", "- 正確度: 黒 **")).append(fixed(report.tally.blackAccuracy ?: 0.0, 1))
+            .append(tr("%** / 백 **", "%** / White **", "%** / 白 **", "%** / 白 **")).append(fixed(report.tally.whiteAccuracy ?: 0.0, 1))
             .append("%**\n\n")
-        append(tr("| 등급 | 흑 | 백 |\n|---|---|---|\n", "|| Grade | Black | White |\n|---|---|---|\n", "|| 评级 | 黑 | 白 |\n|---|---|---|\n"))
+        append(tr("| 등급 | 흑 | 백 |\n|---|---|---|\n", "| Grade | Black | White |\n|---|---|---|\n", "| 评级 | 黑 | 白 |\n|---|---|---|\n", "| 評価 | 黒 | 白 |\n|---|---|---|\n"))
         MoveQuality.GRADED.forEach { quality ->
             val (black, white) = report.tally.counts[quality] ?: (0 to 0)
             append("| ").append(quality.symbol).append(' ').append(quality.display)
                 .append(" | ").append(black).append(" | ").append(white).append(" |\n")
         }
-        append(tr("\n## 최악의 수\n\n", "\n## Worst moves\n\n", "\n## 最差着法\n\n"))
+        append(tr("\n## 최악의 수\n\n", "\n## Worst moves\n\n", "\n## 最差着法\n\n", "\n## 最も悪い手\n\n"))
         report.worst.forEach { move ->
             append("- #").append(move.index).append(' ')
                 .append(MoveGrader.coord(move.move, report.size))
-                .append(" (").append(if (move.black) tr("흑", "Black", "黑") else tr("백", "White", "白")).append(") — ")
+                .append(" (").append(if (move.black) tr("흑", "Black", "黑", "黒") else tr("백", "White", "白", "白")).append(") — ")
                 .append(move.quality.display).append(", -")
-                .append(fixed(move.delta * 100, 1)).append(tr("%p, 최선은 ", "%p, best was ", "%p，最佳应为"))
+                .append(fixed(move.delta * 100, 1)).append(tr("%p, 최선은 ", "%p, best was ", "%p，最佳应为", "%p、最善は "))
                 .append(MoveGrader.coord(move.best, report.size)).append('\n')
         }
-        append(tr("\n## 수순\n\n| # | 수 | 등급 | dWR | 흑 승률 | 최선 | 격차 | 코멘트 |\n", "\n## Moves\n\n| # | Move | Grade | dWR | Black win rate | Best | Gap | Comment |\n", "\n## 手顺\n\n| # | 着法 | 评级 | dWR | 黑胜率 | 最佳 | 差距 | 评论 |\n"))
+        append(tr("\n## 수순\n\n| # | 수 | 등급 | dWR | 흑 승률 | 최선 | 격차 | 코멘트 |\n", "\n## Moves\n\n| # | Move | Grade | dWR | Black win rate | Best | Gap | Comment |\n", "\n## 手顺\n\n| # | 着法 | 评级 | dWR | 黑胜率 | 最佳 | 差距 | 评论 |\n", "\n## 手順\n\n| # | 手 | 評価 | dWR | 黒の勝率 | 最善 | 差 | コメント |\n"))
         append("|---|---|---|---|---|---|---|---|\n")
         report.moves.forEach { move ->
             append("| ").append(move.index)
@@ -101,10 +101,10 @@ object ReportFormats {
      * object). Everything between is generated exactly as the desktop does, so
      * the same JavaScript drives both pages.
      */
-    fun html(report: GameReport, shell: ReportShell, dateStamp: String, log: String = ""): String =
+    fun html(report: GameReport, shell: ReportShell, dateStamp: String, log: String = report.engineLog.joinToString("\n")): String =
         buildString {
             append(shell.head)
-            append(escapeHtml(report.title)).append(tr(" - Yixin 게임 리포트", " - Yixin game report", " - Yixin 对局报告"))
+            append(escapeHtml(report.title)).append(tr(" - Yixin 게임 리포트", " - Yixin game report", " - Yixin 对局报告", " - Yixin 棋譜レポート"))
             append(shell.body)
             append(gameJson(report, dateStamp, log))
             append(shell.tail)
@@ -133,7 +133,7 @@ object ReportFormats {
             .append(",\"blunder\":").append(MoveQuality.BLUNDER.ordinal)
             .append(",\"missed\":").append(MoveQuality.MISSED_WIN.ordinal)
             .append(",\"forced\":").append(MoveQuality.FORCED.ordinal).append('}')
-        append(",\"L\":").append(tr(KOREAN_LABELS, ENGLISH_LABELS, CHINESE_LABELS))
+        append(",\"L\":").append(tr(KOREAN_LABELS, ENGLISH_LABELS, CHINESE_LABELS, JAPANESE_LABELS))
         append(",\"mq\":[")
         MoveQuality.entries.forEachIndexed { i, quality ->
             if (i > 0) append(',')
@@ -176,7 +176,7 @@ object ReportFormats {
 
     /**
      * UI strings the page falls back on per key — the desktop's Korean block,
-     * and the same keys in English and Chinese for a report made in those.
+     * and the same keys in English, Chinese and Japanese for a report made in those.
      */
     private const val KOREAN_LABELS =
         "{\"black\":\"흑\",\"white\":\"백\"," +
@@ -210,6 +210,17 @@ object ReportFormats {
             "\"t_mv\":\"手顺\",\"t_log\":\"引擎日志\",\"t_raw\":\"原始数据\"," +
             "\"hint\":\"← → 键 · 点击棋子、点或行跳转\"," +
             "\"spm\":\"秒/手\",\"dpm\":\"深度\",\"permove\":\"/手\"}"
+
+    private const val JAPANESE_LABELS =
+        "{\"black\":\"黒\",\"white\":\"白\"," +
+            "\"h\":[\"#\",\"手\",\"評価\",\"ΔWR\",\"勝率\",\"最善\",\"差\",\"コメント\"]," +
+            "\"worst\":\"最も悪い手\",\"clean\":\"なし。きれいな対局です。\"," +
+            "\"movesw\":\"手\",\"acclab\":\"の正確度\",\"gen\":\"作成:\"," +
+            "\"startpos\":\"開始局面です。\",\"best\":\"最善\",\"gap\":\"差\"," +
+            "\"empty\":\"(なし)\",\"t_wr\":\"勝率\",\"t_gr\":\"評価\"," +
+            "\"t_mv\":\"手順\",\"t_log\":\"エンジンログ\",\"t_raw\":\"元データ\"," +
+            "\"hint\":\"← → キー · 石・点・行を押すと移動\"," +
+            "\"spm\":\"秒/手\",\"dpm\":\"深さ\",\"permove\":\"/手\"}"
 
     // ---- helpers -----------------------------------------------------------
 

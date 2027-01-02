@@ -1,10 +1,32 @@
 package dev.gomoku.zenyth.core.designsystem
 
-import dev.gomoku.zenyth.feature.board.T10AskStrip
-import dev.gomoku.zenyth.core.model.T10Step
-import dev.gomoku.zenyth.core.model.T10State
-import dev.gomoku.zenyth.core.designsystem.component.BoardMarkColors
-import dev.gomoku.zenyth.core.designsystem.component.BoardMark
+import dev.gomoku.zenyth.feature.settings.AboutHero
+import dev.gomoku.zenyth.feature.settings.aboutSections
+import dev.gomoku.zenyth.feature.settings.Components
+import dev.gomoku.zenyth.feature.settings.ComponentRow
+import dev.gomoku.zenyth.feature.settings.LicensesHead
+import dev.gomoku.zenyth.feature.settings.LicenseTextHead
+import dev.gomoku.zenyth.feature.settings.LicenseParagraph
+import dev.gomoku.zenyth.feature.settings.PlainHeader
+import dev.gomoku.zenyth.feature.settings.licenseParagraphs
+import dev.gomoku.zenyth.core.model.AppSettings
+import androidx.compose.ui.Alignment
+import dev.gomoku.zenyth.core.designsystem.component.rememberFrost
+import dev.gomoku.zenyth.core.designsystem.component.frostSource
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Box
+import dev.gomoku.zenyth.feature.settings.motionSections
+import dev.gomoku.zenyth.feature.settings.themeSections
+import dev.gomoku.zenyth.feature.settings.MotionHero
+import dev.gomoku.zenyth.feature.settings.ThemeHero
+import dev.gomoku.zenyth.feature.settings.DesignTabs
+import dev.gomoku.zenyth.feature.settings.DesignHeader
+import dev.gomoku.zenyth.core.designsystem.theme.accentOwn
+import dev.gomoku.zenyth.core.designsystem.theme.motionMode
+import dev.gomoku.zenyth.core.designsystem.theme.MotionMode
+import dev.gomoku.zenyth.core.designsystem.theme.PaletteStyle
+import dev.gomoku.zenyth.core.designsystem.theme.Accent
+import dev.gomoku.zenyth.BuildConfig
 import dev.gomoku.zenyth.core.designsystem.component.WavyProgress
 import dev.gomoku.zenyth.core.designsystem.component.OutlinedButton
 import dev.gomoku.zenyth.core.designsystem.component.FilledTonalButton
@@ -69,7 +91,6 @@ import dev.gomoku.zenyth.core.designsystem.component.ShellChrome
 import dev.gomoku.zenyth.core.designsystem.component.StatusDot
 import dev.gomoku.zenyth.core.designsystem.theme.ZenythTheme
 import dev.gomoku.zenyth.core.model.AnalysisSnapshot
-import dev.gomoku.zenyth.core.model.BoardMode
 import dev.gomoku.zenyth.core.model.CellTag
 import dev.gomoku.zenyth.core.model.ConnectionState
 import dev.gomoku.zenyth.core.model.Move
@@ -77,8 +98,8 @@ import dev.gomoku.zenyth.core.model.PvSnapshot
 import dev.gomoku.zenyth.core.model.SearchStats
 import dev.gomoku.zenyth.core.model.TagKind
 import dev.gomoku.zenyth.feature.board.AnalysisCard
+import dev.gomoku.zenyth.feature.board.AnalysisOptions
 import dev.gomoku.zenyth.feature.board.BoardLandscape
-import dev.gomoku.zenyth.feature.board.BoardModeSwitch
 import dev.gomoku.zenyth.feature.board.BoardPaneTabs
 import dev.gomoku.zenyth.feature.connection.ConnectionUiState
 import dev.gomoku.zenyth.feature.connection.EngineLogContent
@@ -87,7 +108,6 @@ import dev.gomoku.zenyth.core.model.EngineEndpoint
 import dev.gomoku.zenyth.feature.board.BoardPortrait
 import dev.gomoku.zenyth.feature.board.BoardUiState
 import dev.gomoku.zenyth.feature.board.EvalView
-import dev.gomoku.zenyth.feature.board.GameCard
 import dev.gomoku.zenyth.feature.board.GameFileActions
 import dev.gomoku.zenyth.feature.board.MoveToolbar
 import dev.gomoku.zenyth.feature.board.PositionCard
@@ -171,14 +191,11 @@ class DesignSystemScreenshotTest(private val variant: Variant) {
 
     @Test
     fun boardChrome() = shot("board_chrome") {
-        BoardModeSwitch(BoardMode.ANALYSIS, onMode = {})
         toolbar(analysing)
         toolbar(analysing.copy(analyzing = false))
-        toolbar(playing)
-        // The summary line the sheet rests on: read, nothing read yet, a game.
+        // The summary line the sheet rests on: read, nothing read yet.
         SummaryStrip(analysing)
         SummaryStrip(BoardUiState(connection = ConnectionState.Ready))
-        SummaryStrip(playing)
     }
 
     /**
@@ -217,12 +234,11 @@ class DesignSystemScreenshotTest(private val variant: Variant) {
             BoardLandscape(
                 ui = analysing,
                 board = { mod -> GomokuBoard(render = sampleRender, modifier = mod) },
-                modeSwitch = { BoardModeSwitch(BoardMode.ANALYSIS, onMode = {}) },
                 toolbar = { toolbar(analysing) },
                 summary = { SummaryStrip(analysing) },
                 cards = {
                     AnalysisCard(analysing, onPreview = {})
-                    PositionCard(analysing, noFiles, onResign = {}, onDraw = {})
+                    PositionCard(analysing, noFiles)
                 },
             )
         }
@@ -233,13 +249,12 @@ class DesignSystemScreenshotTest(private val variant: Variant) {
         BoardPortrait(
             ui = analysing,
             board = { mod -> GomokuBoard(render = sampleRender, modifier = mod) },
-            modeSwitch = { BoardModeSwitch(BoardMode.ANALYSIS, onMode = {}) },
             toolbar = { toolbar(analysing) },
             summary = { SummaryStrip(analysing) },
             cards = {
                 PositionStrip(analysing)
                 AnalysisCard(analysing, onPreview = {})
-                PositionCard(analysing, noFiles, onResign = {}, onDraw = {})
+                PositionCard(analysing, noFiles)
             },
             sheetUp = sheetUp,
             paneTabs = { BoardPaneTabs(log, onSelect = {}, Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) },
@@ -258,7 +273,10 @@ class DesignSystemScreenshotTest(private val variant: Variant) {
             ConsoleLine(outbound = true, text = "BOARD"),
             ConsoleLine(outbound = true, text = "7,7,2"),
             ConsoleLine(outbound = true, text = "DONE"),
-            ConsoleLine(outbound = false, text = "MESSAGE DEPTH 18-24 EV 85 N 12.3M NPS 2.1M TM 5.8s PV h8 i9 g7"),
+            ConsoleLine(outbound = false, text = "MESSAGE Load config from config.toml"),
+            ConsoleLine(outbound = false, text = "MESSAGE Depth 16-21 | Eval 78 | Time 2310ms | H8 I9 G7"),
+            ConsoleLine(outbound = false, text = "MESSAGE Depth 18-24 | Eval 85 | Time 5804ms | H8 I9 G7"),
+            ConsoleLine(outbound = false, text = "MESSAGE Speed 2.1M | Depth 18-24 | Eval 85 | Node 12.3M | Time 5804ms"),
             ConsoleLine(outbound = false, text = "8,9"),
         ),
     )
@@ -272,32 +290,19 @@ class DesignSystemScreenshotTest(private val variant: Variant) {
         onToggle = {},
         onRedo = {},
         onLast = {},
-        onSwapSides = {},
     )
 
     /**
-     * A review and a proof at work (2026-10-31): the bar over the tabs that
+     * A review at work (2026-10-31): the bar over the tabs that
      * took over from the badge on the board.
      */
     @Test
     fun researchBar() = shot("research_bar") {
         ResearchMiniContent(
             ResearchRun(
-                prove = false,
                 title = "게임 리뷰 · 국면 12/41",
                 detail = "최선 J10 · 승률 62% · 깊이 18",
                 stones = stones.take(4),
-                fraction = 0.3f,
-            ),
-            onOpen = {},
-            onStop = {},
-        )
-        ResearchMiniContent(
-            ResearchRun(
-                prove = true,
-                title = "국면 증명 · 해결 3 · 미결 5",
-                detail = "공격 · 후보 2/4 · 깊이 14 · 71% · 12/40초",
-                stones = stones,
                 fraction = 0.3f,
             ),
             onOpen = {},
@@ -318,7 +323,7 @@ class DesignSystemScreenshotTest(private val variant: Variant) {
                 render = BoardRender(
                     stones = stones,
                     review = ReviewFocus(reached = 4, focus = stones[3], best = Move(9, 7)),
-                    provePulse = true,
+                    reviewPulse = true,
                 ),
                 modifier = Modifier.width(396.dp),
             )
@@ -329,7 +334,6 @@ class DesignSystemScreenshotTest(private val variant: Variant) {
     @Test
     fun boardMiniBar() = shot("board_mini") {
         MiniAnalysisContent(analysing, onOpen = {}, onPause = {})
-        toolbar(playing)
         WavyProgress(0f)
         WavyProgress(0.4f)
         WavyProgress(1f)
@@ -353,7 +357,7 @@ class DesignSystemScreenshotTest(private val variant: Variant) {
                 val density = LocalDensity.current
                 CompositionLocalProvider(
                     LocalDensity provides Density(density.density, fontScale),
-                    LocalShellChrome provides ShellChrome(ConnectionState.Thinking, dark, onStartEngine = {}, onToggleTheme = {}),
+                    LocalShellChrome provides ShellChrome(ConnectionState.Thinking, onStartEngine = {}, onSettings = {}),
                     LocalWaveFrames provides false,
                 ) {
                     Surface(Modifier.size(width, height), color = MaterialTheme.colorScheme.background) { content() }
@@ -371,9 +375,8 @@ class DesignSystemScreenshotTest(private val variant: Variant) {
         CompositionLocalProvider(
             LocalShellChrome provides ShellChrome(
                 connection = ConnectionState.Ready,
-                dark = variant.dark,
                 onStartEngine = {},
-                onToggleTheme = {},
+                onSettings = {},
             ),
         ) {
             ZenythTopBar(title = "보드")
@@ -389,9 +392,18 @@ class DesignSystemScreenshotTest(private val variant: Variant) {
         EmptyState(Icons.Filled.Storage, "기보가 없습니다", "파일을 열면 여기에 나옵니다")
     }
 
-    /** The first settings page: the search pill, the pages as icon rows (M3). */
+    /** The first settings page: the pages as tiles, each with its picture. */
     @Test
     fun settingsRoot() = shot("settings_root") { SettingsPageShot(SettingsPage.Root, SettingsUiState(advanced = true)) }
+
+    /** What the picture above has no room for: the last tiles and the rows under them. */
+    @Test
+    fun settingsRootRest() = shot("settings_root_rest") {
+        val prefs = UiPrefs(LocalContext.current.applicationContext)
+        CompositionLocalProvider(LocalUiPrefs provides prefs) {
+            settingsSections(SettingsPage.Root, SettingsUiState(), SettingsActions(), pro = true, prefs = prefs).drop(3).forEach { it.content() }
+        }
+    }
 
     /**
      * M7's far ends, once each rather than per variant: the board screen on a
@@ -407,8 +419,9 @@ class DesignSystemScreenshotTest(private val variant: Variant) {
         shot("m7_settings_general_font200", dark = true, fontScale = 2f, fileTag = null) {
             SettingsPageShot(SettingsPage.General, SettingsUiState())
         }
+        shot("settings_root_font200", fontScale = 2f, fileTag = null) { SettingsPageShot(SettingsPage.Root, SettingsUiState()) }
         shot("m7_whats_new_font200", fontScale = 2f, fileTag = null) {
-            val notes = WhatsNew.parse(java.io.File("src/main/assets/whatsnew/21.txt").readText())
+            val notes = WhatsNew.parse(java.io.File("src/main/assets/whatsnew/${BuildConfig.VERSION_CODE}.txt").readText())
             WhatsNewCard(notes.getValue(AppLanguage.KOREAN), onDismiss = {})
         }
     }
@@ -424,16 +437,82 @@ class DesignSystemScreenshotTest(private val variant: Variant) {
         Button(onClick = {}, enabled = false) { Text("엔진이 꺼져 있음") }
     }
 
-    /** The window shown once after an update: mark, welcome, grouped notes, the fade, the pill. */
+    /** The sheet shown once after an update: the band of ripples, the title, short notes, the two keys. */
     @Test
     fun whatsNew() = shot("whats_new") {
-        val notes = WhatsNew.parse(java.io.File("src/main/assets/whatsnew/21.txt").readText())
+        val notes = WhatsNew.parse(java.io.File("src/main/assets/whatsnew/${BuildConfig.VERSION_CODE}.txt").readText())
         WhatsNewCard(notes.getValue(AppLanguage.KOREAN), onDismiss = {})
     }
 
-    /** 디자인: the round back button, the preview, the theme buttons, check-thumb switches (M3). */
+    /** 디자인 ▸ 테마: the one-line header, the hero, the two tabs, and every group (2027-01-02). */
     @Test
-    fun settingsDesign() = shot("settings_design") { SettingsPageShot(SettingsPage.Design, SettingsUiState()) }
+    fun settingsDesign() = shot("settings_design") { DesignPageShot(0) }
+
+    /** 디자인 ▸ 글자와 움직임, with the four switches of «직접 선택» open. */
+    @Test
+    fun settingsDesignMotion() = shot("settings_design_motion") { DesignPageShot(1) }
+
+    /** The groups below the fold of the two tabs. */
+    @Test
+    fun settingsDesignBelow() {
+        shot("settings_design_colour") { DesignPageShot(0, only = setOf("colour", "icon")) }
+        shot("settings_design_speed") { DesignPageShot(2, only = setOf("motion", "effects")) }
+    }
+
+    /** The same page in a green accent on soft paper, and as «쿠퍼티노» with its tab bar. */
+    @Test
+    fun settingsDesignLooks() {
+        assumeTrue(variant.fontScale == 1f)
+        shot("settings_design_green", accent = Accent(150f, 0.10f, PaletteStyle.VIVID), soft = true) { DesignPageShot(0) }
+        shot("settings_design_cupertino", accent = Accent(240f, 0.10f), cupertino = true) {
+            DesignPageShot(0)
+            ZenythBottomBar(selected = Destination.Play, onSelect = {})
+        }
+    }
+
+    @Composable
+    private fun DesignPageShot(tab: Int, only: Set<String>? = null) {
+        val context = LocalContext.current
+        val prefs = remember {
+            UiPrefs(context.applicationContext).apply {
+                motionMode.set(if (tab == 1) MotionMode.CHOSEN.key else MotionMode.AUTO.key)
+                accentOwn.set(if (tab == 0) Accent(120f, 0.08f).code() else "")
+            }
+        }
+        CompositionLocalProvider(LocalUiPrefs provides prefs) {
+            if (only == null) {
+                DesignHeader({}, {})
+                Box(Modifier.fillMaxWidth().height(198.dp)) { if (tab == 0) ThemeHero() else MotionHero() }
+                DesignTabs(tab, {})
+            }
+            val state = SettingsUiState(settings = AppSettings(darkMode = variant.dark))
+            val sections = if (tab == 0) themeSections(state, SettingsActions(), prefs) else motionSections(prefs) {}
+            sections.forEach { if (only == null || it.key in only) it.content() }
+        }
+    }
+
+    /** 정보, the licences under it, and one licence's text (2027-01-02). */
+    @Test
+    fun settingsAbout() = shot("settings_about") {
+        DesignHeader({}, {}, SettingsPage.About.title)
+        Box(Modifier.fillMaxWidth().height(198.dp)) { AboutHero() }
+        aboutSections(SettingsActions()).forEach { it.content() }
+    }
+
+    @Test
+    fun settingsLicenses() = shot("settings_licenses") {
+        PlainHeader(SettingsPage.Licenses.title) {}
+        LicensesHead()
+        Column { Components.forEach { ComponentRow(it) {} } }
+    }
+
+    @Test
+    fun settingsLicenseText() = shot("settings_license_text") {
+        val part = Components.first { it.name == "LZ4" }
+        PlainHeader(part.name) {}
+        LicenseTextHead(part)
+        Column { licenseParagraphs(java.io.File("src/main/assets/licenses/${part.file}").readText()).forEach { LicenseParagraph(it) } }
+    }
 
     /** 일반: the language as rows with a check on the chosen one (M3). */
     @Test
@@ -457,7 +536,7 @@ class DesignSystemScreenshotTest(private val variant: Variant) {
 
     /** A search finds an app setting a page down, and the desktop's entry of the same name (M3). */
     @Test
-    fun settingsSearch() = shot("settings_search") { SettingsPageShot(SettingsPage.Root, SettingsUiState(query = "스레드")) }
+    fun settingsSearch() = shot("settings_search") { SettingsPageShot(SettingsPage.Search, SettingsUiState(query = "스레드")) }
 
     /** M4's list parts: a scrolling chip row, badges, icon tiles, item cards with their progress. */
     @Test
@@ -489,6 +568,7 @@ class DesignSystemScreenshotTest(private val variant: Variant) {
     @Test
     fun shellNavigation() = shot("shell_nav") {
         ZenythBottomBar(selected = Destination.Board, onSelect = {})
+        ZenythBottomBar(selected = Destination.Library, onSelect = {})
         Row(Modifier.height(360.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
             // A phone on its side: only the selected tab keeps its label.
             ZenythRail(selected = Destination.Research, onSelect = {}, showLabels = false)
@@ -496,18 +576,30 @@ class DesignSystemScreenshotTest(private val variant: Variant) {
         }
     }
 
-    /** The board's title-less header, a list screen's tall one, the full-width tabs (P2). */
+    /** «블러 효과»: what is behind the bar shows through it, out of focus (2027-01-02). */
+    @Test
+    fun frostedBar() = shot("frosted_bar") {
+        val frost = rememberFrost()
+        Box(Modifier.fillMaxWidth().height(160.dp)) {
+            Column(Modifier.frostSource(frost)) {
+                repeat(6) { Text("목록의 글줄 $it · 흑 5수 화월 · 국면 12,480", style = MaterialTheme.typography.titleMedium) }
+            }
+            ZenythBottomBar(Destination.Library, {}, Modifier.align(Alignment.BottomCenter), frost = frost)
+        }
+    }
+
+    /** The board's low header, a list screen's tall one, the full-width tabs (P2). */
     @OptIn(ExperimentalMaterial3Api::class)
     @Test
     fun headers() = shot("headers") {
         CompositionLocalProvider(
-            LocalShellChrome provides ShellChrome(ConnectionState.Ready, variant.dark, onStartEngine = {}, onToggleTheme = {}),
+            LocalShellChrome provides ShellChrome(ConnectionState.Ready, onStartEngine = {}, onSettings = {}),
         ) {
-            ZenythTopBar(title = null, height = 48.dp)
+            ZenythTopBar(title = "보드", height = 48.dp)
             ZenythCollapsingTopBar("설정", TopAppBarDefaults.exitUntilCollapsedScrollBehavior())
         }
         ZenythSegmented(
-            options = listOf(0 to "리뷰·증명", 1 to "오프닝", 2 to "수순", 3 to "랭킹"),
+            options = listOf(0 to "리뷰", 1 to "수순", 2 to "오프닝", 3 to "랭킹"),
             selection = 0,
             onSelect = {},
             fill = true,
@@ -519,43 +611,13 @@ class DesignSystemScreenshotTest(private val variant: Variant) {
     fun analysisCards() = shot("analysis_cards") {
         AnalysisCard(BoardUiState(connection = ConnectionState.Ready), onPreview = {})
         AnalysisCard(analysing, onPreview = {})
-        PositionCard(analysing, noFiles, onResign = {}, onDraw = {})
+        PositionCard(analysing, noFiles)
     }
 
+    /** The rule among the analysis settings, where the game card had it. */
     @Test
-    fun gameCard() = shot("game_card") {
-        GameCard(
-            playing,
-            onComputerSide = {},
-            onMoveTime = {},
-            onStrength = {},
-            onRule = {},
-            onMoveNow = {},
-            onEngineMove = {},
-            onNote = {},
-        )
-    }
-
-    /** The Taraguchi-10 questions in the summary line's place, and the zone and offers on the board. */
-    @Test
-    fun taraguchi10() = shot("taraguchi10") {
-        listOf(T10Step.Swap(3), T10Step.Choice, T10Step.Offer, T10Step.Pick).forEach {
-            T10AskStrip(it, T10State(), onAnswer = {})
-        }
-        if (variant.fontScale == 1f) {
-            GomokuBoard(
-                render = sampleRender.copy(
-                    tags = emptyMap(),
-                    bestMark = null,
-                    zone = 4,
-                    marks = mapOf(
-                        Move(1, 1) to BoardMark("1", BoardMarkColors.Good),
-                        Move(13, 1) to BoardMark("10", BoardMarkColors.Good),
-                    ),
-                ),
-                modifier = Modifier.width(396.dp),
-            )
-        }
+    fun analysisOptions() = shot("analysis_options") {
+        AnalysisOptions(analysing, onAnalysisSec = {}, onMultiPv = {}, onPlayBest = {}, onNote = {}, onRule = {})
     }
 
     /**
@@ -575,9 +637,8 @@ class DesignSystemScreenshotTest(private val variant: Variant) {
         ).forEach { (tag, dark, hue) ->
             shot("theme_$tag", dark = dark, amoled = tag == "amoled", chromeHue = hue, fileTag = null) {
                 CompositionLocalProvider(
-                    LocalShellChrome provides ShellChrome(ConnectionState.Ready, dark, onStartEngine = {}, onToggleTheme = {}),
+                    LocalShellChrome provides ShellChrome(ConnectionState.Ready, onStartEngine = {}, onSettings = {}),
                 ) { ZenythTopBar(title = "보드") }
-                BoardModeSwitch(BoardMode.ANALYSIS, onMode = {})
                 AnalysisCard(analysing, onPreview = {})
                 calmPartsContent()
             }
@@ -608,9 +669,12 @@ class DesignSystemScreenshotTest(private val variant: Variant) {
         val context = LocalContext.current
         val prefs = remember { UiPrefs(context.applicationContext) }
         CompositionLocalProvider(LocalUiPrefs provides prefs) {
-            if (page != SettingsPage.Root) {
-                ZenythCollapsingTopBar(page.title, TopAppBarDefaults.exitUntilCollapsedScrollBehavior(), onBack = {})
-            }
+            ZenythCollapsingTopBar(
+                page.title,
+                TopAppBarDefaults.exitUntilCollapsedScrollBehavior(),
+                onBack = {},
+                onSearch = if (page == SettingsPage.Root) ({}) else null,
+            )
             settingsSections(page, state, SettingsActions(), pro = true, prefs = prefs).forEach { it.content() }
         }
     }
@@ -621,13 +685,16 @@ class DesignSystemScreenshotTest(private val variant: Variant) {
         dark: Boolean = variant.dark,
         amoled: Boolean = false,
         chromeHue: Float? = null,
+        accent: Accent? = null,
+        soft: Boolean = false,
+        cupertino: Boolean = false,
         fontScale: Float = variant.fontScale,
         fileTag: String? = variant.tag,
         content: @Composable () -> Unit,
     ) {
         val file = if (fileTag == null) name else "${name}_$fileTag"
         captureRoboImage("src/test/screenshots/$file.png") {
-            ZenythTheme(darkTheme = dark, amoled = amoled, chromeHue = chromeHue) {
+            ZenythTheme(darkTheme = dark, amoled = amoled, chromeHue = chromeHue, accent = accent, soft = soft, cupertino = cupertino) {
                 val density = LocalDensity.current
                 CompositionLocalProvider(
                     LocalDensity provides Density(density.density, fontScale),
@@ -682,13 +749,6 @@ class DesignSystemScreenshotTest(private val variant: Variant) {
             depth = 18,
             stats = SearchStats(depth = 18, selDepth = 27, evalCp = 120, winRatePct = 71, timeMs = 3_200, nodes = 1_230_000, speed = 384_000),
         ),
-    )
-
-    private val playing = BoardUiState(
-        render = sampleRender.copy(tags = emptyMap(), bestMark = null),
-        moveCount = stones.size,
-        connection = ConnectionState.Ready,
-        mode = BoardMode.GAME,
     )
 
     private val noFiles = GameFileActions(open = {}, save = {}, copyLink = {}, positionString = {}, saveImage = {}, saveShareCard = {})

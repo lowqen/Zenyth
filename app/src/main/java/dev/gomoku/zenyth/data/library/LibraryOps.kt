@@ -193,13 +193,13 @@ class LibraryOps(
         val e = prep.input.entry
         val src = prep.input.source
         if (move && e.id == attachedId) {
-            return@guard OpResult.Failed(tr("붙어 있는 DB 에서는 옮길 수 없습니다. 복사로 나누세요", "The attached DB cannot be split by moving — split by copying", "已连接的数据库不能移出拆分，请用复制拆分"))
+            return@guard OpResult.Failed(tr("붙어 있는 DB 에서는 옮길 수 없습니다. 복사로 나누세요", "The attached DB cannot be split by moving — split by copying", "已连接的数据库不能移出拆分，请用复制拆分", "使用中の DB からは移動で分けられません。コピーで分割してください"))
         }
         val now = resting(prep.input)
         if (!now.sameFile(prep.seen)) return@guard changed()
         val stamp = clock()
         val made = results.map { r -> LibraryEntries.newEntry(r.title, "", r.cover.mode, stamp).copy(cover = r.cover) }
-        val restTitle = tr("${e.title} (남는 것)", "${e.title} (rest)", "${e.title} (剩余)")
+        val restTitle = tr("${e.title} (남는 것)", "${e.title} (rest)", "${e.title} (剩余)", "${e.title} (残り)")
         val restId = LibraryEntries.newId()
         // The rest goes beside the results under a name of its own; it takes the original's
         // name only once the original is in the trash (a name being written cannot be trashed).
@@ -252,7 +252,7 @@ class LibraryOps(
             val bid = LibraryEntries.newId()
             backup = e.copy(
                 id = bid,
-                title = tr("${e.title} (나누기 전)", "${e.title} (before split)", "${e.title} (拆分前)"),
+                title = tr("${e.title} (나누기 전)", "${e.title} (before split)", "${e.title} (拆分前)", "${e.title} (分割前)"),
                 // App storage names files by id: the backup comes back under its own.
                 file = when {
                     src.kind != SourceKind.APP -> e.file
@@ -281,17 +281,17 @@ class LibraryOps(
     private suspend fun resting(input: OpInput): Fingerprint {
         val e = input.entry
         if (input.source.access.value != SourceAccess.GRANTED) {
-            throw Refusal(tr("«${e.title}» 의 폴더를 다시 허용해야 합니다", "«${e.title}»'s folder needs access again", "需要重新授权«${e.title}»所在的文件夹"))
+            throw Refusal(tr("«${e.title}» 의 폴더를 다시 허용해야 합니다", "«${e.title}»'s folder needs access again", "需要重新授权«${e.title}»所在的文件夹", "「${e.title}」のフォルダをもう一度許可する必要があります"))
         }
-        fold(e.id)?.let { throw Refusal(tr("«${e.title}» 을(를) 접어 저장하지 못했습니다: $it", "Could not fold «${e.title}»: $it", "无法合并保存«${e.title}»: $it")) }
+        fold(e.id)?.let { throw Refusal(tr("«${e.title}» 을(를) 접어 저장하지 못했습니다: $it", "Could not fold «${e.title}»: $it", "无法合并保存«${e.title}»: $it", "「${e.title}」をまとめて保存できませんでした: ${it}")) }
         val fp = input.source.fingerprint(e.file)
         if (fp == null || fp.size == 0L) {
-            throw Refusal(tr("«${e.title}» 은(는) 아직 저장된 파일이 없습니다", "«${e.title}» has no saved file yet", "«${e.title}»还没有已保存的文件"))
+            throw Refusal(tr("«${e.title}» 은(는) 아직 저장된 파일이 없습니다", "«${e.title}» has no saved file yet", "«${e.title}»还没有已保存的文件", "「${e.title}」にはまだ保存されたファイルがありません"))
         }
         // A ZDB is unpacked by the engine, which reads its journal too.
         val journal = if (ZdbFiles.isZdb(e.file)) null else input.source.stat(e.file + JOURNAL)
         if (journal != null && journal.size > LibraryRepository.JOURNAL_HEADER) {
-            throw Refusal(tr("«${e.title}» 의 저널에 접히지 않은 변경이 있습니다. 엔진을 켜고 DB 를 붙인 뒤 다시 하세요", "«${e.title}»'s journal holds changes not folded in — start the engine, attach the DB, then try again", "«${e.title}»的日志中有尚未合并的更改，请启动引擎并连接数据库后重试"))
+            throw Refusal(tr("«${e.title}» 의 저널에 접히지 않은 변경이 있습니다. 엔진을 켜고 DB 를 붙인 뒤 다시 하세요", "«${e.title}»'s journal holds changes not folded in — start the engine, attach the DB, then try again", "«${e.title}»的日志中有尚未合并的更改，请启动引擎并连接数据库后重试", "「${e.title}」のジャーナルに未反映の変更があります。エンジンを起動し、DB を使用中にしてからやり直してください"))
         }
         return fp
     }
@@ -367,15 +367,15 @@ class LibraryOps(
     private fun outcome(out: JobOutcome): OpResult<Nothing> = when (out) {
         JobOutcome.Cancelled -> OpResult.Cancelled
         is JobOutcome.Failed -> OpResult.Failed(
-            if (out.outOfMemory) tr("메모리가 모자라 멈췄습니다", "Stopped — not enough memory", "内存不足，已停止") else out.message,
+            if (out.outOfMemory) tr("메모리가 모자라 멈췄습니다", "Stopped — not enough memory", "内存不足，已停止", "メモリが足りず停止しました") else out.message,
         )
-        JobOutcome.Died -> OpResult.Failed(tr("작업 프로세스가 멈췄습니다(메모리 부족일 수 있습니다)", "The job process stopped (possibly out of memory)", "处理进程已停止（可能是内存不足）"))
+        JobOutcome.Died -> OpResult.Failed(tr("작업 프로세스가 멈췄습니다(메모리 부족일 수 있습니다)", "The job process stopped (possibly out of memory)", "处理进程已停止（可能是内存不足）", "作業プロセスが停止しました(メモリ不足の可能性があります)"))
         is JobOutcome.Done -> OpResult.Failed("unexpected ${out.result}")
     }
 
     private fun failed(what: String) = OpResult.Failed(what)
 
-    private fun changed() = OpResult.Failed(tr("미리 본 뒤에 DB 가 바뀌었습니다. 다시 미리 보세요", "A DB changed after the preview — preview again", "预览后数据库已更改，请重新预览"))
+    private fun changed() = OpResult.Failed(tr("미리 본 뒤에 DB 가 바뀌었습니다. 다시 미리 보세요", "A DB changed after the preview — preview again", "预览后数据库已更改，请重新预览", "プレビューの後に DB が変わりました。もう一度プレビューしてください"))
 
     private class Refusal(message: String) : Exception(message)
     private class Abort : Exception()
@@ -386,6 +386,6 @@ class LibraryOps(
         /** The merge's default title (web `defaultMergeTitle`): up to three names joined, else two «외 n». */
         fun defaultMergeTitle(titles: List<String>): String =
             if (titles.size <= 3) titles.joinToString(" + ")
-            else tr("${titles.take(2).joinToString(" + ")} 외 ${titles.size - 2}", "${titles.take(2).joinToString(" + ")} and ${titles.size - 2} more", "${titles.take(2).joinToString(" + ")} 等 ${titles.size - 2} 个")
+            else tr("${titles.take(2).joinToString(" + ")} 외 ${titles.size - 2}", "${titles.take(2).joinToString(" + ")} and ${titles.size - 2} more", "${titles.take(2).joinToString(" + ")} 等 ${titles.size - 2} 个", "${titles.take(2).joinToString(" + ")} ほか ${titles.size - 2}")
     }
 }

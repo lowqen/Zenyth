@@ -5,11 +5,6 @@ import android.os.Looper
 import androidx.lifecycle.viewModelScope
 import dev.gomoku.zenyth.PerfBaseline
 import dev.gomoku.zenyth.core.model.AppSettings
-import dev.gomoku.zenyth.core.model.BoardMode
-import dev.gomoku.zenyth.core.model.ClockSide
-import dev.gomoku.zenyth.core.model.ComputerSide
-import dev.gomoku.zenyth.core.model.GameClock
-import dev.gomoku.zenyth.core.model.GameState
 import dev.gomoku.zenyth.core.model.Move
 import dev.gomoku.zenyth.domain.engine.CoordMapper
 import dev.gomoku.zenyth.domain.engine.EngineStreams
@@ -30,10 +25,9 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
-import java.time.Duration
 
 /**
- * What one engine line and one clock tick cost the board's view model: how
+ * What one engine line costs the board's view model: how
  * often `uiState` changes and what building it allocates on the main thread.
  * Phase 3's before and after (docs/engineering-notes.md §3). See [PerfBaseline].
  *
@@ -73,7 +67,7 @@ class BoardPipelineBaselineTest {
     private fun idle() = shadowOf(Looper.getMainLooper()).idle()
 
     @Test
-    fun `board view model per engine line and per clock tick`() {
+    fun `board view model per engine line`() {
         assumeTrue(PerfBaseline.enabled)
         // Main.immediate, as viewModelScope: the floor below must take the same hops.
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -110,32 +104,7 @@ class BoardPipelineBaselineTest {
         rig.vm.onStopAnalyze()
         idle()
 
-        // ---- a game on the clock ----------------------------------------
-        rig.game.modeFlow.value = BoardMode.GAME
-        rig.game.stateFlow.value = GameState(
-            computerSide = ComputerSide.WHITE,
-            clock = GameClock(limited = true, turnLimitMs = 60_000, matchLimitMs = 600_000).start(ClockSide.HUMAN),
-        )
-        idle()
-        fun tick() {
-            rig.game.stateFlow.value = rig.game.stateFlow.value.let { it.copy(clock = it.clock.tick(250)) }
-            idle()
-        }
-        repeat(TICKS) { tick() }
-        emissions = 0
-        val bytes1 = PerfBaseline.allocatedBytes()
-        repeat(TICKS) { tick() }
-        val clockBytes = PerfBaseline.allocatedBytes() - bytes1
-        val clockEmissions = emissions
-        PerfBaseline.profiled("pipeline_clock") { repeat(PROFILED_TICKS) { tick() } }
-
-        // The same ticks with nobody watching `uiState`: its upstream stops
-        // (WhileSubscribed), so this is what a tick costs outside the pipeline.
         subscriber.cancel()
-        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(6))
-        val bytes3 = PerfBaseline.allocatedBytes()
-        repeat(TICKS) { tick() }
-        val unwatchedBytes = PerfBaseline.allocatedBytes() - bytes3
 
         // ---- the floor: the same plumbing with nothing in it -----------------
         // A 22-way combine into a 5-way combine into stateIn, as `panel` and
@@ -167,10 +136,6 @@ class BoardPipelineBaselineTest {
                 "  uiState emissions: $analysisEmissions (${"%.2f".format(analysisEmissions.toDouble() / responses.size)} per line)",
                 "  allocated: ${analysisBytes / responses.size} B/line, ${if (analysisEmissions > 0) analysisBytes / analysisEmissions else 0} B/emission",
                 "  time: ${"%.1f".format(analysisNanos / 1e3 / responses.size)} µs/line",
-                "clock: $TICKS ticks of 250 ms in the game tab",
-                "  uiState emissions: $clockEmissions",
-                "  allocated: ${clockBytes / TICKS} B/tick",
-                "  with no uiState subscriber: ${unwatchedBytes / TICKS} B/tick",
                 "floor: the same combine/stateIn plumbing computing nothing, $TICKS ticks",
                 "  emissions: $floorEmissions, allocated: ${floorBytes / TICKS} B/tick",
             ),
@@ -183,7 +148,6 @@ class BoardPipelineBaselineTest {
         const val TICKS = 200
 
         /** Enough allocation for a few hundred TLAB refills to sample. */
-        const val PROFILED_TICKS = 20_000
         const val PROFILED_SEARCHES = 5
     }
 }

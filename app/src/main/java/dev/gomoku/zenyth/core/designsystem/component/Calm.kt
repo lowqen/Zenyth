@@ -1,6 +1,12 @@
 package dev.gomoku.zenyth.core.designsystem.component
 
 import dev.gomoku.zenyth.core.designsystem.theme.RowTitleStyle
+import dev.gomoku.zenyth.core.designsystem.theme.LocalLook
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -179,7 +185,7 @@ fun Disclosure(
             )
             Icon(
                 Icons.Filled.ChevronRight,
-                contentDescription = if (open) tr("접기", "Collapse", "收起") else tr("펼치기", "Expand", "展开"),
+                contentDescription = if (open) tr("접기", "Collapse", "收起", "閉じる") else tr("펼치기", "Expand", "展开", "開く"),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(start = 4.dp).rotate(turn),
             )
@@ -302,8 +308,8 @@ fun DurationField(
         modifier = modifier.width(132.dp),
         enabled = enabled,
         singleLine = true,
-        label = { Text(tr("직접", "Custom", "自定义")) },
-        placeholder = { Text(if (spec.unit == Duration.Unit.S) tr("초", "sec", "秒") else "ms") },
+        label = { Text(tr("직접", "Custom", "自定义", "自分で入力")) },
+        placeholder = { Text(if (spec.unit == Duration.Unit.S) tr("초", "sec", "秒", "秒") else "ms") },
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text, imeAction = ImeAction.Done),
         keyboardActions = KeyboardActions(onDone = { commit() }),
         textStyle = MaterialTheme.typography.bodyMedium,
@@ -361,7 +367,7 @@ internal fun CardFace(
     content: @Composable () -> Unit,
 ) {
     Surface(
-        modifier = modifier,
+        modifier = Modifier.appear().then(modifier),
         shape = shape,
         color = cardColor(),
         contentColor = MaterialTheme.colorScheme.onSurface,
@@ -396,8 +402,11 @@ fun ConnectedGroup(
 ) {
     val rows = ConnectedGroupScope().apply(content).rows
     val outer = MaterialTheme.shapes.large.topStart
-    val inner = androidx.compose.foundation.shape.CornerSize(4.dp)
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+    // «Cupertino»: one face with hairlines, as an iOS grouped list.
+    val joined = LocalLook.current.cupertino
+    val hair = MaterialTheme.colorScheme.outlineVariant
+    val inner = androidx.compose.foundation.shape.CornerSize(if (joined) 0.dp else 4.dp)
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(if (joined) 0.dp else 3.dp)) {
         if (title != null) {
             // Mornye's section headers: the accent, a little weight, set on the
             // rows' own text line rather than the card's edge (M2).
@@ -421,6 +430,12 @@ fun ConnectedGroup(
                 shape = shape,
                 modifier = Modifier
                     .fillMaxWidth()
+                    .then(
+                        if (!joined || i == 0) Modifier else Modifier.drawWithContent {
+                            drawContent()
+                            drawLine(hair, Offset(20.dp.toPx(), 0f), Offset(size.width, 0f), 1f)
+                        },
+                    )
                     .then(
                         when {
                             onClick == null -> Modifier
@@ -469,6 +484,10 @@ class ConnectedGroupScope internal constructor() {
  */
 @Composable
 fun ZenythSwitch(checked: Boolean, onCheckedChange: ((Boolean) -> Unit)?, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    if (LocalLook.current.cupertino) {
+        CupertinoSwitch(checked, onCheckedChange, modifier, enabled)
+        return
+    }
     androidx.compose.material3.Switch(
         checked = checked,
         onCheckedChange = onCheckedChange,
@@ -480,4 +499,30 @@ fun ZenythSwitch(checked: Boolean, onCheckedChange: ((Boolean) -> Unit)?, modifi
             null
         },
     )
+}
+
+/** iOS's switch: a wide track and a white thumb that slides across it. */
+@Composable
+private fun CupertinoSwitch(checked: Boolean, onChange: ((Boolean) -> Unit)?, modifier: Modifier, enabled: Boolean) {
+    val scheme = MaterialTheme.colorScheme
+    val at by animateFloatAsState(if (checked) 1f else 0f, ChromeMotion.spatial(tween(MOTION_QUICK)), label = "switchThumb")
+    val track by animateColorAsState(if (checked) scheme.primary else scheme.outlineVariant, tween(MOTION_QUICK), label = "switchTrack")
+    Box(
+        modifier
+            .then(if (onChange == null) Modifier else Modifier.toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = onChange))
+            .padding(vertical = 8.dp)
+            .size(width = 51.dp, height = 31.dp)
+            .graphicsLayer { alpha = if (enabled) 1f else 0.4f }
+            .clip(CircleShape)
+            .background(track)
+            .padding(2.dp),
+    ) {
+        Box(
+            Modifier
+                .size(27.dp)
+                .graphicsLayer { translationX = at * 20.dp.toPx() }
+                .clip(CircleShape)
+                .background(Color.White),
+        )
+    }
 }

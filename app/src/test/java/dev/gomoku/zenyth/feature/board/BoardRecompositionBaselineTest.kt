@@ -14,12 +14,7 @@ import dev.gomoku.zenyth.core.designsystem.component.LocalWaveFrames
 import dev.gomoku.zenyth.core.designsystem.component.ShellChrome
 import dev.gomoku.zenyth.core.designsystem.theme.ZenythTheme
 import dev.gomoku.zenyth.core.model.AppSettings
-import dev.gomoku.zenyth.core.model.BoardMode
-import dev.gomoku.zenyth.core.model.ClockSide
-import dev.gomoku.zenyth.core.model.ComputerSide
 import dev.gomoku.zenyth.core.model.ConnectionState
-import dev.gomoku.zenyth.core.model.GameClock
-import dev.gomoku.zenyth.core.model.GameState
 import dev.gomoku.zenyth.core.model.Move
 import dev.gomoku.zenyth.domain.engine.CoordMapper
 import dev.gomoku.zenyth.domain.engine.EngineStreams
@@ -37,7 +32,7 @@ import org.robolectric.annotation.Config
 
 /**
  * Which composables run, and how often, while an analysis streams into the
- * board screen and while a game's clock ticks — Phase 4's before and after
+ * board screen — Phase 4's before and after
  * (docs/engineering-notes.md §3). See [PerfBaseline].
  *
  * Counted with the runtime's own trace hook ([Composer.setTracer]): the
@@ -81,7 +76,7 @@ class BoardRecompositionBaselineTest {
 
     @OptIn(InternalComposeTracingApi::class)
     @Test
-    fun `board screen recompositions per analysis frame and per clock tick`() {
+    fun `board screen recompositions per analysis frame`() {
         assumeTrue(PerfBaseline.enabled)
         val rig = boardRig(AppSettings(multiPv = 3), io = Dispatchers.Unconfined)
         runBlocking { rig.game.replaceLine(stones) }
@@ -89,7 +84,7 @@ class BoardRecompositionBaselineTest {
             ZenythTheme(darkTheme = false) {
                 CompositionLocalProvider(
                     LocalWaveFrames provides false,
-                    LocalShellChrome provides ShellChrome(ConnectionState.Ready, false, onStartEngine = {}, onToggleTheme = {}),
+                    LocalShellChrome provides ShellChrome(ConnectionState.Ready, onStartEngine = {}, onSettings = {}),
                 ) {
                     BoardScreen(viewModel = rig.vm)
                 }
@@ -126,20 +121,6 @@ class BoardRecompositionBaselineTest {
             counter.on = false
             rig.vm.onStopAnalyze()
             frame()
-
-            // ---- the game tab, its clock ticking ---------------------------
-            rig.game.modeFlow.value = BoardMode.GAME
-            rig.game.stateFlow.value = GameState(
-                computerSide = ComputerSide.WHITE,
-                clock = GameClock(limited = true, turnLimitMs = 60_000, matchLimitMs = 600_000).start(ClockSide.HUMAN),
-            )
-            repeat(3) { frame() }
-            counter.on = true
-            repeat(FRAMES) {
-                rig.game.stateFlow.value = rig.game.stateFlow.value.let { it.copy(clock = it.clock.tick(250)) }
-                frame()
-            }
-            report += section("game clock, $FRAMES ticks (one a frame)", counter.take(), FRAMES)
         } finally {
             counter.on = false
             Composer.setTracer(null)

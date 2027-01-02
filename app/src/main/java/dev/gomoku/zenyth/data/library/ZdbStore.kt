@@ -2,10 +2,7 @@ package dev.gomoku.zenyth.data.library
 
 import android.app.ActivityManager
 import android.content.Context
-import android.os.Handler
-import android.os.Looper
 import android.util.Log
-import android.widget.Toast
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.gomoku.zenyth.core.i18n.tr
 import dev.gomoku.zenyth.data.engine.LocalEngineInstaller
@@ -17,10 +14,13 @@ import dev.gomoku.zenyth.domain.library.ZdbFiles
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.job
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -50,7 +50,8 @@ class Unpacked(private val dir: File, val name: String) : AutoCloseable {
  *   it. The engine converts a copy, writes that back out as a yixindb, and only
  *   when every record is the original's — and the original has not moved
  *   meanwhile — does the new file take its place. Anything else leaves the entry
- *   as it was, and that file is not tried again ([refused], kept on disk: a
+ *   as it was. A file whose records differ is not tried again, one whose try
+ *   never ended is given three ([refused], kept on disk: a
  *   conversion that takes the app down must not do so at every start).
  * - [unpack] is the way out: counting, merging, splitting, exporting and copying
  *   to a folder all read a yixindb.
@@ -64,10 +65,15 @@ class ZdbStore(
     /** Bytes another process may take now. */
     private val freeMemory: () -> Long,
     private val clock: () -> Long = System::currentTimeMillis,
-    /** A conversion of this many records begins — it can hold the engine's start up for a minute. */
-    private val onStart: (title: String, records: Long) -> Unit = { _, _ -> },
+    /** Told of each step: a conversion can hold the engine's start up for a minute. */
+    private val activity: DbActivity = DbActivity(),
 ) {
-    @Inject constructor(@ApplicationContext context: Context, sources: LibrarySources, installer: LocalEngineInstaller) : this(
+    @Inject constructor(
+        @ApplicationContext context: Context,
+        sources: LibrarySources,
+        installer: LocalEngineInstaller,
+        activity: DbActivity,
+    ) : this(
         sources.app,
         EngineZdbRunner(installer),
         {
@@ -75,18 +81,7 @@ class ZdbStore(
             context.getSystemService(ActivityManager::class.java)?.getMemoryInfo(info)
             info.availMem - info.threshold
         },
-        onStart = { title, records ->
-            // A toast: this runs from the library or from the engine's start, on whatever screen is up.
-            if (records >= NOTED_RECORDS) {
-                Handler(Looper.getMainLooper()).post {
-                    Toast.makeText(
-                        context,
-                        tr("«$title» 을(를) 작고 빨리 열리는 새 형식으로 옮깁니다. 한 번만 하며 1분쯤 걸릴 수 있습니다", "Moving «$title» to a smaller, faster format — once only, and it may take a minute", "正在将«$title»转换为更小、打开更快的新格式，仅需一次，可能需要一分钟左右"),
-                        Toast.LENGTH_LONG,
-                    ).show()
-                }
-            }
-        },
+        activity = activity,
     )
 
     private val lock = Mutex()
@@ -129,24 +124,43 @@ class ZdbStore(
         val key = "${entry.file}:$size:${main.lastModified()}"
         if (key in refused()) return null
         val records = ZdbFiles.recordCount(main) ?: return null
-        if (records * BYTES_PER_RECORD + BASE_BYTES > freeMemory()) return null
+        val packed = ZdbFiles.isPacked(main)
+        val repack = !packed && size > REPACK_BYTES
+        // The converter holds the file (packed: a third at most) and 22 bytes a record over its base.
+        val input = if (repack) size / 3 else size
+        if (input + records * BYTES_PER_RECORD + BASE_BYTES > freeMemory()) return null
         if (app.dir.usableSpace < size * 3 + SPARE_BYTES) return null
 
-        refuse(key) // struck out again below unless the process dies on the way
+        tried(key) // struck out again below unless the app dies on the way
         val work = workDir()
         val before = fingerprint(main)
         val timeout = timeoutFor(records)
         val job = currentCoroutineContext().job
         try {
-            onStart(entry.title, records)
+            activity.at(entry.title, DbStep.CONVERT, records)
             val zdb = File(work, "work.zdb")
-            main.copyTo(zdb)
+            if (repack) ZdbFiles.pack(main, zdb) { !job.isActive } else main.copyTo(zdb)
             runner.run(work, zdb.name, listOf("INFO USEDATABASE 1", "YXCOMPACTDATABASE"), timeout)
             if (!ZdbFiles.hasMagic(zdb)) throw IOException("no ZDB came out")
             File(work, "work.zdb.yixindb").delete()
+            activity.at(entry.title, DbStep.VERIFY, records)
             val back = File(work, "back.db")
-            runner.run(work, zdb.name, listOf("INFO USEDATABASE 1", "YXEXPORTDATABASE\n${back.name}"), timeout)
-            if (!ZdbFiles.sameRecords(main, back) { !job.isActive }) throw IOException("the records differ")
+            val same = coroutineScope {
+                // The original's sum is taken beside the export, which is the longest step.
+                // Caught inside: cut short, its failure would otherwise be the whole scope's.
+                val original = async { runCatching { ZdbFiles.digest(main) { !isActive } }.getOrNull() }
+                runner.run(work, zdb.name, listOf("INFO USEDATABASE 1", "YXEXPORTDATABASE\n${back.name}"), timeout)
+                if (ZdbFiles.sameBytes(main, back)) {
+                    original.cancel()
+                    true
+                } else {
+                    original.await().let { it != null && it == ZdbFiles.digest(back) { !isActive } }
+                }
+            }
+            if (!same) {
+                refuse(key) // it will differ the next time too
+                throw IOException("the records differ")
+            }
 
             val moved = withContext(NonCancellable) {
                 ManifestLocks.with(app.id) {
@@ -174,8 +188,27 @@ class ZdbStore(
             unrefuse(key)
             throw e
         } finally {
+            activity.idle()
             work.deleteRecursively()
         }
+    }
+
+    /**
+     * Is there room for the engine to hold [f]? A yixindb of 8 M positions takes
+     * 0.8 GB, and a phone that has not got it kills the app instead of saying so.
+     * Small ones always pass: the free figure is a snapshot, not worth a refusal.
+     * [extra]: what else the engine is about to take (its table, at a start).
+     */
+    fun hasRoomFor(f: File, extra: Long = 0): Boolean {
+        val need = ZdbFiles.engineBytes(f) ?: return true
+        return need < ALWAYS_FITS || need + extra < freeMemory()
+    }
+
+    /** Would [entry] be converted before the engine opens it? */
+    suspend fun isPending(entry: LibraryEntry): Boolean = withContext(Dispatchers.IO) {
+        val main = app.fileOf(entry.file)
+        !ZdbFiles.isZdb(entry.file) && main.length() > 0 && !unfolded(main) &&
+            "${entry.file}:${main.length()}:${main.lastModified()}" !in refused()
     }
 
     /**
@@ -187,6 +220,10 @@ class ZdbStore(
         return withContext(Dispatchers.IO) {
             val main = app.fileOf(name)
             if (!main.isFile) return@withContext null
+            val records = ZdbFiles.zdbRecordCount(main) ?: 0
+            if (records * EXPORT_BYTES_PER_RECORD + BASE_BYTES > freeMemory()) {
+                throw IOException(tr("메모리가 모자랍니다. 다른 앱을 닫고 다시 해 보세요", "Not enough memory — close other apps and try again", "内存不足，请关闭其他应用后重试", "メモリが足りません。ほかのアプリを閉じてもう一度お試しください"))
+            }
             val work = lock.withLock { workDir() }
             try {
                 val copy = File(work, "work.zdb")
@@ -220,21 +257,35 @@ class ZdbStore(
         return File(workRoot, LibraryEntries.newId()).also { if (!it.mkdirs()) throw IOException("mkdir $it") }
     }
 
-    private fun refused(): List<String> = refusedFile.takeIf { it.isFile }?.readLines().orEmpty()
-    private fun refuse(key: String) = refusedFile.writeText((refused() + key).takeLast(100).joinToString("\n"))
-    private fun unrefuse(key: String) = refusedFile.writeText((refused() - key).joinToString("\n"))
+    // One line a try. An app closed halfway leaves its line, so a file is given up only after
+    // MAX_TRIES — one interrupted run used to leave a large DB in the format that needs six times
+    // the memory for good.
+    private fun lines(): List<String> = refusedFile.takeIf { it.isFile }?.readLines().orEmpty().filter { it.isNotEmpty() }
+    private fun refused(): Set<String> = lines().groupingBy { it }.eachCount().filterValues { it >= MAX_TRIES }.keys
+    private fun tried(key: String) = refusedFile.writeText((lines() + key).takeLast(100).joinToString("\n"))
+    private fun refuse(key: String) = refusedFile.writeText((lines() - key + List(MAX_TRIES) { key }).takeLast(100).joinToString("\n"))
+    private fun unrefuse(key: String) = refusedFile.writeText(lines().filter { it != key }.joinToString("\n"))
 
     companion object {
         private const val TAG = "ZdbStore"
         private const val WORK = ".zdb-work"
-        private const val REFUSED = ".zdb-refused"
+        private const val REFUSED = ".zdb-tries"
         private const val JOURNAL = ".journal"
         private const val OUT = "out${LibraryFileNames.DB_EXT}"
 
-        /** The converter's peak: 126 MB for 1.93 M positions on a PC (2026-12-31). */
-        private const val BYTES_PER_RECORD = 70L
+        private const val MAX_TRIES = 3
+
+        /**
+         * The converter's peak over the file it holds: 584 MB for 8 M positions in 411 MB, 1,441 MB
+         * for 20 M in 1,035 MB, ~280 MB for 8.17 M in 79 MB on the phone. An export: 237 · 423 MB.
+         */
+        private const val BYTES_PER_RECORD = 22L
+        private const val EXPORT_BYTES_PER_RECORD = 28L
         private const val BASE_BYTES = 40L shl 20
-        private const val NOTED_RECORDS = 300_000L
+
+        /** An uncompressed file over this is packed before the converter reads it. */
+        private const val REPACK_BYTES = 48L shl 20
+        private const val ALWAYS_FITS = 200_000_000L
         private const val SPARE_BYTES = 32L shl 20
 
         /** 1 minute plus 1 s per 20,000 records — a PC does 700,000 a second. */

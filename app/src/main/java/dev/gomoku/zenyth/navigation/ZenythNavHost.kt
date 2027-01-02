@@ -1,5 +1,7 @@
 package dev.gomoku.zenyth.navigation
 
+import androidx.compose.runtime.SideEffect
+import dev.gomoku.zenyth.core.designsystem.component.Arriving
 import dev.gomoku.zenyth.feature.board.MiniAnalysisBar
 import dev.gomoku.zenyth.feature.board.ResearchMiniBar
 import dev.gomoku.zenyth.feature.board.BoardViewModel
@@ -7,12 +9,28 @@ import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.navArgument
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.Dp
+import dev.gomoku.zenyth.core.designsystem.component.HeroStage
+import dev.gomoku.zenyth.core.designsystem.component.LocalBarInset
+import dev.gomoku.zenyth.core.designsystem.component.LocalHeroStage
+import dev.gomoku.zenyth.core.designsystem.component.LocalUiPrefs
+import dev.gomoku.zenyth.core.designsystem.component.frostSource
+import dev.gomoku.zenyth.core.designsystem.component.rememberFrost
+import dev.gomoku.zenyth.core.designsystem.theme.LocalLook
+import dev.gomoku.zenyth.core.designsystem.theme.LocalMotionPlan
+import dev.gomoku.zenyth.core.designsystem.theme.LocalReducedMotion
+import dev.gomoku.zenyth.core.designsystem.theme.effectBlur
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.background
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -27,11 +45,13 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -49,19 +69,16 @@ import androidx.navigation.compose.rememberNavController
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.gomoku.zenyth.core.common.IncomingLinks
 import dev.gomoku.zenyth.core.designsystem.component.LocalShellChrome
-import dev.gomoku.zenyth.core.designsystem.component.LocalUiPrefs
 import dev.gomoku.zenyth.core.designsystem.component.LocalSnackbarHostState
 import dev.gomoku.zenyth.core.designsystem.component.RailLayoutMin
 import dev.gomoku.zenyth.core.designsystem.component.ShellChrome
-import dev.gomoku.zenyth.core.designsystem.theme.MOTION_QUICK
-import dev.gomoku.zenyth.core.designsystem.theme.themeFollowsSystem
 import dev.gomoku.zenyth.core.model.ConnectionState
 import dev.gomoku.zenyth.core.model.EngineTarget
 import dev.gomoku.zenyth.data.prefs.EndpointStore
 import dev.gomoku.zenyth.data.prefs.UiPrefs
 import dev.gomoku.zenyth.domain.repository.EngineRepository
+import dev.gomoku.zenyth.feature.library.DbActivityBar
 import dev.gomoku.zenyth.domain.repository.GameRepository
-import dev.gomoku.zenyth.domain.repository.SettingsRepository
 import dev.gomoku.zenyth.feature.board.BoardScreen
 import dev.gomoku.zenyth.feature.connection.ConnectionViewModel
 import dev.gomoku.zenyth.feature.database.DatabaseScreen
@@ -73,17 +90,14 @@ import dev.gomoku.zenyth.feature.play.PlayScreen
 import dev.gomoku.zenyth.feature.settings.SettingsScreen
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 /**
- * The shell's own state: the engine for the top-bar chip and the tab dot, and
- * the theme switch.
+ * The shell's own state: the engine for the top-bar chip, and what another
+ * screen or a link wants shown.
  *
  * **The engine starts with the app** (Zenyth Web's auto boot). It used to wait
  * for a tap on the engine tab, so the first thing a new user met was a board
@@ -96,7 +110,6 @@ class ShellViewModel @Inject constructor(
     private val engine: EngineRepository,
     private val links: IncomingLinks,
     private val endpoints: EndpointStore,
-    private val settings: SettingsRepository,
     private val ui: UiPrefs,
     game: GameRepository,
 ) : ViewModel() {
@@ -106,24 +119,14 @@ class ShellViewModel @Inject constructor(
     /** A curriculum link waiting: the shell moves to the joseki tab, which opens it. */
     val lessonLink = links.lesson
 
-    private val _playing = MutableStateFlow(false)
+    private val _boardLines = MutableStateFlow(0)
 
-    /** «봇과 대국» is open in the board tab's place. */
-    val playing: StateFlow<Boolean> = _playing.asStateFlow()
+    /** Counts the lines put on the board from elsewhere: the board wants to be seen. */
+    val boardLines: StateFlow<Int> = _boardLines.asStateFlow()
 
-    val reviewLink = links.review
+    val researchLink = links.research
 
-    fun reviewOpened() {
-        links.consumeReview()
-        _playing.value = false
-    }
-
-    fun openPlay(open: Boolean) {
-        _playing.value = open
-    }
-
-    val dark: StateFlow<Boolean> = settings.settings.map { it.darkMode }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, settings.settings.value.darkMode)
+    fun researchOpened() = links.consumeResearch()
 
     init {
         // A line put on the board from elsewhere — a link, a joseki, a review — wants the
@@ -131,7 +134,7 @@ class ShellViewModel @Inject constructor(
         viewModelScope.launch {
             var shown = game.position.value.moves
             game.position.collect { now ->
-                if (now.moves != shown && now.moves.dropLast(1) != shown) _playing.value = false
+                if (now.moves != shown && now.moves.dropLast(1) != shown) _boardLines.value++
                 shown = now.moves
             }
         }
@@ -156,12 +159,9 @@ class ShellViewModel @Inject constructor(
 
     /** The board sheet on «로그» — where the old engine tab's route lands (L5-5). */
     fun showEngineLog() = ui.boardLogPane.set(true)
-
-    fun toggleTheme() {
-        viewModelScope.launch { settings.set("darkMode", if (dark.value) "0" else "1") }
-    }
 }
 
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun ZenythRoot() {
     val navController = rememberNavController()
@@ -171,30 +171,16 @@ fun ZenythRoot() {
     val shell: ShellViewModel = hiltViewModel()
     val connection by shell.state.collectAsStateWithLifecycle()
     val thermalThreads by shell.thermalThreads.collectAsStateWithLifecycle()
-    val dark by shell.dark.collectAsStateWithLifecycle()
     val lessonLink by shell.lessonLink.collectAsStateWithLifecycle()
-    val playing by shell.playing.collectAsStateWithLifecycle()
-    LaunchedEffect(lessonLink) {
-        if (lessonLink != null && currentRoute?.route != Destination.Joseki.route) {
-            navController.navigate(Destination.Joseki.route) {
-                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                launchSingleTop = true
-                restoreState = true
-            }
-        }
-    }
-    // What is on screen, which is not settings.txt line 27 when the theme
-    // follows the phone. The switch picks the opposite of it, and picking is a
-    // choice: it leaves «기기 설정».
-    val shownDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    val prefs = LocalUiPrefs.current
+    val boardLines by shell.boardLines.collectAsStateWithLifecycle()
     val chrome = ShellChrome(
         connection = connection,
-        dark = shownDark,
         onStartEngine = shell::start,
-        onToggleTheme = {
-            prefs?.themeFollowsSystem?.set(false)
-            if (dark == shownDark) shell.toggleTheme()
+        // Settings themselves have no way further in.
+        onSettings = if (currentRoute?.route == Routes.SETTINGS) {
+            null
+        } else {
+            { navController.navigate(Routes.SETTINGS) { launchSingleTop = true } }
         },
         thermalThreads = thermalThreads,
     )
@@ -203,6 +189,9 @@ fun ZenythRoot() {
         currentRoute?.hierarchy?.any { it.route == dest.route } == true
     }
     val onSelect: (Destination) -> Unit = { dest ->
+        // Settings lie over a tab; left there, they would be saved as part of it
+        // and come back with it.
+        if (navController.currentDestination?.route == Routes.SETTINGS) navController.popBackStack()
         navController.navigate(dest.route) {
             popUpTo(navController.graph.findStartDestination().id) {
                 saveState = true
@@ -211,21 +200,44 @@ fun ZenythRoot() {
             restoreState = true
         }
     }
-    val reviewLink by shell.reviewLink.collectAsStateWithLifecycle()
-    LaunchedEffect(reviewLink) {
-        if (reviewLink) {
-            shell.reviewOpened()
-            onSelect(Destination.Research)
-        }
+    LaunchedEffect(lessonLink) {
+        if (lessonLink != null && selected != Destination.Joseki) onSelect(Destination.Joseki)
     }
-    // To the board itself, not to a bot game open in its place.
-    val onBoard: () -> Unit = {
-        shell.openPlay(false)
-        onSelect(Destination.Board)
+    val researchLink by shell.researchLink.collectAsStateWithLifecycle()
+    // A link opened over a bot game shows the board it changed. Before the
+    // research effect: a bot game sent to review changes the board too, and
+    // belongs on the research tab.
+    var seenLines by rememberSaveable { mutableIntStateOf(0) }
+    LaunchedEffect(boardLines) {
+        val fresh = boardLines > seenLines
+        seenLines = boardLines
+        if (fresh && selected == Destination.Play && researchLink == null) onSelect(Destination.Board)
     }
+    LaunchedEffect(researchLink) {
+        if (researchLink != null) onSelect(Destination.Research)
+    }
+    val onBoard: () -> Unit = { onSelect(Destination.Board) }
     // The same five tabs in either mode (L5-5): expert mode guards dangerous
     // writes now, not whole screens — the DB editor is the library's, for all.
     val destinations = Destination.entries
+    val look = LocalLook.current
+    val plan = LocalMotionPlan.current
+    val reduced = LocalReducedMotion.current
+    val motion = remember(look, plan, reduced) {
+        ScreenMotion(tabs = plan.tabs && !reduced, pages = plan.pages && !reduced, cupertino = look.cupertino)
+    }
+    val blur = LocalUiPrefs.current?.effectBlur?.state?.collectAsStateWithLifecycle()?.value == true
+    val frost = rememberFrost()
+    // The tab on the screen, for the next one to know which side it comes from; -1 before the first.
+    val lastTab = remember { intArrayOf(-1) }
+    val tabPage: @Composable (Destination, @Composable () -> Unit) -> Unit = { tab, content ->
+        val side = remember {
+            val from = lastTab[0]
+            if (from < 0 || from == tab.ordinal || !plan.tabs) null else if (tab.ordinal > from) 1 else -1
+        }
+        SideEffect { lastTab[0] = tab.ordinal }
+        Arriving(side, Modifier.fillMaxSize(), content)
+    }
 
     CompositionLocalProvider(
         LocalSnackbarHostState provides snackbarHostState,
@@ -266,11 +278,22 @@ fun ZenythRoot() {
                     bottomBar = {
                         // Always there (user request, 2026-10-29: the bar folding away
                         // on scroll was unwanted).
-                        Column {
-                            // A review or a proof at work (2026-10-31): on every tab
+                        // The board and a bot game lay themselves out to the edge; the rest are lists.
+                        val list = selected != Destination.Board && selected != Destination.Play
+                        val page = MaterialTheme.colorScheme.surface
+                        Column(
+                            when {
+                                rail || !list -> Modifier
+                                // The list runs on under a frosted bar, and pales toward the screen's edge.
+                                blur -> Modifier.background(Brush.verticalGradient(listOf(page.copy(alpha = 0f), page.copy(alpha = 0.85f))))
+                                else -> Modifier.fadeAbove(page)
+                            },
+                        ) {
+                            // A review at work (2026-10-31): on every tab
                             // but research, where its own card is — the board
                             // included, and beside the rail too, since the bar is
                             // now the only place its progress and ⏹ are.
+                            DbActivityBar(if (rail) Modifier.navigationBarsPadding() else Modifier)
                             if (selected != Destination.Research) {
                                 ResearchBar(
                                     navController,
@@ -283,34 +306,36 @@ fun ZenythRoot() {
                                 if (selected != Destination.Board) {
                                     BoardMiniBar(navController, onOpen = onBoard)
                                 }
-                                ZenythBottomBar(selected = selected, onSelect = onSelect, destinations = destinations)
+                                ZenythBottomBar(selected = selected, onSelect = onSelect, destinations = destinations, frost = frost.takeIf { blur && list })
                             }
                         }
                     },
                 ) { padding ->
+                    // Frosted, the lists run to the screen's edge and pad their own ends
+                    // ([aboveBar]); everything else still ends above the bar.
+                    val under = blur && !rail
+                    val foot = if (under) padding.calculateBottomPadding() else 0.dp
+                    val direction = LocalLayoutDirection.current
+                    val outer = if (!under) padding else PaddingValues(
+                        start = padding.calculateStartPadding(direction),
+                        top = padding.calculateTopPadding(),
+                        end = padding.calculateEndPadding(direction),
+                    )
+                    SharedTransitionLayout(Modifier.padding(outer).then(if (under) Modifier.frostSource(frost) else Modifier)) {
+                    val flights = this.takeIf { plan.hero && !reduced }
                     NavHost(
                         navController = navController,
                         startDestination = Destination.Board.route,
-                        modifier = Modifier.padding(padding),
-                        // QuietSwitch's rule for every screen change: a crossfade, 150 ms.
-                        // Navigation's own default is a 700 ms fade.
-                        enterTransition = { fadeIn(tween(MOTION_QUICK)) },
-                        exitTransition = { fadeOut(tween(MOTION_QUICK)) },
-                        popEnterTransition = { fadeIn(tween(MOTION_QUICK)) },
-                        popExitTransition = { fadeOut(tween(MOTION_QUICK)) },
+                        enterTransition = { motion.enter(this, back = false) },
+                        exitTransition = { motion.exit(this, back = false) },
+                        popEnterTransition = { motion.enter(this, back = true) },
+                        popExitTransition = { motion.exit(this, back = true) },
                     ) {
                         composable(Destination.Board.route) {
-                            if (playing) {
-                                PlayScreen(onBack = { shell.openPlay(false) })
-                            } else {
-                                BoardScreen(
-                                    engineLog = hiltViewModel<ConnectionViewModel>(),
-                                    onPlay = { shell.openPlay(true) },
-                                )
-                            }
+                            tabPage(Destination.Board) { Box(Modifier.padding(bottom = foot)) { BoardScreen(engineLog = hiltViewModel<ConnectionViewModel>()) } }
                         }
-                        composable(Destination.Research.route) { ResearchScreen() }
-                        composable(Destination.Joseki.route) { JosekiScreen() }
+                        composable(Destination.Research.route) { tabPage(Destination.Research) { UnderBar(foot) { ResearchScreen(open = researchLink, onOpened = shell::researchOpened) } } }
+                        composable(Destination.Joseki.route) { tabPage(Destination.Joseki) { UnderBar(foot) { JosekiScreen() } } }
                         // The library tab's own graph, so a page under it keeps the
                         // tab lit and its stack survives a trip to another tab.
                         // One LibraryViewModel for the graph: the grid and a page
@@ -318,12 +343,12 @@ fun ZenythRoot() {
                         navigation(route = Destination.Library.route, startDestination = Routes.LIBRARY_HOME) {
                             composable(Routes.LIBRARY_HOME) { entry ->
                                 val vm = libraryViewModel(navController, entry)
-                                LibraryScreen(
+                                tabPage(Destination.Library) { UnderBar(foot, flights?.let { HeroStage(it, this) }) { LibraryScreen(
                                     viewModel = vm,
                                     onOpenDetail = { id -> navController.navigate(Routes.libraryDetail(id)) },
                                     onBoard = onBoard,
                                     onEditor = { navController.navigate(Routes.LIBRARY_EDIT) },
-                                )
+                                ) } }
                             }
                             composable(
                                 Routes.LIBRARY_DETAIL,
@@ -331,7 +356,7 @@ fun ZenythRoot() {
                             ) { entry ->
                                 val vm = libraryViewModel(navController, entry)
                                 val id = entry.arguments?.getString("id").orEmpty()
-                                LibraryDetailScreen(
+                                tabPage(Destination.Library) { UnderBar(foot, flights?.let { HeroStage(it, this) }) { LibraryDetailScreen(
                                     viewModel = vm,
                                     id = id,
                                     // Idempotent: a trash sends «back» and the page also
@@ -342,13 +367,18 @@ fun ZenythRoot() {
                                     },
                                     onBoard = onBoard,
                                     onEditor = { navController.navigate(Routes.LIBRARY_EDIT) },
-                                )
+                                ) } }
                             }
                             composable(Routes.LIBRARY_EDIT) {
-                                DatabaseScreen(onLibrary = { navController.popBackStack(Routes.LIBRARY_HOME, inclusive = false) })
+                                tabPage(Destination.Library) { Box(Modifier.padding(bottom = foot)) {
+                                    DatabaseScreen(onLibrary = { navController.popBackStack(Routes.LIBRARY_HOME, inclusive = false) })
+                                } }
                             }
                         }
-                        composable(Destination.Settings.route) { SettingsScreen() }
+                        composable(Destination.Play.route) { tabPage(Destination.Play) { Box(Modifier.padding(bottom = foot)) { PlayScreen() } } }
+                        composable(Routes.SETTINGS) {
+                            Arriving(null, Modifier.fillMaxSize()) { UnderBar(foot) { SettingsScreen(onBack = { navController.popBackStack(Routes.SETTINGS, inclusive = true) }) } }
+                        }
                         // The two tabs L5-5 took away, kept as routes so a back stack
                         // saved by the older app (or a link) still lands somewhere.
                         composable(Routes.LEGACY_DATABASE) {
@@ -361,10 +391,17 @@ fun ZenythRoot() {
                             }
                         }
                     }
+                    }
                 }
             }
         }
     }
+}
+
+/** A screen whose lists run under the frosted bar, and the stage its covers fly on. */
+@Composable
+private fun UnderBar(foot: Dp, stage: HeroStage? = null, content: @Composable () -> Unit) {
+    CompositionLocalProvider(LocalBarInset provides foot, LocalHeroStage provides stage, content = content)
 }
 
 /** The library graph's one view model, kept by the graph's own entry. */

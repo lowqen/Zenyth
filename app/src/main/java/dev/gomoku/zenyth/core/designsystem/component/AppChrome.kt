@@ -1,10 +1,12 @@
 package dev.gomoku.zenyth.core.designsystem.component
 
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.RowScope
@@ -18,8 +20,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.DarkMode
-import androidx.compose.material.icons.filled.LightMode
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.filled.Thermostat
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -44,7 +45,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import dev.gomoku.zenyth.core.designsystem.theme.MOTION_QUICK
 import dev.gomoku.zenyth.core.designsystem.theme.ZenythTheme
 import dev.gomoku.zenyth.core.designsystem.theme.Spacing
 import dev.gomoku.zenyth.core.i18n.tr
@@ -68,14 +68,14 @@ val LocalSnackbarHostState = staticCompositionLocalOf { SnackbarHostState() }
 
 /**
  * What the top bar shows on its right, on every screen: the engine's state in a
- * word, and the theme switch. Provided once by the app shell, so no screen has
+ * word, and the way to settings. Provided once by the app shell, so no screen has
  * to know the engine exists to report on it (Zenyth Web `TopBar`).
  */
 data class ShellChrome(
     val connection: ConnectionState,
-    val dark: Boolean,
     val onStartEngine: () -> Unit,
-    val onToggleTheme: () -> Unit,
+    /** The gear (user request, 2027-01-01: it took the theme switch's place); null hides it. */
+    val onSettings: (() -> Unit)? = null,
     /** Threads the on-device engine is held to by heat or battery saver (T1), or null. */
     val thermalThreads: Int? = null,
 )
@@ -87,11 +87,10 @@ val LocalShellChrome = compositionLocalOf<ShellChrome?> { null }
  *
  * The subtitle under the title is gone (Zenyth Web's calm redesign): it repeated
  * what the tab already said and took a line of height from the board. On the
- * right, the engine chip and the theme switch, whichever screen this is.
+ * right, the engine chip and the settings gear, whichever screen this is.
  *
- * [title] null drops the title too — the board's header, where the selected tab
- * already says «보드» and the line is better spent on the board (UI overhaul P2).
- * [leading] then takes the left end: the board puts its 분석 | 대국 switch there.
+ * [title] null leaves the left end to [leading]: a page under another one puts
+ * its back button and name there.
  * [engineChip] false leaves the chip out for a while — a bar whose actions
  * need the room (the library's pick mode, L5-7 실기 «본 것» 2).
  *
@@ -155,7 +154,8 @@ fun ZenythTopBar(
  *     }
  *
  * A page under another one (a settings page, M3) passes [onBack] and gets the
- * round back button at the start of the bar.
+ * round back button at the start of the bar; [onSearch] puts its twin at the end,
+ * [trailing] another key of the page's own. [note] is a small word after the tall title.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -164,13 +164,32 @@ fun ZenythCollapsingTopBar(
     scrollBehavior: TopAppBarScrollBehavior,
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
+    onSearch: (() -> Unit)? = null,
+    note: String? = null,
+    trailing: (@Composable () -> Unit)? = null,
 ) {
+    val tall by remember(scrollBehavior) { derivedStateOf { scrollBehavior.state.collapsedFraction < 0.5f } }
     Column(modifier.fillMaxWidth()) {
         LargeTopAppBar(
-            title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            title = {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(title, Modifier.weight(1f, fill = false).alignByBaseline(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (note != null && tall) {
+                        Text(
+                            note,
+                            Modifier.alignByBaseline(),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            },
             navigationIcon = { if (onBack != null) RoundBackButton(onBack) },
             actions = {
                 ShellActions()
+                if (onSearch != null) RoundSearchButton(onSearch)
+                trailing?.invoke()
                 // Material's bar ends its actions 4dp from the edge, the app's
                 // header 8dp: without this the chip jumps 4dp between tabs.
                 Spacer(Modifier.width(4.dp))
@@ -199,23 +218,34 @@ fun ZenythCollapsingTopBar(
 fun RoundBackButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    label: String = tr("뒤로", "Back", "返回"),
+    label: String = tr("뒤로", "Back", "返回", "戻る"),
 ) {
+    RoundKey(Icons.AutoMirrored.Filled.ArrowBack, label, onClick, modifier.padding(start = 4.dp))
+}
+
+@Composable
+private fun RoundSearchButton(onClick: () -> Unit) {
+    RoundKey(Icons.Filled.Search, tr("검색", "Search", "搜索", "検索"), onClick, Modifier.padding(start = 6.dp, end = 4.dp))
+}
+
+/** A header's round key: 44dp, one step off the page. */
+@Composable
+fun RoundKey(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     FilledIconButton(
         onClick = onClick,
-        modifier = modifier.padding(start = 4.dp).size(44.dp),
+        modifier = modifier.size(44.dp),
         shape = CircleShape,
         colors = IconButtonDefaults.filledIconButtonColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             contentColor = MaterialTheme.colorScheme.onSurface,
         ),
     ) {
-        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = label)
+        Icon(icon, contentDescription = label)
     }
 }
 
 /**
- * The engine chip and the theme switch — the right end of every header, and on
+ * The engine chip and the settings gear — the right end of every header, and on
  * its own where a screen has no header (the board turned sideways, whose whole
  * height goes to the board).
  */
@@ -228,12 +258,14 @@ fun ShellActions(modifier: Modifier = Modifier, engineChip: Boolean = true) {
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         if (engineChip) EngineChip(chrome.connection, chrome.onStartEngine, thermalThreads = chrome.thermalThreads)
-        IconButton(onClick = chrome.onToggleTheme) {
-            Icon(
-                if (chrome.dark) Icons.Filled.LightMode else Icons.Filled.DarkMode,
-                contentDescription = if (chrome.dark) tr("밝은 테마", "Light theme", "浅色主题") else tr("어두운 테마", "Dark theme", "深色主题"),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        chrome.onSettings?.let { onSettings ->
+            IconButton(onClick = onSettings) {
+                Icon(
+                    Icons.Outlined.Settings,
+                    contentDescription = tr("설정", "Settings", "设置", "設定"),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }
@@ -255,11 +287,11 @@ fun EngineChip(
 ) {
     val (word, color) = engineWord(state)
     val heat = thermalThreads?.let {
-        tr("발열·절전으로 ${it} 스레드", "$it threads (heat / saver)", "因发热/省电 $it 线程")
+        tr("발열·절전으로 ${it} 스레드", "$it threads (heat / saver)", "因发热/省电 $it 线程", "発熱・省電力のため ${it} スレッド")
     }
     val action = when (state) {
-        ConnectionState.Disconnected -> tr("켜기", "Start", "启动")
-        is ConnectionState.Error -> tr("다시 시도", "Retry", "重试")
+        ConnectionState.Disconnected -> tr("켜기", "Start", "启动", "起動")
+        is ConnectionState.Error -> tr("다시 시도", "Retry", "重试", "再試行")
         else -> null
     }
     Surface(
@@ -312,31 +344,12 @@ fun EngineChip(
 /** The word and the dot colour for an engine state — the chip and the board's «로그» pane agree. */
 @Composable
 fun engineWord(state: ConnectionState): Pair<String, Color> = when (state) {
-    ConnectionState.Ready -> tr("엔진 준비", "Ready", "引擎就绪") to ZenythTheme.colors.positive
-    ConnectionState.Thinking -> tr("탐색 중", "Searching", "搜索中") to ZenythTheme.colors.caution
+    ConnectionState.Ready -> tr("엔진 준비", "Ready", "引擎就绪", "エンジン準備完了") to ZenythTheme.colors.positive
+    ConnectionState.Thinking -> tr("탐색 중", "Searching", "搜索中", "探索中") to ZenythTheme.colors.caution
     ConnectionState.Connecting, ConnectionState.Handshaking ->
-        tr("준비 중", "Starting", "启动中") to ZenythTheme.colors.caution
-    is ConnectionState.Error -> tr("엔진 오류", "Engine error", "引擎错误") to MaterialTheme.colorScheme.error
-    ConnectionState.Disconnected -> tr("엔진 꺼짐", "Engine off", "引擎关闭") to MaterialTheme.colorScheme.outline
-}
-
-/**
- * A crossfade between two things that occupy the same place — the app's only
- * screen transition.
- *
- * Never a slide: three of the four things that swap in this app are boards, and
- * sliding one board out while another arrives is motion sickness rather than
- * polish. 150 ms, so it is felt and not watched.
- */
-@Composable
-fun <T> QuietSwitch(target: T, modifier: Modifier = Modifier, content: @Composable (T) -> Unit) {
-    Crossfade(
-        targetState = target,
-        animationSpec = tween(MOTION_QUICK),
-        label = "quietSwitch",
-        modifier = modifier,
-        content = content,
-    )
+        tr("준비 중", "Starting", "启动中", "準備中") to ZenythTheme.colors.caution
+    is ConnectionState.Error -> tr("엔진 오류", "Engine error", "引擎错误", "エンジンエラー") to MaterialTheme.colorScheme.error
+    ConnectionState.Disconnected -> tr("엔진 꺼짐", "Engine off", "引擎关闭", "エンジン停止中") to MaterialTheme.colorScheme.outline
 }
 
 /**

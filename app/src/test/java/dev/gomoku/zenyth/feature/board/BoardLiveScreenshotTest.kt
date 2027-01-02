@@ -28,20 +28,13 @@ import dev.gomoku.zenyth.core.designsystem.component.LocalWaveFrames
 import dev.gomoku.zenyth.core.designsystem.component.ShellChrome
 import dev.gomoku.zenyth.core.designsystem.theme.ZenythTheme
 import dev.gomoku.zenyth.core.model.AppSettings
-import dev.gomoku.zenyth.core.model.BoardMode
 import dev.gomoku.zenyth.core.model.CandidateState
 import dev.gomoku.zenyth.core.model.CellTag
-import dev.gomoku.zenyth.core.model.ClockSide
-import dev.gomoku.zenyth.core.model.ComputerSide
 import dev.gomoku.zenyth.core.model.ConnectionState
 import dev.gomoku.zenyth.core.model.DbCellKind
-import dev.gomoku.zenyth.core.model.GameClock
-import dev.gomoku.zenyth.core.model.GameState
 import dev.gomoku.zenyth.core.model.Move
 import dev.gomoku.zenyth.core.model.MoveQuality
 import dev.gomoku.zenyth.core.model.OpeningEval
-import dev.gomoku.zenyth.core.model.ProveMark
-import dev.gomoku.zenyth.core.model.ProveOverlay
 import dev.gomoku.zenyth.core.model.TagKind
 import dev.gomoku.zenyth.domain.engine.CoordMapper
 import dev.gomoku.zenyth.domain.engine.ResponseParser
@@ -99,22 +92,6 @@ class BoardLiveScreenshotTest(private val variant: Variant) {
         rig.screen("screen_live_analysis")
     }
 
-    /** The game tab with the clock running. */
-    @Test
-    fun liveGame() {
-        val rig = live(AppSettings(showClock = true)) {
-            game.replaceLine(stones)
-            game.modeFlow.value = BoardMode.GAME
-            game.stateFlow.value = GameState(
-                computerSide = ComputerSide.WHITE,
-                clock = GameClock(limited = true, turnLimitMs = 60_000, matchLimitMs = 600_000)
-                    .start(ClockSide.HUMAN)
-                    .tick(12_250),
-            )
-        }
-        rig.screen("screen_live_game")
-    }
-
     /** The board at 130 %: wider than its box, in a sideways scroll. */
     @Test
     fun liveZoom() {
@@ -134,7 +111,6 @@ class BoardLiveScreenshotTest(private val variant: Variant) {
         assumeTrue(variant.fontScale == 1f)
         shot("board_dense") {
             GomokuBoard(render = denseRender, modifier = Modifier.width(396.dp))
-            GomokuBoard(render = proveRender, modifier = Modifier.width(396.dp))
         }
     }
 
@@ -170,7 +146,7 @@ class BoardLiveScreenshotTest(private val variant: Variant) {
                 val density = LocalDensity.current
                 CompositionLocalProvider(
                     LocalDensity provides Density(density.density, variant.fontScale),
-                    LocalShellChrome provides ShellChrome(ConnectionState.Ready, variant.dark, onStartEngine = {}, onToggleTheme = {}),
+                    LocalShellChrome provides ShellChrome(ConnectionState.Ready, onStartEngine = {}, onSettings = {}),
                     LocalWaveFrames provides false,
                 ) {
                     Surface(Modifier.size(width, height), color = MaterialTheme.colorScheme.background) { content() }
@@ -251,25 +227,5 @@ class BoardLiveScreenshotTest(private val variant: Variant) {
         blocked = setOf(Move(0, 14), Move(14, 0)),
         marks = mapOf(Move(1, 8) to BoardMark("A", BoardMarkColors.Good), Move(13, 8) to BoardMark("B", BoardMarkColors.Bad)),
         gradeMarks = mapOf(Move(0, 7) to OpeningEval.ladder.first(), Move(14, 7) to OpeningEval.ladder.last()),
-    )
-
-    private val proveRender = BoardRender(
-        stones = stones,
-        lastMove = stones.last(),
-        showNumbers = false,
-        textScale = 1.3f,
-        tags = mapOf(Move(11, 7) to CellTag("58%", TagKind.RATE, depth = 18, winRatePct = 58)),
-        prove = ProveOverlay(
-            ghost = mapOf(Move(6, 9) to 1, Move(5, 10) to 2),
-            marks = mapOf(
-                Move(12, 3) to ProveMark.WIN,
-                Move(13, 2) to ProveMark.LOSS,
-                Move(12, 12) to ProveMark.OPEN,
-                Move(2, 2) to ProveMark.EXH,
-                Move(2, 12) to ProveMark.LATENT,
-            ),
-            budgets = mapOf(Move(12, 12) to 40),
-            ghostLen = 2,
-        ),
     )
 }

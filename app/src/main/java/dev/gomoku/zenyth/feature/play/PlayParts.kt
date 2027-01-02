@@ -43,7 +43,7 @@ import java.util.Date
 import kotlin.math.roundToInt
 
 internal fun BotCatalog.nameOf(bot: BotDefinition): String =
-    levelOf(bot.id)?.let { tr("엔진 ${it}단계", "Engine level $it", "引擎 ${it} 级") } ?: bot.name.text
+    levelOf(bot.id)?.let { tr("엔진 ${it}단계", "Engine level $it", "引擎 ${it} 级", "エンジン レベル${it}") } ?: bot.name.text
 
 /** The measured rating; for an adaptive bot those of its weakest and strongest level. */
 internal fun BotCatalog.ratingOf(bot: BotDefinition): String {
@@ -92,9 +92,9 @@ internal fun List<PlayRecord>.tally(botId: String): String? {
     val lost = games.count { it.score == 0.0 }
     val drawn = games.size - won - lost
     return listOfNotNull(
-        tr("${won}승", "$won W", "${won}胜"),
-        if (drawn > 0) tr("${drawn}무", "$drawn D", "${drawn}和") else null,
-        tr("${lost}패", "$lost L", "${lost}负"),
+        tr("${won}승", "$won W", "${won}胜", "${won}勝"),
+        if (drawn > 0) tr("${drawn}무", "$drawn D", "${drawn}和", "${drawn}分") else null,
+        tr("${lost}패", "$lost L", "${lost}负", "${lost}敗"),
     ).joinToString(" ")
 }
 
@@ -111,8 +111,8 @@ internal fun RecordsCard(
     if (records.isEmpty()) return
     DisclosureCard(
         id = "play.records",
-        title = tr("지난 대국", "Past games", "历史对局"),
-        summary = tr("${records.size}판", "${records.size}", "${records.size} 局"),
+        title = tr("지난 대국", "Past games", "历史对局", "過去の対局"),
+        summary = tr("${records.size}판", "${records.size}", "${records.size} 局", "${records.size}局"),
         defaultOpen = defaultOpen,
     ) {
         val format = remember { DateFormat.getDateInstance(DateFormat.MEDIUM) }
@@ -123,7 +123,7 @@ internal fun RecordsCard(
                 Modifier
                     .fillMaxWidth()
                     .clip(MaterialTheme.shapes.small)
-                    .clickable(role = Role.Button, onClickLabel = tr("리뷰하기", "Review", "复盘")) { onReview(r.moves, reviewTitle(name)) }
+                    .clickable(role = Role.Button, onClickLabel = tr("리뷰하기", "Review", "复盘", "レビューする")) { onReview(r.moves, reviewTitle(name)) }
                     .heightIn(min = 48.dp)
                     .padding(vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -131,9 +131,9 @@ internal fun RecordsCard(
             ) {
                 Text(
                     when (r.score) {
-                        1.0 -> tr("승", "W", "胜")
-                        0.0 -> tr("패", "L", "负")
-                        else -> tr("무", "D", "和")
+                        1.0 -> tr("승", "W", "胜", "勝")
+                        0.0 -> tr("패", "L", "负", "負")
+                        else -> tr("무", "D", "和", "分")
                     },
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                     color = if (r.score == 1.0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -142,13 +142,13 @@ internal fun RecordsCard(
                     Text(name, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
                     Text(
                         listOfNotNull(
-                            if (r.humanBlack) tr("내가 흑", "as Black", "执黑") else tr("내가 백", "as White", "执白"),
-                            tr("${r.cells.size}수", "${r.cells.size} moves", "${r.cells.size} 手"),
+                            if (r.humanBlack) tr("내가 흑", "as Black", "执黑", "自分が黒") else tr("내가 백", "as White", "执白", "自分が白"),
+                            tr("${r.cells.size}수", "${r.cells.size} moves", "${r.cells.size} 手", "${r.cells.size}手"),
                             r.mode.label,
-                            if (r.opening == PlayOpening.TARAGUCHI10) tr("타라구치-10", "Taraguchi-10", "塔拉山口-10") else null,
-                            if (r.opening == PlayOpening.SWAP_FIRST) tr("첫 수 이후 교환", "swap after move 1", "一手交换") else null,
-                            if (r.blind != null) tr("블라인드", "blindfold", "盲棋") else null,
-                            if (r.continued) tr("무른 뒤", "after undo", "悔棋后") else null,
+                            if (r.opening == PlayOpening.TARAGUCHI10) tr("타라구치-10", "Taraguchi-10", "塔拉山口-10", "タラグチ-10") else null,
+                            if (r.opening == PlayOpening.SWAP_FIRST) tr("첫 수 이후 교환", "swap after move 1", "一手交换", "初手の後にスワップ") else null,
+                            if (r.blind != null) tr("블라인드", "blindfold", "盲棋", "目隠し") else null,
+                            if (r.continued) tr("무른 뒤", "after undo", "悔棋后", "待ったの後") else null,
                         ).joinToString(" · "),
                         style = MaterialTheme.typography.bodySmall.tabular(),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -164,4 +164,4 @@ internal fun RecordsCard(
     }
 }
 
-internal fun reviewTitle(botName: String): String = tr("봇 대국 · $botName", "Bot game · $botName", "机器人对局 · $botName")
+internal fun reviewTitle(botName: String): String = tr("봇 대국 · $botName", "Bot game · $botName", "机器人对局 · $botName", "ボット対局 · $botName")

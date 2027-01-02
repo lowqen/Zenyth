@@ -10,25 +10,23 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import dev.gomoku.zenyth.core.common.isFreshInstall
 import dev.gomoku.zenyth.core.designsystem.component.LocalUiPrefs
 
 /**
  * The first-run setup (plan: `docs/engineering-notes.md §6`): the few things worth asking
- * before the board, on two screens at most. The tour of the tabs is not part of
+ * before the board, on three screens at most. The tour of the tabs is not part of
  * it — it opens from Settings ▸ 정보 when someone wants it.
  *
- * Only a fresh install gets them. An update keeps the setup its user already
- * made, so the first launch of a version with this feature decides once, and
- * stores the answer — the install times it reads change with the next update.
+ * Only a first launch gets them, and an update keeps the setup its user already
+ * made: [dev.gomoku.zenyth.data.prefs.FirstRun] decides that once, as the app
+ * starts, and stores the answer here.
  */
 object Onboarding {
     /** The setup's current form. Raise it only for a step every user must see. */
     const val VERSION = 1
 
-    /** [UNDECIDED], 0 (to do), or the [VERSION] last finished. */
+    /** 0 (to do), or the [VERSION] last finished. */
     const val DONE_PREF = "onboarding.done"
 
     /**
@@ -36,16 +34,6 @@ object Onboarding {
      * the app can be closed halfway; either way the setup resumes here.
      */
     const val STEP_PREF = "onboarding.step"
-
-    /** Nothing stored yet: the first launch of a version with this feature. */
-    const val UNDECIDED = -1
-
-    /** [done] as it should be stored; [freshInstall] is asked only while undecided. */
-    fun decide(done: Int, freshInstall: () -> Boolean): Int = when {
-        done != UNDECIDED -> done
-        freshInstall() -> 0
-        else -> VERSION
-    }
 
     fun needsSetup(done: Int): Boolean = done in 0 until VERSION
 }
@@ -72,15 +60,9 @@ fun OnboardingGate(
         afterwards()
         return
     }
-    val context = LocalContext.current
-    // Decided in the first frame, so neither the app nor the setup flashes
-    // before the other. The install-time lookup runs once in the app's life.
-    val done = remember(prefs) {
-        prefs.int(Onboarding.DONE_PREF, Onboarding.UNDECIDED).also { pref ->
-            val decided = Onboarding.decide(pref.value) { isFreshInstall(context) }
-            if (decided != pref.value) pref.set(decided)
-        }
-    }
+    // Stored before the first frame, so neither the app nor the setup flashes
+    // before the other.
+    val done = remember(prefs) { prefs.int(Onboarding.DONE_PREF, Onboarding.VERSION) }
     val doneValue by done.state.collectAsStateWithLifecycle()
 
     if (Onboarding.needsSetup(doneValue)) {

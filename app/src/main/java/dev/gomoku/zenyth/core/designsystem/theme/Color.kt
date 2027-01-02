@@ -172,6 +172,9 @@ data class ZenythColors(
             board = BoardSkin.Light,
         )
 
+        /** On the softened paper, two steps darker than white: the one colour that would read under AA there. */
+        val Soft = Light.copy(resultBlack = ResultBlue.tone(42))
+
         val Dark = ZenythColors(
             resultBlack = ResultBlue.tone(76),
             resultWhite = ResultGreen.tone(74),

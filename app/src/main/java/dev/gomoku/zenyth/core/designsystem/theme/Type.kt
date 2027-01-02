@@ -24,7 +24,7 @@ import dev.gomoku.zenyth.R
  * each weight is declared to exist, nothing synthesised a bold either.
  */
 @OptIn(ExperimentalTextApi::class)
-val ZenythSans = FontFamily(
+internal val BundledSans = FontFamily(
     zenythSans(FontWeight.Normal),
     zenythSans(FontWeight.Medium),
     zenythSans(FontWeight.SemiBold),
@@ -55,33 +55,46 @@ private fun zenythSans(weight: FontWeight) = Font(
  * the numbers. Letter spacing is zero or negative throughout; Material's
  * positive tracking is drawn for Latin and makes Hangul look loose.
  */
-val Typography = Typography(
-    displayLarge = TextStyle(fontFamily = ZenythSans, fontWeight = FontWeight.Normal, fontSize = 44.sp, lineHeight = 52.sp, letterSpacing = (-0.5).sp),
-    displayMedium = TextStyle(fontFamily = ZenythSans, fontWeight = FontWeight.Normal, fontSize = 34.sp, lineHeight = 42.sp, letterSpacing = (-0.4).sp),
-    displaySmall = TextStyle(fontFamily = ZenythSans, fontWeight = FontWeight.Normal, fontSize = 28.sp, lineHeight = 36.sp, letterSpacing = (-0.3).sp),
+private fun typographyOf(face: FontFamily) = Typography(
+    displayLarge = TextStyle(fontFamily = face, fontWeight = FontWeight.Normal, fontSize = 44.sp, lineHeight = 52.sp, letterSpacing = (-0.5).sp),
+    displayMedium = TextStyle(fontFamily = face, fontWeight = FontWeight.Normal, fontSize = 34.sp, lineHeight = 42.sp, letterSpacing = (-0.4).sp),
+    displaySmall = TextStyle(fontFamily = face, fontWeight = FontWeight.Normal, fontSize = 28.sp, lineHeight = 36.sp, letterSpacing = (-0.3).sp),
 
-    headlineLarge = TextStyle(fontFamily = ZenythSans, fontWeight = FontWeight.SemiBold, fontSize = 28.sp, lineHeight = 36.sp, letterSpacing = (-0.4).sp),
+    headlineLarge = TextStyle(fontFamily = face, fontWeight = FontWeight.SemiBold, fontSize = 28.sp, lineHeight = 36.sp, letterSpacing = (-0.4).sp),
     // The page title (UI overhaul 2, M2): what a list screen's tall header shows
     // before it folds — Mornye's «설정» / «디자인», measured at ~34sp and very
     // heavy. Material's large top bar reads this slot for its expanded title.
-    headlineMedium = TextStyle(fontFamily = ZenythSans, fontWeight = FontWeight.ExtraBold, fontSize = 34.sp, lineHeight = 42.sp, letterSpacing = (-0.6).sp),
-    headlineSmall = TextStyle(fontFamily = ZenythSans, fontWeight = FontWeight.SemiBold, fontSize = 21.sp, lineHeight = 28.sp, letterSpacing = (-0.2).sp),
+    headlineMedium = TextStyle(fontFamily = face, fontWeight = FontWeight.ExtraBold, fontSize = 34.sp, lineHeight = 42.sp, letterSpacing = (-0.6).sp),
+    headlineSmall = TextStyle(fontFamily = face, fontWeight = FontWeight.SemiBold, fontSize = 21.sp, lineHeight = 28.sp, letterSpacing = (-0.2).sp),
 
     // Titles and body one step up from the first cut (user request,
     // 2026-10-29: too small, too dense). Labels stay — they are the dense
     // parts: chips, tabs, the numbers under a stat.
-    titleLarge = TextStyle(fontFamily = ZenythSans, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, lineHeight = 28.sp, letterSpacing = (-0.2).sp),
-    titleMedium = TextStyle(fontFamily = ZenythSans, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, lineHeight = 24.sp, letterSpacing = (-0.1).sp),
-    titleSmall = TextStyle(fontFamily = ZenythSans, fontWeight = FontWeight.Medium, fontSize = 15.sp, lineHeight = 22.sp),
+    titleLarge = TextStyle(fontFamily = face, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, lineHeight = 28.sp, letterSpacing = (-0.2).sp),
+    titleMedium = TextStyle(fontFamily = face, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, lineHeight = 24.sp, letterSpacing = (-0.1).sp),
+    titleSmall = TextStyle(fontFamily = face, fontWeight = FontWeight.Medium, fontSize = 15.sp, lineHeight = 22.sp),
 
-    bodyLarge = TextStyle(fontFamily = ZenythSans, fontWeight = FontWeight.Normal, fontSize = 16.sp, lineHeight = 24.sp),
-    bodyMedium = TextStyle(fontFamily = ZenythSans, fontWeight = FontWeight.Normal, fontSize = 15.sp, lineHeight = 22.sp),
-    bodySmall = TextStyle(fontFamily = ZenythSans, fontWeight = FontWeight.Normal, fontSize = 14.sp, lineHeight = 20.sp),
+    bodyLarge = TextStyle(fontFamily = face, fontWeight = FontWeight.Normal, fontSize = 16.sp, lineHeight = 24.sp),
+    bodyMedium = TextStyle(fontFamily = face, fontWeight = FontWeight.Normal, fontSize = 15.sp, lineHeight = 22.sp),
+    bodySmall = TextStyle(fontFamily = face, fontWeight = FontWeight.Normal, fontSize = 14.sp, lineHeight = 20.sp),
 
-    labelLarge = TextStyle(fontFamily = ZenythSans, fontWeight = FontWeight.Medium, fontSize = 14.sp, lineHeight = 20.sp),
-    labelMedium = TextStyle(fontFamily = ZenythSans, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 16.sp),
-    labelSmall = TextStyle(fontFamily = ZenythSans, fontWeight = FontWeight.Medium, fontSize = 11.sp, lineHeight = 16.sp),
+    labelLarge = TextStyle(fontFamily = face, fontWeight = FontWeight.Medium, fontSize = 14.sp, lineHeight = 20.sp),
+    labelMedium = TextStyle(fontFamily = face, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 16.sp),
+    labelSmall = TextStyle(fontFamily = face, fontWeight = FontWeight.Medium, fontSize = 11.sp, lineHeight = 16.sp),
 )
+
+private var built: Pair<FontFamily, Typography>? = null
+
+/** The scale in the face in use ([AppFont]). */
+val Typography: Typography
+    get() {
+        val face = AppFont.family
+        built?.let { (of, made) -> if (of == face) return made }
+        return typographyOf(face).also { built = face to it }
+    }
+
+/** The face in use ([AppFont]): ours, the phone's or the user's own. */
+val ZenythSans: FontFamily get() = AppFont.family
 
 /**
  * The same style with **tabular figures**.
@@ -103,10 +116,10 @@ fun TextStyle.tabular(): TextStyle = copy(fontFeatureSettings = "tnum")
  * page title carries the weight. Its own style rather than `bodyLarge`, which
  * every text field also reads.
  */
-val RowTitleStyle = TextStyle(fontFamily = ZenythSans, fontWeight = FontWeight.Normal, fontSize = 18.sp, lineHeight = 26.sp, letterSpacing = (-0.2).sp)
+val RowTitleStyle: TextStyle get() = TextStyle(fontFamily = ZenythSans, fontWeight = FontWeight.Normal, fontSize = 18.sp, lineHeight = 26.sp, letterSpacing = (-0.2).sp)
 
 /** The line under a row's title: one step down, in the variant colour at the call site. */
-val RowNoteStyle = TextStyle(fontFamily = ZenythSans, fontWeight = FontWeight.Normal, fontSize = 15.sp, lineHeight = 21.sp)
+val RowNoteStyle: TextStyle get() = TextStyle(fontFamily = ZenythSans, fontWeight = FontWeight.Normal, fontSize = 15.sp, lineHeight = 21.sp)
 
 /** Monospace style for the piskvork console and coordinate lines. */
 val MonoStyle = TextStyle(

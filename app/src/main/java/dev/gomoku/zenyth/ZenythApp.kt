@@ -9,6 +9,7 @@ import dev.gomoku.zenyth.data.engine.EngineService
 import dev.gomoku.zenyth.data.engine.MemoryGuard
 import dev.gomoku.zenyth.data.library.LibraryAttachController
 import dev.gomoku.zenyth.data.library.job.LibraryJobProtocol
+import dev.gomoku.zenyth.data.prefs.FirstRun
 import dagger.Lazy
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
@@ -32,6 +33,8 @@ class ZenythApp : Application() {
         // The library job process (L5 design §2.2) only runs the codec: no
         // engine, no theme, nothing from the graph.
         if (LibraryJobProtocol.isLibraryProcess(this)) return
+        // Before any store opens: it looks at what earlier runs left behind.
+        FirstRun.settle(this)
         ensureEngineChannel(this)
         // Before anything connects: a low-memory kill of the last run lowers the table (T3).
         memoryGuard.get().checkLastExit()

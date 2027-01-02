@@ -57,10 +57,10 @@ private class ShareCardPainter(private val canvas: Canvas) {
             val second = x + w + 12
             box(x, y, w, 76f, 8f, 0xFF16181B)
             text(black, x + 14, y + 8, 28f, 0xFFE8EAED, bold = true)
-            text(tr("흑 정확도", "Black accuracy", "黑 准确度"), x + 14, y + 50, 13f, 0xFF9AA0A6)
+            text(tr("흑 정확도", "Black accuracy", "黑 准确度", "黒の正確度"), x + 14, y + 50, 13f, 0xFF9AA0A6)
             box(second, y, w, 76f, 8f, 0xFFE5E7EA)
             text(white, second + 14, y + 8, 28f, 0xFF202124, bold = true)
-            text(tr("백 정확도", "White accuracy", "白 准确度"), second + 14, y + 50, 13f, 0xFF5F6368)
+            text(tr("백 정확도", "White accuracy", "白 准确度", "白の正確度"), second + 14, y + 50, 13f, 0xFF5F6368)
             y += 76 + 14
         }
 

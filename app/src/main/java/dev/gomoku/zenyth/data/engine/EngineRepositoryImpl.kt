@@ -30,12 +30,10 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.gomoku.zenyth.core.i18n.tr
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.awaitClose
@@ -52,11 +50,9 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -182,6 +178,10 @@ class EngineRepositoryImpl @Inject constructor(
     @Volatile
     private var lastLineAt = 0L
 
+    /** Between the engine's `DATABASE LOAD START` and `DONE`. */
+    @Volatile
+    private var readingDb = false
+
     private var retryJob: Job? = null
 
     override val state: StateFlow<ConnectionState> = connection.state
@@ -236,6 +236,7 @@ class EngineRepositoryImpl @Inject constructor(
             connection.state.collect { state ->
                 if (state is ConnectionState.Disconnected || state is ConnectionState.Error) {
                     databaseGuard.reset()
+                    readingDb = false
                     // The socket died on its own. If the user still wants to be
                     // connected, that is a problem to solve, not to report.
                     if (wantsConnection) {
@@ -285,6 +286,7 @@ class EngineRepositoryImpl @Inject constructor(
                 // running — the engine would only answer it once the search
                 // ended, which is exactly the delay the board values had.
                 if (response is EngineResponse.BestMove) connection.markSettled()
+                if (response is EngineResponse.DbFileEvent && !response.saving) readingDb = response.started
                 _responses.emit(response)
             }
         }
@@ -413,13 +415,15 @@ class EngineRepositoryImpl @Inject constructor(
         while (true) {
             delay(1_000)
             if (connection.state.value !is ConnectionState.Ready) continue
+            // It reads a database in one go and answers nothing until done: busy, not gone.
+            if (readingDb) continue
             val silentFor = (System.currentTimeMillis() - lastLineAt) / 1000
             if (silentFor < LinkHealth.IDLE_PING_SECONDS) continue
             val before = lastLineAt
             runCatching { dispatch(EngineCommand.About, echo = false) }
             withTimeoutOrNull(LinkHealth.PING_REPLY_SECONDS * 1000L) {
                 while (lastLineAt == before) delay(200)
-            } ?: connection.dropAsDead(tr("응답 없음 (${LinkHealth.IDLE_PING_SECONDS}초)", "No reply (${LinkHealth.IDLE_PING_SECONDS}s)", "无响应 (${LinkHealth.IDLE_PING_SECONDS} 秒)"))
+            } ?: connection.dropAsDead(tr("응답 없음 (${LinkHealth.IDLE_PING_SECONDS}초)", "No reply (${LinkHealth.IDLE_PING_SECONDS}s)", "无响应 (${LinkHealth.IDLE_PING_SECONDS} 秒)", "応答なし (${LinkHealth.IDLE_PING_SECONDS}秒)"))
         }
     }
 
@@ -461,9 +465,7 @@ class EngineRepositoryImpl @Inject constructor(
     }
 
     private fun startsSearch(command: EngineCommand): Boolean = when (command) {
-        is EngineCommand.YxNbest, EngineCommand.YxSearchDefend, is EngineCommand.Board,
-        is EngineCommand.Turn, is EngineCommand.YxBalance, EngineCommand.Begin,
-        is EngineCommand.YxSwap2Step, is EngineCommand.YxSoosorvStep -> true
+        is EngineCommand.YxNbest, EngineCommand.YxSearchDefend, is EngineCommand.YxBalance -> true
         else -> false
     }
 
@@ -524,6 +526,13 @@ class EngineRepositoryImpl @Inject constructor(
             searching.value = false
         }
     }
+
+    override suspend fun tableForConversion(small: Boolean) {
+        if (lastTarget?.isLocal != true || !connection.state.value.isLive) return
+        val mb = if (small) 1 else effective(engineParams).hashSizeMb
+        dispatch(EngineCommand.Info("hash_size", (mb.toLong() shl 10).toString()))
+    }
+
     @Volatile
     private var analysisGen = 0
 
@@ -614,41 +623,6 @@ class EngineRepositoryImpl @Inject constructor(
             ?: emptyList<Move>().also { deferred.cancel() }
     }
 
-    override suspend fun evaluate(position: Position, lines: Int, nodes: Long): AnalysisSnapshot? =
-        searchLock.withLock {
-            // An analysis still tidying up finds itself superseded and leaves the level to this.
-            analysisGen++
-            awaitIdle()
-            val aggregator = SearchAggregator(position.sideToMove)
-            var last: AnalysisSnapshot? = null
-            try {
-                coroutineScope {
-                    val end = async(start = CoroutineStart.UNDISPATCHED) {
-                        responses.onEach { r -> aggregator.consume(r)?.let { last = it } }
-                            .first { it is EngineResponse.BestMove || it is EngineResponse.Error }
-                    }
-                    dispatch(EngineCommand.YxBoard(position.placements()))
-                    analysisLimits(EVALUATE_MS, position.size).forEach { (k, v) ->
-                        dispatch(EngineCommand.Info(k, if (k == "max_node") nodes.toString() else v))
-                    }
-                    dispatch(EngineCommand.YxNbest(lines.coerceAtLeast(1)))
-                    connection.markThinking()
-                    val answer = withTimeoutOrNull(EVALUATE_MS * 2) { end.await() }
-                    end.cancel()
-                    last.takeIf { answer is EngineResponse.BestMove }
-                }
-            } finally {
-                withContext(NonCancellable) {
-                    runCatching {
-                        awaitIdle()
-                        settingsRepository.settings.value.toEngineParams().levelPairs()
-                            .forEach { (k, v) -> dispatch(EngineCommand.Info(k, v)) }
-                    }
-                    connection.markSettled()
-                }
-            }
-        }
-
     /**
      * Balance search. The desktop does exactly three things (main.c:10862):
      * push the board, mark itself as thinking, send `yxbalanceone|two <bias>`.
@@ -731,7 +705,6 @@ class EngineRepositoryImpl @Inject constructor(
         const val STOP_WAIT_MS = 3_000L
 
         /** An [evaluate] is bounded by its nodes; this is for a phone too slow to read them. */
-        const val EVALUATE_MS = 5_000L
         const val UNLIMITED_TURN_MS = 2_000_000L
         const val UNLIMITED_MATCH_MS = 100_000_000L
 

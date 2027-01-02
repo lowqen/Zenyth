@@ -1,0 +1,6 @@
+# What ART compiles ahead of time instead of interpreting on first use: the
+# app's own code, all of it (Compose and AndroidX bring their profiles with them).
+# Written by hand; the classes here run on every screen, so there is nothing to
+# measure out. Packed into assets/dexopt by the release and preview builds.
+Ldev/gomoku/zenyth/**;
+HSPLdev/gomoku/zenyth/**->**(**)**

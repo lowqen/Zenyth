@@ -75,7 +75,7 @@ class EvalGraphScreenshotTest(private val variant: Variant) {
     private fun shot(name: String, content: @Composable () -> Unit) {
         captureRoboImage("src/test/screenshots/${name}_${variant.tag}.png") {
             ZenythTheme(darkTheme = variant.dark) {
-                WoodTheme {
+                StoneTheme {
                     val density = LocalDensity.current
                     CompositionLocalProvider(LocalDensity provides Density(density.density, variant.fontScale)) {
                         Surface(color = MaterialTheme.colorScheme.surface) {

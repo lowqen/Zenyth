@@ -134,7 +134,11 @@ class DatabaseRepositoryImpl @Inject constructor(
 
     private fun publishFileState() {
         // Runs from the two setters above; both fields are read as they now stand.
-        _fileState.value = DbFileState(loaded = loadState == LoadState.LOADED, saving = savingSince != null)
+        _fileState.value = DbFileState(
+            loaded = loadState == LoadState.LOADED,
+            saving = savingSince != null,
+            loading = loadState == LoadState.LOADING,
+        )
     }
 
     init {
@@ -215,14 +219,14 @@ class DatabaseRepositoryImpl @Inject constructor(
         }
         when (response) {
             is EngineResponse.DbOne -> log(
-                aggregator.snapshot().entry?.summary() ?: tr("DB 레코드 없음", "No database record", "无数据库记录"),
+                aggregator.snapshot().entry?.summary() ?: tr("DB 레코드 없음", "No database record", "无数据库记录", "DB の記録なし"),
             )
             is EngineResponse.DbFileEvent -> log(
                 when {
-                    response.started && response.saving -> tr("저장 중: ${response.file}", "Saving: ${response.file}", "正在保存: ${response.file}")
-                    response.started -> tr("불러오는 중: ${response.file}", "Loading: ${response.file}", "正在载入: ${response.file}")
-                    response.saving -> tr("저장 완료", "Saved", "保存完成")
-                    else -> tr("불러오기 완료", "Loaded", "载入完成")
+                    response.started && response.saving -> tr("저장 중: ${response.file}", "Saving: ${response.file}", "正在保存: ${response.file}", "保存中: ${response.file}")
+                    response.started -> tr("불러오는 중: ${response.file}", "Loading: ${response.file}", "正在载入: ${response.file}", "読み込み中: ${response.file}")
+                    response.saving -> tr("저장 완료", "Saved", "保存完成", "保存しました")
+                    else -> tr("불러오기 완료", "Loaded", "载入完成", "読み込みました")
                 },
             ).also {
                 // The engine's own account of what it is doing to the file, which
@@ -239,6 +243,7 @@ class DatabaseRepositoryImpl @Inject constructor(
                                     "저장 완료 (${(System.currentTimeMillis() - it) / 1000}초)",
                                     "Saved in ${(System.currentTimeMillis() - it) / 1000}s",
                                     "保存完成 (${(System.currentTimeMillis() - it) / 1000} 秒)",
+                                    "保存しました (${(System.currentTimeMillis() - it) / 1000}秒)",
                                 ),
                             )
                         }
@@ -250,7 +255,11 @@ class DatabaseRepositoryImpl @Inject constructor(
                 }
             }
             is EngineResponse.Message -> if (looksLikeDbMessage(response.text)) log(response.text)
-            is EngineResponse.Error -> if (looksLikeDbMessage(response.text)) log(tr("오류: ${response.text}", "Error: ${response.text}", "错误: ${response.text}"))
+            is EngineResponse.Error -> if (looksLikeDbMessage(response.text)) {
+                // «Failed to create …»: no DONE follows a load that failed.
+                if (loadState == LoadState.LOADING) loadState = LoadState.NONE
+                log(tr("오류: ${response.text}", "Error: ${response.text}", "错误: ${response.text}", "エラー: ${response.text}"))
+            }
             else -> Unit
         }
     }
@@ -326,46 +335,46 @@ class DatabaseRepositoryImpl @Inject constructor(
         send(DbEditComment(comment, _position.value.moves))
         // The desktop re-reads the comment right after writing it (main.c:10939).
         send(DbQueryText(_position.value.moves))
-        log(tr("주석 저장", "Note saved", "注释已保存"))
+        log(tr("주석 저장", "Note saved", "注释已保存", "コメントを保存"))
     }
 
     override suspend fun editCellLabel(cell: Move, label: String): DbOpResult =
         guarded(write = true) {
             send(DbEditLabel(cell, label, _position.value.moves))
             log(
-                if (label.isBlank()) tr("${cell.label(_position.value.size)} 라벨 삭제", "${cell.label(_position.value.size)} label cleared", "已删除 ${cell.label(_position.value.size)} 的标签")
-                else tr("${cell.label(_position.value.size)} 라벨 = $label", "${cell.label(_position.value.size)} label = $label", "${cell.label(_position.value.size)} 标签 = $label"),
+                if (label.isBlank()) tr("${cell.label(_position.value.size)} 라벨 삭제", "${cell.label(_position.value.size)} label cleared", "已删除 ${cell.label(_position.value.size)} 的标签", "${cell.label(_position.value.size)} の文字を削除")
+                else tr("${cell.label(_position.value.size)} 라벨 = $label", "${cell.label(_position.value.size)} label = $label", "${cell.label(_position.value.size)} 标签 = $label", "${cell.label(_position.value.size)} の文字 = ${label}"),
             )
             refresh()
         }
 
     override suspend fun editTag(tag: Char?): DbOpResult = guarded(write = true) {
         send(DbEditRecord.tag(tag, _position.value.moves))
-        log(if (tag == null) tr("태그 삭제", "Tag cleared", "已清除标记") else tr("태그 = $tag", "Tag = $tag", "标记 = $tag"))
+        log(if (tag == null) tr("태그 삭제", "Tag cleared", "已清除标记", "タグを削除") else tr("태그 = $tag", "Tag = $tag", "标记 = $tag", "タグ = ${tag}"))
         refresh()
     }
 
     override suspend fun editValue(value: Int): DbOpResult = guarded(write = true) {
         send(DbEditRecord.value(value, _position.value.moves))
-        log(tr("값 = $value", "Value = $value", "估值 = $value"))
+        log(tr("값 = $value", "Value = $value", "估值 = $value", "値 = ${value}"))
         refresh()
     }
 
     override suspend fun editDepth(depth: Int): DbOpResult = guarded(write = true) {
         send(DbEditRecord.depth(depth, _position.value.moves))
-        log(tr("깊이 = $depth", "Depth = $depth", "深度 = $depth"))
+        log(tr("깊이 = $depth", "Depth = $depth", "深度 = $depth", "深さ = ${depth}"))
         refresh()
     }
 
     override suspend fun setBestMove(): DbOpResult = guarded(write = true) {
         send(DbSetBestMove(_position.value.moves))
-        log(tr("최선수로 표시", "Marked as the best move", "已标记为最佳着法"))
+        log(tr("최선수로 표시", "Marked as the best move", "已标记为最佳着法", "最善手に設定"))
         refresh()
     }
 
     override suspend fun clearBestMove(): DbOpResult = guarded(write = true) {
         send(DbClearBestMove(_position.value.moves))
-        log(tr("최선수 표시 해제", "Best-move mark cleared", "已取消最佳着法标记"))
+        log(tr("최선수 표시 해제", "Best-move mark cleared", "已取消最佳着法标记", "最善手の設定を解除"))
         refresh()
     }
 
@@ -373,14 +382,14 @@ class DatabaseRepositoryImpl @Inject constructor(
 
     override suspend fun deleteOne(): DbOpResult = guarded(write = true) {
         send(DbDeleteOne(_position.value.moves))
-        log(tr("이 국면 기록 삭제", "This position's record deleted", "已删除此局面的记录"))
+        log(tr("이 국면 기록 삭제", "This position's record deleted", "已删除此局面的记录", "この局面の記録を削除"))
         refresh()
     }
 
     override suspend fun deleteAll(scope: DbDeleteScope): DbOpResult =
         guarded(write = true, destructive = true) {
             send(DbDeleteAll(scope, _position.value.moves))
-            log(tr("일괄 삭제: ${scope.title()}", "Bulk delete: ${scope.title()}", "批量删除: ${scope.title()}"))
+            log(tr("일괄 삭제: ${scope.title()}", "Bulk delete: ${scope.title()}", "批量删除: ${scope.title()}", "一括削除: ${scope.title()}"))
             refresh()
         }
 
@@ -431,6 +440,7 @@ class DatabaseRepositoryImpl @Inject constructor(
                         "아직 데이터베이스를 불러오지 않았습니다 — 지금 불러오는 중이니 잠시 뒤 다시 저장하세요",
                         "No database is loaded yet — loading it now, save again in a moment",
                         "尚未载入数据库，正在载入，请稍后再保存",
+                        "データベースがまだ読み込まれていません — 読み込み中です。少し待ってからもう一度保存してください",
                     ),
                 )
             }
@@ -439,6 +449,7 @@ class DatabaseRepositoryImpl @Inject constructor(
                     "불러오기가 끝나지 않았습니다 — 지금 저장하면 파일이 읽다 만 사본으로 덮입니다",
                     "The load never finished — saving now would replace the file with a partial copy",
                     "载入尚未完成，现在保存会用不完整的副本覆盖文件",
+                    "読み込みが終わっていません — 今保存すると、読みかけの内容でファイルが上書きされます",
                 ),
             )
             LoadState.LOADED -> Unit
@@ -451,6 +462,7 @@ class DatabaseRepositoryImpl @Inject constructor(
                     "엔진이 탐색 중입니다 — 끝난 뒤에 저장합니다",
                     "The engine is still searching — the save waits for it",
                     "引擎正在搜索，搜索结束后再保存",
+                    "エンジンが探索中です — 終わってから保存します",
                 ),
             )
         }
@@ -462,6 +474,7 @@ class DatabaseRepositoryImpl @Inject constructor(
                         "이전 저장이 ${elapsed / 1000}초째 진행 중입니다 — 겹쳐 쓰면 파일이 잘립니다",
                         "The previous save has run for ${elapsed / 1000}s — overlapping writes truncate the file",
                         "上一次保存已进行 ${elapsed / 1000} 秒，重叠写入会截断文件",
+                        "前の保存が ${elapsed / 1000}秒続いています — 重ねて書くとファイルが壊れます",
                     ),
                 )
             }
@@ -473,21 +486,21 @@ class DatabaseRepositoryImpl @Inject constructor(
         return guarded(write = true) {
             send(command)
             log(
-                if (command == DbCompact) tr("접어 저장 요청", "Compact save requested", "已请求合并保存")
-                else tr("저장 요청", "Save requested", "已请求保存"),
+                if (command == DbCompact) tr("접어 저장 요청", "Compact save requested", "已请求合并保存", "まとめ保存を依頼")
+                else tr("저장 요청", "Save requested", "已请求保存", "保存を依頼"),
             )
         }
     }
 
     override suspend fun openFile(path: String): DbOpResult = guarded(write = true) {
         send(DbSetFile(path))
-        log(tr("DB 파일 지정: $path", "Database file: $path", "数据库文件: $path"))
+        log(tr("DB 파일 지정: $path", "Database file: $path", "数据库文件: $path", "DB ファイルを指定: ${path}"))
         refresh()
     }
 
     override suspend fun merge(path: String): DbOpResult = guarded(write = true) {
         send(DbMerge(path))
-        log(tr("병합: $path", "Merge: $path", "合并: $path"))
+        log(tr("병합: $path", "Merge: $path", "合并: $path", "結合: ${path}"))
         refresh()
     }
 
@@ -496,45 +509,45 @@ class DatabaseRepositoryImpl @Inject constructor(
             // main.c sends the board first so the engine splits at this position.
             send(EngineCommand.YxBoard(_position.value.placements()))
             send(DbSplit(path))
-            log(tr("분할: $path", "Split: $path", "拆分: $path"))
+            log(tr("분할: $path", "Split: $path", "拆分: $path", "分割: ${path}"))
         }
 
     override suspend fun importLib(path: String): DbOpResult = guarded(write = true) {
         send(DbLibImport(path))
-        log(tr("Lib 가져오기: $path", "Import Lib: $path", "导入 Lib: $path"))
+        log(tr("Lib 가져오기: $path", "Import Lib: $path", "导入 Lib: $path", "Lib の読み込み: ${path}"))
         refresh()
     }
 
     override suspend fun exportLib(path: String): DbOpResult = guarded(write = false) {
         send(DbLibExport(path))
-        log(tr("Lib 내보내기: $path", "Export Lib: $path", "导出 Lib: $path"))
+        log(tr("Lib 내보내기: $path", "Export Lib: $path", "导出 Lib: $path", "Lib の書き出し: ${path}"))
     }
 
     override suspend fun exportText(path: String, all: Boolean): DbOpResult =
         guarded(write = false) {
             if (all) send(DbTextExportAll(path)) else send(DbTextExport(path))
-            log(if (all) tr("전체 CSV 내보내기: $path", "Export everything as CSV: $path", "全部导出为 CSV: $path") else tr("이 분기 CSV 내보내기: $path", "Export this branch as CSV: $path", "将此分支导出为 CSV: $path"))
+            log(if (all) tr("전체 CSV 내보내기: $path", "Export everything as CSV: $path", "全部导出为 CSV: $path", "全体を CSV に書き出し: ${path}") else tr("이 분기 CSV 내보내기: $path", "Export this branch as CSV: $path", "将此分支导出为 CSV: $path", "この分岐を CSV に書き出し: ${path}"))
         }
 
     override suspend fun importText(path: String): DbOpResult = guarded(write = true) {
         send(DbTextImport(path))
-        log(tr("CSV 가져오기: $path", "Import CSV: $path", "导入 CSV: $path"))
+        log(tr("CSV 가져오기: $path", "Import CSV: $path", "导入 CSV: $path", "CSV の読み込み: ${path}"))
         refresh()
     }
 
     override suspend fun exportPositions(path: String): DbOpResult = guarded(write = false) {
         send(DbToPos(path))
-        log(tr("국면 목록 내보내기: $path", "Export position list: $path", "导出局面列表: $path"))
+        log(tr("국면 목록 내보내기: $path", "Export position list: $path", "导出局面列表: $path", "局面一覧の書き出し: ${path}"))
     }
 
     override suspend fun check(): DbOpResult = guarded(write = false) {
         send(DbCheck)
-        log(tr("무결성 검사 요청", "Integrity check requested", "已请求完整性检查"))
+        log(tr("무결성 검사 요청", "Integrity check requested", "已请求完整性检查", "整合性の検査を依頼"))
     }
 
     override suspend fun fix(): DbOpResult = guarded(write = true) {
         send(DbFix)
-        log(tr("복구 요청", "Repair requested", "已请求修复"))
+        log(tr("복구 요청", "Repair requested", "已请求修复", "修復を依頼"))
     }
 
     // ---- toggles -----------------------------------------------------------
@@ -568,7 +581,7 @@ class DatabaseRepositoryImpl @Inject constructor(
 
     /**
      * Is a search running? `Thinking` covers an analysis or a balance search;
-     * [EngineBusy] covers a review or a proof, which drive the engine directly
+     * [EngineBusy] covers a review, which drives the engine directly
      * and would otherwise look idle for their whole run.
      */
     private fun engineBusy(): Boolean =
@@ -585,11 +598,11 @@ class DatabaseRepositoryImpl @Inject constructor(
         block: () -> Unit,
     ): DbOpResult {
         val current = _state.value
-        if (!engine.state.value.isLive) return DbOpResult.Refused(tr("엔진에 연결되어 있지 않습니다", "Not connected to the engine", "未连接引擎"))
-        if (!current.enabled) return DbOpResult.Refused(tr("데이터베이스 사용이 꺼져 있습니다", "The database is turned off", "数据库未开启"))
-        if (write && current.readOnly) return DbOpResult.Refused(tr("읽기 전용 상태입니다", "The database is read-only", "数据库处于只读模式"))
+        if (!engine.state.value.isLive) return DbOpResult.Refused(tr("엔진에 연결되어 있지 않습니다", "Not connected to the engine", "未连接引擎", "エンジンに接続していません"))
+        if (!current.enabled) return DbOpResult.Refused(tr("데이터베이스 사용이 꺼져 있습니다", "The database is turned off", "数据库未开启", "データベースの使用がオフです"))
+        if (write && current.readOnly) return DbOpResult.Refused(tr("읽기 전용 상태입니다", "The database is read-only", "数据库处于只读模式", "読み取り専用です"))
         if (destructive && !current.destructiveUnlocked) {
-            return DbOpResult.Refused(tr("일괄 삭제 · 분할은 고급 사용자 모드에서 합니다 (설정)", "Bulk delete and split need expert mode (Settings)", "批量删除 · 拆分需要高级用户模式 (设置)"))
+            return DbOpResult.Refused(tr("일괄 삭제 · 분할은 고급 사용자 모드에서 합니다 (설정)", "Bulk delete and split need expert mode (Settings)", "批量删除 · 拆分需要高级用户模式 (设置)", "一括削除と分割は上級者モードで行います (設定)"))
         }
         block()
         return DbOpResult.Sent
@@ -614,7 +627,7 @@ class DatabaseRepositoryImpl @Inject constructor(
             if (!settings.settings.value.dbAutoSave) continue
             val result = runCatching { save(attachIfMissing = false) }.getOrNull()
             if (result is DbOpResult.Sent) {
-                log(tr("자동 저장 (${interval}분 주기)", "Auto-saved (every $interval min)", "自动保存 (每 $interval 分钟)"))
+                log(tr("자동 저장 (${interval}분 주기)", "Auto-saved (every $interval min)", "自动保存 (每 $interval 分钟)", "自動保存 (${interval}分ごと)"))
             }
         }
     }

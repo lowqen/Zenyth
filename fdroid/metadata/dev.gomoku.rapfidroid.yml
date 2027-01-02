@@ -13,26 +13,16 @@ Summary: Gomoku and renju analysis, powered by the Rapfi engine on your device
 
 Description: |-
     Zenyth (formerly RapfiDroid) is a gomoku and renju board with the Rapfi
-    engine running on the device itself — no server, works offline. Play against it, analyse a position,
-    see the principal variation and the evaluation bar, and let it mark renju
-    forbidden points, all offline.
+    engine running on the device itself: no server, no account, works offline.
 
-    * On-device engine (arm64 only), with the neural network weights bundled,
-      so nothing is downloaded on first run.
-    * A position database the engine builds on your phone and keeps between
-      sessions.
-    * Opening explorer: 249 named openings for the first four moves and an
-      11-grade evaluation of Black's fifth move.
-    * Game review, board image export, game record import and export, and the
-      67 settings of the desktop Yixin-Board interface.
-    * In English, Korean and Simplified Chinese (简体中文).
-    * An official joseki curriculum to browse and learn by playing. It is
-      fetched from zenythweb.pages.dev, the Zenyth Web site's static file, so new
-      lessons arrive without an update; nothing is sent, and a switch in
-      Settings turns this off.
-    * An optional server mode for a remote Rapfi with a large database. It is
-      off by default and behind an advanced switch; apart from the curriculum
-      file, nothing here talks to the network unless you turn it on.
+    * Analysis: the principal variations, the evaluation bar and graph, renju forbidden points and balance search, by an engine and neural network weights that are bundled (arm64 only).
+    * Bots: 36 characters and 25 engine levels to play, with hints, blindfold, the Taraguchi-10 opening and an estimate of your own Renju rating.
+    * Game review: a graded report of every move, kept and resumable, and a share card.
+    * Library: position databases the engine builds on your phone; open, merge and split them, or use the .db files of a folder.
+    * Openings: 249 named openings, an 11-grade evaluation of Black's fifth move, a move-order explorer and your own joseki.
+    * An official joseki curriculum to learn by playing. It is fetched from zenythweb.pages.dev, the Zenyth Web site's static file, so new lessons arrive without an update; nothing is sent, and a switch in Settings turns this off.
+    * An optional server mode for a remote Rapfi with a large database. It is off by default and behind an advanced switch; apart from the curriculum file, nothing here talks to the network unless you turn it on.
+    * TalkBack and keyboard play. In English, Korean, Japanese (日本語) and Simplified Chinese (简体中文).
 
     Real-game statistics are optional and are built on the device from a
     RenjuNet database you download yourself — that data is never bundled and
@@ -47,22 +37,27 @@ RepoType: git
 Repo: https://github.com/lowqen/Zenyth.git
 
 Builds:
-  - versionName: 0.14.0
-    versionCode: 14
-    commit: v0.14.0
+  - versionName: 0.17.0
+    versionCode: 22
+    commit: v0.17.0
     subdir: app
+    sudo:
+      - apt-get update
+      - apt-get install -y cmake make
     gradle:
       - yes
-    ndk: r27c
-    # The repo carries a prebuilt engine so that a plain `git clone && gradlew`
-    # works for contributors. F-Droid must not trust it — delete it and build
-    # the same commit of the engine from source.
+    ndk: r30
+    # The repo carries prebuilt engines so that a plain `git clone && gradlew`
+    # works for contributors. F-Droid must not trust them — delete both and
+    # build the same commit of the engine from source. The app picks one at run
+    # time: the dot-product build on ARMv8.2+, the plain NEON one elsewhere.
     rm:
       - app/src/main/jniLibs/arm64-v8a/libengine.so
+      - app/src/main/jniLibs/arm64-v8a/libengine_dotprod.so
     srclibs:
-      - Rapfi@8d16fc2cee9cfdec7ac007b24a7325c221aecb86
+      - Rapfi@d8c1a3acfc4be5b6e667e625e6b2a9368e6a66dd
     build:
-      - cmake -S $$Rapfi$$/Rapfi -B ../build-engine
+      - cmake -S $$Rapfi$$/Rapfi -B ../build-neon
         -DCMAKE_TOOLCHAIN_FILE=$$NDK$$/build/cmake/android.toolchain.cmake
         -DANDROID_ABI=arm64-v8a
         -DANDROID_PLATFORM=android-26
@@ -73,11 +68,27 @@ Builds:
         -DUSE_NEON_DOTPROD=OFF
         -DNO_COMMAND_MODULES=ON
         -DENABLE_LTO=ON
-      - cmake --build ../build-engine -j $(nproc)
+      - cmake --build ../build-neon -j $(nproc)
+      # The profile only steers code layout; the search result is the same without it.
+      - cmake -S $$Rapfi$$/Rapfi -B ../build-dotprod
+        -DCMAKE_TOOLCHAIN_FILE=$$NDK$$/build/cmake/android.toolchain.cmake
+        -DANDROID_ABI=arm64-v8a
+        -DANDROID_PLATFORM=android-26
+        -DANDROID_STL=c++_static
+        -DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON
+        -DCMAKE_BUILD_TYPE=Release
+        -DUSE_NEON=ON
+        -DUSE_NEON_DOTPROD=ON
+        -DNO_COMMAND_MODULES=ON
+        -DENABLE_LTO=ON
+        -DCMAKE_CXX_FLAGS="-fprofile-use=$PWD/../tools/pgo/rapfi-dotprod.profdata"
+        -DCMAKE_EXE_LINKER_FLAGS="-fprofile-use=$PWD/../tools/pgo/rapfi-dotprod.profdata"
+      - cmake --build ../build-dotprod -j $(nproc)
       - mkdir -p src/main/jniLibs/arm64-v8a
-      - cp ../build-engine/libengine.so src/main/jniLibs/arm64-v8a/libengine.so
+      - cp ../build-neon/libengine.so src/main/jniLibs/arm64-v8a/libengine.so
+      - cp ../build-dotprod/libengine.so src/main/jniLibs/arm64-v8a/libengine_dotprod.so
 
 AutoUpdateMode: Version
 UpdateCheckMode: Tags
-CurrentVersion: 0.14.0
-CurrentVersionCode: 14
+CurrentVersion: 0.17.0
+CurrentVersionCode: 22

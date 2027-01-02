@@ -19,7 +19,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -51,7 +50,7 @@ import dev.gomoku.zenyth.core.i18n.tr
 @Composable
 fun MiniAnalysisBar(viewModel: BoardViewModel, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     val ui by viewModel.uiState.collectAsStateWithLifecycle()
-    val live = ui.analyzing || ui.balancing || ui.game.thinking
+    val live = ui.analyzing || ui.balancing
     AnimatedVisibility(live, modifier = modifier, enter = expandFadeIn, exit = shrinkFadeOut) {
         MiniAnalysisContent(ui, onOpen = onOpen, onPause = viewModel::onStopAnalyze)
     }
@@ -85,9 +84,8 @@ internal fun MiniAnalysisContent(ui: BoardUiState, onOpen: () -> Unit, onPause: 
                 Column(Modifier.weight(1f)) {
                     Text(
                         when {
-                            ui.game.thinking -> tr("엔진이 생각 중", "Engine thinking", "引擎思考中")
                             best != null -> best.label(ui.render.size)
-                            else -> tr("읽는 중", "Reading", "读取中")
+                            else -> tr("읽는 중", "Reading", "读取中", "読み中")
                         },
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold).tabular(),
                         maxLines = 1,
@@ -95,9 +93,9 @@ internal fun MiniAnalysisContent(ui: BoardUiState, onOpen: () -> Unit, onPause: 
                     )
                     Text(
                         listOfNotNull(
-                            stats?.winRatePct?.let { tr("승률 $it%", "Win $it%", "胜率 $it%") },
-                            stats?.depth?.takeIf { it > 0 }?.let { tr("깊이 $it", "Depth $it", "深度 $it") },
-                            tr("${ui.moveCount}수", "move ${ui.moveCount}", "第${ui.moveCount}手"),
+                            stats?.winRatePct?.let { tr("승률 $it%", "Win $it%", "胜率 $it%", "勝率 ${it}%") },
+                            stats?.depth?.takeIf { it > 0 }?.let { tr("깊이 $it", "Depth $it", "深度 $it", "深さ ${it}") },
+                            tr("${ui.moveCount}수", "move ${ui.moveCount}", "第${ui.moveCount}手", "${ui.moveCount}手目"),
                         ).joinToString(" · "),
                         style = MaterialTheme.typography.labelMedium.tabular(),
                         color = scheme.onSurfaceVariant,
@@ -113,7 +111,7 @@ internal fun MiniAnalysisContent(ui: BoardUiState, onOpen: () -> Unit, onPause: 
                         contentColor = scheme.onPrimary,
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Filled.Pause, contentDescription = tr("엔진 멈춤", "Pause engine", "暂停引擎"))
+                            Icon(Icons.Filled.Pause, contentDescription = tr("엔진 멈춤", "Pause engine", "暂停引擎", "エンジンを止める"))
                         }
                     }
                 }
@@ -123,7 +121,7 @@ internal fun MiniAnalysisContent(ui: BoardUiState, onOpen: () -> Unit, onPause: 
 }
 
 /**
- * A game review or a proof at work, in the same bar (2026-10-31): it took over
+ * A game review at work, in the same bar (2026-10-31): it took over
  * from the coloured badge that sat on the board. The board shows what the
  * engine is doing; this says how far it has got, wherever the user is — the
  * job and its place, the engine's reading, the position in small, the wave,
@@ -152,14 +150,12 @@ internal fun ResearchMiniContent(run: ResearchRun, onOpen: () -> Unit, onStop: (
         color = scheme.surfaceContainerHigh,
     ) {
         Column {
-            key(run.wave) {
-                WavyProgress(
-                    fraction = run.fraction,
-                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 6.dp),
-                    perSecond = run.perSecond,
-                    ceiling = run.ceiling,
-                )
-            }
+            WavyProgress(
+                fraction = run.fraction,
+                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 6.dp),
+                perSecond = run.perSecond,
+                ceiling = run.ceiling,
+            )
             Row(
                 Modifier.padding(start = 10.dp, end = 10.dp, top = 4.dp, bottom = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -191,7 +187,7 @@ internal fun ResearchMiniContent(run: ResearchRun, onOpen: () -> Unit, onStop: (
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             Icons.Filled.Stop,
-                            contentDescription = if (run.prove) tr("증명 중지", "Stop the proof", "停止证明") else tr("리뷰 중지", "Stop the review", "停止复盘"),
+                            contentDescription = tr("리뷰 중지", "Stop the review", "停止复盘", "レビューを中止"),
                         )
                     }
                 }

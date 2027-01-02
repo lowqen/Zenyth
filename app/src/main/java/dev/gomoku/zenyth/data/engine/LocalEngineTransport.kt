@@ -49,7 +49,7 @@ class LocalEngineTransport(
                 .start()
         } catch (e: Exception) {
             throw LocalEngineUnavailable(
-                tr("엔진 프로세스를 시작하지 못했습니다: ${e.message ?: e::class.simpleName}", "Could not start the engine process: ${e.message ?: e::class.simpleName}", "无法启动引擎进程: ${e.message ?: e::class.simpleName}"),
+                tr("엔진 프로세스를 시작하지 못했습니다: ${e.message ?: e::class.simpleName}", "Could not start the engine process: ${e.message ?: e::class.simpleName}", "无法启动引擎进程: ${e.message ?: e::class.simpleName}", "エンジンのプロセスを起動できませんでした: ${e.message ?: e::class.simpleName}"),
                 e,
             )
         }

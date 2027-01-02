@@ -39,17 +39,21 @@ class IncomingLinks @Inject constructor() {
 
     fun consumeLesson(): LessonTarget? = _lesson.value.also { _lesson.value = null }
 
-    private val _review = MutableStateFlow(false)
+    private val _research = MutableStateFlow<ResearchPage?>(null)
 
-    /** A bot game was put on the board to be reviewed: the shell moves to the research tab. */
-    val review: StateFlow<Boolean> = _review.asStateFlow()
+    /**
+     * A line was put on the board to be studied — a bot game to review, a
+     * joseki's other move orders: the shell moves to the research tab, which
+     * opens that page.
+     */
+    val research: StateFlow<ResearchPage?> = _research.asStateFlow()
 
-    fun offerReview() {
-        _review.value = true
+    fun offerResearch(page: ResearchPage) {
+        _research.value = page
     }
 
-    fun consumeReview() {
-        _review.value = false
+    fun consumeResearch() {
+        _research.value = null
     }
 
     private val _position = MutableStateFlow<BoardHandoff?>(null)
@@ -61,6 +65,9 @@ class IncomingLinks @Inject constructor() {
 
     fun consumePosition(): BoardHandoff? = _position.value.also { _position.value = null }
 }
+
+/** The research tab's pages, in their order on the screen. */
+enum class ResearchPage { REVIEW, MOVE_ORDER, OPENINGS, RANKINGS }
 
 /**
  * A line for the board from another screen. [title] heads the card that keeps

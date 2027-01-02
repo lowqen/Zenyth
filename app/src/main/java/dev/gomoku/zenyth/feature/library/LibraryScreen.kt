@@ -1,5 +1,30 @@
 package dev.gomoku.zenyth.feature.library
 
+import dev.gomoku.zenyth.core.designsystem.component.QuietSwitch
+import dev.gomoku.zenyth.core.designsystem.component.softItems
+import dev.gomoku.zenyth.core.designsystem.component.softItem
+import dev.gomoku.zenyth.core.designsystem.component.dialogIn
+import androidx.compose.runtime.CompositionLocalProvider
+import dev.gomoku.zenyth.core.designsystem.component.hero
+import dev.gomoku.zenyth.core.designsystem.component.LocalHeroStage
+import dev.gomoku.zenyth.core.designsystem.component.LocalBarInset
+import dev.gomoku.zenyth.core.designsystem.component.aboveBar
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material.icons.automirrored.outlined.ViewList
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
+import dev.gomoku.zenyth.core.designsystem.component.RoundKey
+import dev.gomoku.zenyth.feature.settings.SearchPill
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -26,7 +51,6 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -39,7 +63,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -61,28 +84,26 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import dev.gomoku.zenyth.core.designsystem.component.CalmCard
 import dev.gomoku.zenyth.core.designsystem.component.ChipRow
 import dev.gomoku.zenyth.core.designsystem.component.DisclosureCard
 import dev.gomoku.zenyth.core.designsystem.component.EmptyState
-import dev.gomoku.zenyth.core.designsystem.component.FilledTonalButton
 import dev.gomoku.zenyth.core.designsystem.component.Hint
 import dev.gomoku.zenyth.core.designsystem.component.LabeledProgress
 import dev.gomoku.zenyth.core.designsystem.component.LocalSnackbarHostState
 import dev.gomoku.zenyth.core.designsystem.component.PillBadge
 import dev.gomoku.zenyth.core.designsystem.component.RailLayoutMin
 import dev.gomoku.zenyth.core.designsystem.component.ZenythCollapsingTopBar
-import dev.gomoku.zenyth.core.designsystem.component.ZenythFilterChip
-import dev.gomoku.zenyth.core.designsystem.component.ZenythSegmented
 import dev.gomoku.zenyth.core.designsystem.component.ZenythTopBar
 import dev.gomoku.zenyth.core.designsystem.component.rememberZenythHaptics
 import dev.gomoku.zenyth.core.designsystem.cover.DbCover
@@ -96,6 +117,8 @@ class LibraryHomeActions(
     val onRegrant: (String) -> Unit = {},
     val onRemoveFolder: (String) -> Unit = {},
     val onCard: (String) -> Unit = {},
+    /** A card's ▶: its DB on the board at once, without its page. */
+    val onPlay: (String) -> Unit = {},
     val onSort: (LibrarySort) -> Unit = {},
     val onList: (Boolean) -> Unit = {},
     val onImport: () -> Unit = {},
@@ -116,8 +139,9 @@ class LibraryHomeActions(
 /**
  * The library tab's first page (design §6.2, web `LibraryScreen`): the
  * chosen source's DBs as covers, «지금 붙은 DB» on top (the music app's «now
- * playing»), the trash under them, [+ 추가] for importing a file or making an
- * empty DB. 600dp and wider: the grid | the chosen card's page, side by side.
+ * playing»), the trash under them, and a round + in the header for importing a
+ * file or making an empty DB. Each card's ▶ opens it on the board (user
+ * request, 2027-01-02, after Mornye's library). 600dp and wider: the grid | the chosen card's page, side by side.
  *
  * Folder chips (L4): [이 기기] [폴더: …] [+ 폴더]. A folder whose grant is gone
  * keeps its chip; the line under the chips offers «폴더 다시 허용».
@@ -145,9 +169,9 @@ fun LibraryScreen(
         viewModel.undo.collect { u ->
             if (u == null) return@collect
             val r = snackbar.showSnackbar(
-                message = tr("«${u.title}» 을(를) 휴지통으로 옮겼습니다", "Moved «${u.title}» to the trash", "已将«${u.title}»移入回收站") +
+                message = tr("«${u.title}» 을(를) 휴지통으로 옮겼습니다", "Moved «${u.title}» to the trash", "已将«${u.title}»移入回收站", "「${u.title}」をゴミ箱に移しました") +
                     (u.kept?.let { " · $it" } ?: ""),
-                actionLabel = tr("되돌리기", "Undo", "撤销"),
+                actionLabel = tr("되돌리기", "Undo", "撤销", "元に戻す"),
                 duration = SnackbarDuration.Long,
             )
             if (r == SnackbarResult.ActionPerformed) viewModel.restore(u.ids) else viewModel.dismissUndo()
@@ -162,6 +186,11 @@ fun LibraryScreen(
             onRegrant = { id -> pickers.regrant(viewModel.reopenUri(id)) },
             onRemoveFolder = { viewModel.removeFolder(it) },
             onCard = { id -> if (wide) viewModel.select(id) else onOpenDetail(id) },
+            onPlay = { id ->
+                // Wide: the page beside the grid asks about a clash of rules; else this screen does.
+                if (wide) viewModel.select(id)
+                viewModel.requestOpen(id, OpenAt.Start)
+            },
             onSort = viewModel::setSort,
             onList = viewModel::setList,
             onImport = { pickers.importFile() },
@@ -178,18 +207,20 @@ fun LibraryScreen(
         )
         if (!wide) {
             LibraryHome(ui, actions)
+            RuleClashQuestion(viewModel)
         } else {
-            Row(Modifier.fillMaxSize()) {
+            // The cover and its page are side by side here: nothing to fly.
+            CompositionLocalProvider(LocalHeroStage provides null) { Row(Modifier.fillMaxSize()) {
                 LibraryHome(ui, actions, Modifier.weight(1f))
                 val shownId = ui.selectedId ?: ui.now?.id
                 Box(Modifier.weight(1f).fillMaxSize()) {
                     if (shownId != null) {
                         LibraryDetailPane(viewModel, shownId, busy, pickers, onBack = ui.selectedId?.let { { viewModel.select(null) } })
                     } else {
-                        Hint(tr("왼쪽에서 DB 를 고르세요.", "Choose a DB on the left.", "请在左侧选择数据库。"), Modifier.padding(24.dp))
+                        Hint(tr("왼쪽에서 DB 를 고르세요.", "Choose a DB on the left.", "请在左侧选择数据库。", "左から DB を選んでください。"), Modifier.padding(24.dp))
                     }
                 }
-            }
+            } }
         }
         LibraryOpSheets(viewModel, onMade = { id -> if (wide) viewModel.select(id) })
     }
@@ -256,7 +287,7 @@ fun LibraryDetailScreen(
     Box(Modifier.fillMaxSize()) {
         LibraryDetailPane(viewModel, id, busy, pickers, onBack = onBack, missing = onBack)
         // A copy started here («다른 곳으로») shows its progress and [취소] here too.
-        job?.let { JobBar(it, viewModel::cancelJob, Modifier.align(Alignment.BottomEnd).padding(16.dp)) }
+        job?.let { JobBar(it, viewModel::cancelJob, Modifier.align(Alignment.BottomEnd).padding(bottom = LocalBarInset.current).padding(16.dp)) }
     }
     LibraryOpSheets(viewModel)
 }
@@ -299,15 +330,7 @@ private fun LibraryDetailPane(
             onStopScan = viewModel::stopScan,
         ),
     )
-    val clash by viewModel.ruleClash.collectAsStateWithLifecycle()
-    clash?.let { c ->
-        RuleClashDialog(
-            c,
-            onSwitch = viewModel::openWithDbRule,
-            onAnyway = viewModel::openDespiteRule,
-            onDismiss = viewModel::dismissRuleClash,
-        )
-    }
+    RuleClashQuestion(viewModel)
     when (sheet) {
         DetailSheet.RENAME -> RenameSheet(ui, onDismiss = { sheet = null }) { title, alsoFile ->
             sheet = null
@@ -322,6 +345,19 @@ private fun LibraryDetailPane(
             viewModel.transfer(id, to, move)
         }
         null -> Unit
+    }
+}
+
+@Composable
+private fun RuleClashQuestion(viewModel: LibraryViewModel) {
+    val clash by viewModel.ruleClash.collectAsStateWithLifecycle()
+    clash?.let { c ->
+        RuleClashDialog(
+            c,
+            onSwitch = viewModel::openWithDbRule,
+            onAnyway = viewModel::openDespiteRule,
+            onDismiss = viewModel::dismissRuleClash,
+        )
     }
 }
 
@@ -390,7 +426,11 @@ fun LibraryHome(
     modifier: Modifier = Modifier,
     header: TopAppBarScrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(),
 ) {
-    var adding by remember { mutableStateOf(false) }
+    // The name search: null while closed. The page's own — nothing else needs it.
+    var query by rememberSaveable { mutableStateOf<String?>(null) }
+    val q = query?.trim().orEmpty()
+    val cards = if (q.isEmpty()) ui.cards else ui.cards.filter { it.title.contains(q, ignoreCase = true) }
+    BackHandler(enabled = query != null) { query = null }
     BackHandler(enabled = ui.picking, onBack = actions.onClearPicks)
     val onCard: (String) -> Unit = { id -> if (ui.picking) actions.onTogglePick(id) else actions.onCard(id) }
     Box(modifier.fillMaxSize()) {
@@ -398,105 +438,131 @@ fun LibraryHome(
             if (ui.picking) {
                 PickBar(ui, actions)
             } else {
-                ZenythCollapsingTopBar(title = tr("라이브러리", "Library", "资料库"), scrollBehavior = header)
+                ZenythCollapsingTopBar(
+                    title = tr("라이브러리", "Library", "资料库", "ライブラリ"),
+                    scrollBehavior = header,
+                    note = ui.cards.size.takeIf { it > 0 }?.let { n -> tr("DB ${n}개", if (n == 1) "1 DB" else "$n DBs", "$n 个数据库", "DB ${n}個") },
+                    trailing = { AddKey(enabled = !ui.blocked, actions) },
+                )
             }
-            LazyVerticalGrid(
-                columns = if (ui.list) GridCells.Fixed(1) else GridCells.Adaptive(148.dp),
+            QuietSwitch(ui.list, Modifier.fillMaxSize()) { asList -> LazyVerticalGrid(
+                columns = if (asList) GridCells.Fixed(1) else GridCells.Adaptive(if (threeAcross()) 104.dp else 148.dp),
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 96.dp),
+                contentPadding = aboveBar(PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = if (ui.job == null) 24.dp else 96.dp)),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalArrangement = Arrangement.spacedBy(if (ui.list) 8.dp else 16.dp),
+                verticalArrangement = Arrangement.spacedBy(if (asList) 8.dp else 14.dp),
             ) {
                 full("sources") { SourceChips(ui, actions) }
                 ui.folder?.let { f -> full("folder") { FolderLine(f, actions) } }
                 ui.now?.let { now -> full("now") { NowCard(now, onClick = { actions.onCard(now.id) }) } }
-                full("tools") { ToolsRow(ui, actions) }
+                full("tools") { ToolsRow(ui, actions, searching = query != null) { query = if (query == null) "" else null } }
+                query?.let { typed ->
+                    full("search") {
+                        SearchPill(typed, { query = it }, takeFocus = typed.isEmpty(), hint = tr("DB 이름 찾기", "Find a DB by name", "按名称查找数据库", "DB 名で探す"))
+                    }
+                }
+                if (q.isNotEmpty() && cards.isEmpty()) {
+                    full("no-match") { Hint(tr("«$q» 이름의 DB 가 없습니다", "No DB is named «$q»", "没有名为 «$q» 的数据库", "「${q}」という名前の DB はありません")) }
+                }
                 if (ui.loaded && ui.cards.isEmpty()) {
                     full("empty") {
                         // A folder that lost its grant is not empty — its DBs come back once allowed (L5-8 §20 «본 것» 2).
                         if (ui.folder?.lost == true) {
                             EmptyState(
                                 icon = Icons.Outlined.Inventory2,
-                                title = tr("폴더를 읽을 수 없습니다", "Can't read the folder", "无法读取文件夹"),
-                                body = tr("다시 허용하면 이 폴더의 DB 가 보입니다.", "Allow it again to see its DBs.", "重新授权后即可看到该文件夹中的数据库。"),
+                                title = tr("폴더를 읽을 수 없습니다", "Can't read the folder", "无法读取文件夹", "フォルダを読み込めません"),
+                                body = tr("다시 허용하면 이 폴더의 DB 가 보입니다.", "Allow it again to see its DBs.", "重新授权后即可看到该文件夹中的数据库。", "もう一度許可すると、このフォルダの DB が表示されます。"),
                             )
                         } else {
                             EmptyState(
                                 icon = Icons.Outlined.Inventory2,
-                                title = tr("아직 DB 가 없습니다", "No DBs yet", "还没有数据库"),
-                                body = tr("가져오거나 새로 만드세요.", "Import one or make a new one.", "请导入或新建。"),
+                                title = tr("아직 DB 가 없습니다", "No DBs yet", "还没有数据库", "まだ DB がありません"),
+                                body = tr("가져오거나 새로 만드세요.", "Import one or make a new one.", "请导入或新建。", "読み込むか、新しく作ってください。"),
                             )
                         }
                     }
                 }
-                items(ui.cards, key = { it.id }) { card ->
+                softItems(cards, key = { it.id }) { card ->
                     val picked = if (ui.picking) card.id in ui.picked else null
-                    if (ui.list) {
-                        ListRow(card, card.id == ui.selectedId, picked, onClick = { onCard(card.id) }, onLongClick = { actions.onStartPick(card.id) })
+                    val onPlay = { actions.onPlay(card.id) }.takeIf { card.hasFile && !card.working && !ui.picking }
+                    if (asList) {
+                        ListRow(card, card.id == ui.selectedId, picked, onClick = { onCard(card.id) }, onLongClick = { actions.onStartPick(card.id) }, onPlay = onPlay)
                     } else {
-                        CoverCard(card, card.id == ui.selectedId, picked, onClick = { onCard(card.id) }, onLongClick = { actions.onStartPick(card.id) })
+                        CoverCard(card, card.id == ui.selectedId, picked, onClick = { onCard(card.id) }, onLongClick = { actions.onStartPick(card.id) }, onPlay = onPlay)
                     }
                 }
                 if (ui.trash.isNotEmpty()) full("trash") { TrashFold(ui.trash, actions) }
-            }
+            } }
         }
-        Column(
-            Modifier.align(Alignment.BottomEnd).padding(16.dp),
-            horizontalAlignment = Alignment.End,
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            ui.job?.let { JobBar(it, actions.onCancelJob) }
-            if (!ui.picking) Box {
-                val addLabel = tr("추가", "Add", "添加")
-                ExtendedFloatingActionButton(
-                    onClick = { if (!ui.blocked) adding = true },
-                    icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                    // Said once, by the button's own name below.
-                    text = { Text(addLabel, Modifier.clearAndSetSemantics { }) },
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    // Its name, said outright: uiautomator found none on the phone (L5-6).
-                    modifier = Modifier.semantics {
-                        contentDescription = addLabel
-                        role = Role.Button
-                    },
-                )
-                DropdownMenu(expanded = adding, onDismissRequest = { adding = false }) {
-                    DropdownMenuItem(
-                        text = { Text(tr("가져오기 (.db)", "Import (.db)", "导入 (.db)")) },
-                        onClick = {
-                            adding = false
-                            actions.onImport()
-                        },
-                    )
-                    DropdownMenuItem(
-                        text = { Text(tr("새 DB", "New DB", "新数据库")) },
-                        onClick = {
-                            adding = false
-                            actions.onCreate()
-                        },
-                    )
-                }
-            }
+        ui.job?.let { JobBar(it, actions.onCancelJob, Modifier.align(Alignment.BottomEnd).padding(bottom = LocalBarInset.current).padding(16.dp)) }
+    }
+}
+
+/** The header's round +: a file to import, or an empty DB. */
+@Composable
+private fun AddKey(enabled: Boolean, actions: LibraryHomeActions) {
+    var adding by remember { mutableStateOf(false) }
+    Box(Modifier.padding(start = 6.dp, end = 4.dp)) {
+        RoundKey(Icons.Filled.Add, tr("추가", "Add", "添加", "追加"), onClick = { if (enabled) adding = true })
+        DropdownMenu(expanded = adding, onDismissRequest = { adding = false }) {
+            DropdownMenuItem(
+                text = { Text(tr("가져오기 (.db)", "Import (.db)", "导入 (.db)", "読み込む (.db)")) },
+                onClick = {
+                    adding = false
+                    actions.onImport()
+                },
+            )
+            DropdownMenuItem(
+                text = { Text(tr("새 DB", "New DB", "新数据库", "新しい DB")) },
+                onClick = {
+                    adding = false
+                    actions.onCreate()
+                },
+            )
         }
     }
 }
 
+/** Small covers, until the font is too large for the names under them. */
+@Composable
+private fun threeAcross(): Boolean = LocalDensity.current.fontScale <= 1.15f
+
 private fun LazyGridScope.full(key: String, content: @Composable () -> Unit) {
-    item(key = key, span = { GridItemSpan(maxLineSpan) }) { content() }
+    softItem(key = key, span = { GridItemSpan(maxLineSpan) }) { content() }
 }
 
 @Composable
 private fun SourceChips(ui: LibraryUiState, actions: LibraryHomeActions) {
     ChipRow {
         ui.sources.forEach { s ->
-            ZenythFilterChip(
-                selected = s.id == ui.sourceId,
-                onClick = { actions.onSource(s.id) },
-                label = { Text(s.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            )
+            SourcePill(s.label, selected = s.id == ui.sourceId) { actions.onSource(s.id) }
         }
-        ZenythFilterChip(selected = false, onClick = actions.onAddFolder, label = { Text(tr("+ 폴더", "+ Folder", "+ 文件夹")) })
+        SourcePill(tr("+ 폴더", "+ Folder", "+ 文件夹", "+ フォルダ"), selected = null, onClick = actions.onAddFolder)
+    }
+}
+
+/** A filled pill, tinted when chosen; [selected] null = a thing to do, not a choice. */
+@Composable
+private fun SourcePill(label: String, selected: Boolean?, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val on = selected == true
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.minimumInteractiveComponentSize().semantics {
+            role = if (selected == null) Role.Button else Role.Tab
+            if (selected != null) this.selected = on
+        },
+        shape = CircleShape,
+        color = if (on) lerp(scheme.secondaryContainer, scheme.primary, 0.10f) else scheme.surfaceContainer,
+        contentColor = if (on) scheme.onSecondaryContainer else scheme.onSurfaceVariant,
+    ) {
+        Text(
+            label,
+            Modifier.padding(horizontal = 18.dp, vertical = 9.dp).widthIn(max = 220.dp),
+            style = MaterialTheme.typography.labelLarge,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -504,57 +570,123 @@ private fun SourceChips(ui: LibraryUiState, actions: LibraryHomeActions) {
 private fun FolderLine(f: SourceChip, actions: LibraryHomeActions) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Hint(
-            if (f.lost) tr("이 폴더를 다시 쓰려면 허용이 필요합니다.", "This folder needs access again.", "需要重新授权此文件夹。")
-            else tr("폴더의 .db 파일이 보입니다. 이름 · 커버는 폴더의 zenyth-library.json 에 함께 둡니다.", "The folder's .db files show here. Names and covers live beside them in zenyth-library.json.", "显示文件夹中的 .db 文件。名称与封面保存在同一文件夹的 zenyth-library.json。"),
+            if (f.lost) tr("이 폴더를 다시 쓰려면 허용이 필요합니다.", "This folder needs access again.", "需要重新授权此文件夹。", "このフォルダを使うには、もう一度許可が必要です。")
+            else tr("폴더의 .db 파일이 보입니다. 이름 · 커버는 폴더의 zenyth-library.json 에 함께 둡니다.", "The folder's .db files show here. Names and covers live beside them in zenyth-library.json.", "显示文件夹中的 .db 文件。名称与封面保存在同一文件夹的 zenyth-library.json。", "フォルダの .db ファイルが表示されます。名前と表紙はフォルダの zenyth-library.json に一緒に保存します。"),
         )
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            if (f.lost) TextButton(onClick = { actions.onRegrant(f.id) }) { Text(tr("폴더 다시 허용", "Allow the folder again", "重新授权文件夹")) }
-            TextButton(onClick = { actions.onRemoveFolder(f.id) }) { Text(tr("라이브러리에서 빼기", "Remove from the library", "从资料库移除")) }
+            if (f.lost) TextButton(onClick = { actions.onRegrant(f.id) }) { Text(tr("폴더 다시 허용", "Allow the folder again", "重新授权文件夹", "フォルダをもう一度許可")) }
+            TextButton(onClick = { actions.onRemoveFolder(f.id) }) { Text(tr("라이브러리에서 빼기", "Remove from the library", "从资料库移除", "ライブラリから外す")) }
+        }
+    }
+}
+
+/** «지금 붙은 DB»: a low tile with its cover flush at the head. A tap opens its page. */
+@Composable
+private fun NowCard(now: LibraryCard, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth().semantics { role = Role.Button },
+        shape = RoundedCornerShape(22.dp),
+        color = scheme.surfaceContainer,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            // Grows with the words beside it, to stay flush with the tile.
+            val side = 84.dp * (1f + 0.75f * (LocalDensity.current.fontScale - 1f).coerceAtLeast(0f))
+            DbCover(now.cover, Modifier.size(side), seed = now.seed, corner = 0.dp, marks = false)
+            Column(Modifier.weight(1f).padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                Text(tr("지금 붙은 DB", "Attached now", "当前连接的数据库", "使用中の DB"), style = MaterialTheme.typography.labelMedium, color = scheme.primary)
+                Text(now.title, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(now.subtitle, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Icon(Icons.Filled.ChevronRight, contentDescription = null, Modifier.padding(end = 14.dp), tint = scheme.onSurfaceVariant)
+        }
+    }
+}
+
+/** The order as a word that opens a menu; the search and the layout as joined keys. */
+@Composable
+private fun ToolsRow(ui: LibraryUiState, actions: LibraryHomeActions, searching: Boolean, onSearch: () -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        SortWord(ui.sort, actions.onSort)
+        Spacer(Modifier.weight(1f))
+        Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+            val outer = 22.dp
+            val inner = 7.dp
+            ToolKey(
+                Icons.Filled.Search, tr("이름으로 찾기", "Find by name", "按名称查找", "名前で探す"), searching,
+                RoundedCornerShape(topStart = outer, bottomStart = outer, topEnd = inner, bottomEnd = inner), onSearch,
+            )
+            ToolKey(
+                if (ui.list) Icons.Outlined.GridView else Icons.AutoMirrored.Outlined.ViewList,
+                if (ui.list) tr("격자로 보기", "Show as a grid", "以网格显示", "グリッドで表示") else tr("목록으로 보기", "Show as a list", "以列表显示", "リストで表示"), false,
+                RoundedCornerShape(topStart = inner, bottomStart = inner, topEnd = outer, bottomEnd = outer),
+            ) { actions.onList(!ui.list) }
         }
     }
 }
 
 @Composable
-private fun NowCard(now: LibraryCard, onClick: () -> Unit) {
-    CalmCard {
-        Text(
-            tr("지금 붙은 DB", "Attached now", "当前连接的数据库"),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            DbCover(now.cover, Modifier.size(96.dp), seed = now.seed, corner = 12.dp)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(now.title, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(now.subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                FilledTonalButton(onClick = onClick) { Text(tr("기보 보기", "View", "查看")) }
+private fun ToolKey(icon: ImageVector, label: String, on: Boolean, shape: Shape, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.minimumInteractiveComponentSize().semantics { role = Role.Button },
+        shape = shape,
+        color = if (on) scheme.secondaryContainer else scheme.surfaceContainerHigh,
+        contentColor = if (on) scheme.onSecondaryContainer else scheme.onSurfaceVariant,
+    ) {
+        Box(Modifier.size(width = 54.dp, height = 44.dp), contentAlignment = Alignment.Center) {
+            Icon(icon, contentDescription = label, modifier = Modifier.size(22.dp))
+        }
+    }
+}
+
+@Composable
+private fun SortWord(sort: LibrarySort, onSort: (LibrarySort) -> Unit) {
+    val names = listOf(
+        LibrarySort.RECENT to tr("최근 사용순", "Most recent", "最近使用", "最近使った順"),
+        LibrarySort.NAME to tr("이름순", "By name", "按名称", "名前順"),
+        LibrarySort.SIZE to tr("크기순", "By size", "按大小", "大きさ順"),
+    )
+    var open by remember { mutableStateOf(false) }
+    Box {
+        Row(
+            Modifier
+                .heightIn(min = 48.dp)
+                .clip(CircleShape)
+                .clickable(role = Role.DropdownList, onClickLabel = tr("정렬 바꾸기", "Change the order", "更改排序", "並べ替え")) { open = true }
+                .padding(start = 4.dp, end = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(names.first { it.first == sort }.second, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
+            Icon(Icons.Filled.ArrowDropDown, contentDescription = null, Modifier.padding(start = 2.dp))
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            names.forEach { (value, name) ->
+                DropdownMenuItem(
+                    text = { Text(name) },
+                    modifier = Modifier.semantics { selected = value == sort },
+                    trailingIcon = if (value == sort) ({ Icon(Icons.Filled.Check, contentDescription = null) }) else null,
+                    onClick = {
+                        open = false
+                        onSort(value)
+                    },
+                )
             }
         }
     }
 }
 
+/** ▶ on a card: the DB on the board at once. */
 @Composable
-private fun ToolsRow(ui: LibraryUiState, actions: LibraryHomeActions) {
-    Row(
-        Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
+private fun PlayKey(title: String, onPlay: () -> Unit, modifier: Modifier = Modifier) {
+    val label = tr("«$title» 보드에서 열기", "Open «$title» on the board", "在棋盘上打开«$title»", "「${title}」を盤で開く")
+    Box(
+        modifier.clip(CircleShape).clickable(role = Role.Button, onClick = onPlay).semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
     ) {
-        ZenythSegmented(
-            options = listOf(
-                LibrarySort.RECENT to tr("최근", "Recent", "最近"),
-                LibrarySort.NAME to tr("이름", "Name", "名称"),
-                LibrarySort.SIZE to tr("크기", "Size", "大小"),
-            ),
-            selection = ui.sort,
-            onSelect = actions.onSort,
-        )
-        Spacer(Modifier.weight(1f))
-        ZenythSegmented(
-            options = listOf(false to tr("격자", "Grid", "网格"), true to tr("목록", "List", "列表")),
-            selection = ui.list,
-            onSelect = actions.onList,
-        )
+        Icon(Icons.Filled.PlayArrow, contentDescription = null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -566,7 +698,7 @@ private fun ToolsRow(ui: LibraryUiState, actions: LibraryHomeActions) {
 @Composable
 private fun Modifier.cardTouch(picked: Boolean?, onClick: () -> Unit, onLongClick: () -> Unit): Modifier {
     val haptics = rememberZenythHaptics()
-    val pickLabel = tr("고르기", "Pick", "选择")
+    val pickLabel = tr("고르기", "Pick", "选择", "選ぶ")
     return this
         .combinedClickable(
             role = Role.Button,
@@ -614,54 +746,77 @@ private fun PickBar(ui: LibraryUiState, actions: LibraryHomeActions) {
         engineChip = false,
         leading = {
             IconButton(onClick = actions.onClearPicks) {
-                Icon(Icons.Filled.Close, contentDescription = tr("고르기 끝내기", "Stop picking", "退出选择"))
+                Icon(Icons.Filled.Close, contentDescription = tr("고르기 끝내기", "Stop picking", "退出选择", "選択を終える"))
             }
             Text(
-                tr("${ui.picked.size}개 선택", "${ui.picked.size} picked", "已选 ${ui.picked.size} 个"),
+                tr("${ui.picked.size}개 선택", "${ui.picked.size} picked", "已选 ${ui.picked.size} 个", "${ui.picked.size}個を選択"),
                 style = MaterialTheme.typography.titleLarge,
                 maxLines = 1,
             )
         },
         actions = {
-            TextButton(onClick = actions.onSplitPicked, enabled = ui.canSplit) { Text(tr("나누기", "Split", "拆分")) }
-            TextButton(onClick = actions.onMergePicked, enabled = ui.canMerge) { Text(tr("합치기", "Merge", "合并")) }
+            TextButton(onClick = actions.onSplitPicked, enabled = ui.canSplit) { Text(tr("나누기", "Split", "拆分", "分割")) }
+            TextButton(onClick = actions.onMergePicked, enabled = ui.canMerge) { Text(tr("합치기", "Merge", "合并", "結合")) }
             TextButton(onClick = actions.onTrashPicked, enabled = ui.canTrash) {
-                Text(tr("지우기", "Delete", "删除"), color = if (ui.canTrash) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(tr("지우기", "Delete", "删除", "削除"), color = if (ui.canTrash) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },
     )
 }
 
 @Composable
-private fun CoverCard(card: LibraryCard, selected: Boolean, picked: Boolean?, onClick: () -> Unit, onLongClick: () -> Unit) {
-    val shape = RoundedCornerShape(16.dp)
+private fun CoverCard(card: LibraryCard, selected: Boolean, picked: Boolean?, onClick: () -> Unit, onLongClick: () -> Unit, onPlay: (() -> Unit)?) {
+    val scheme = MaterialTheme.colorScheme
     val ring = selected || picked == true
     Column(
-        Modifier
-            .clip(shape)
-            .then(if (ring) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, shape) else Modifier)
-            .cardTouch(picked, onClick, onLongClick)
-            .padding(4.dp),
+        Modifier.clip(RoundedCornerShape(20.dp)).cardTouch(picked, onClick, onLongClick),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Box {
-            DbCover(card.cover, Modifier.fillMaxWidth().aspectRatio(1f), seed = card.seed, corner = 12.dp)
-            Row(Modifier.padding(6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                if (card.attached) PillBadge(tr("붙음", "Attached", "已连接"), accent = true)
-                if (card.working) PillBadge(tr("작업 중", "Working", "处理中"))
-            }
-            if (picked != null) PickMark(picked, Modifier.align(Alignment.TopEnd).padding(6.dp))
+            DbCover(
+                card.cover,
+                Modifier
+                    .hero("cover-${card.id}")
+                    .fillMaxWidth()
+                    .aspectRatio(1f)
+                    .then(if (ring) Modifier.border(3.dp, scheme.primary, RoundedCornerShape(20.dp)) else Modifier),
+                seed = card.seed,
+                corner = 20.dp,
+                // While picking, the code's corner holds the check: the others can hold a stone.
+                marks = picked == null,
+            )
+            if (picked != null) PickMark(picked, Modifier.align(Alignment.TopStart).padding(8.dp))
         }
-        Column(Modifier.padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(card.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(card.subtitle, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        // As tall with ▶ as without, so the names of a row stand level.
+        Row(Modifier.padding(start = 2.dp).heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).padding(bottom = 4.dp)) {
+                Text(card.title, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                // The cover's corners are the code's and the name's, so the state is said here. Three
+                // across leave room for one thing: the state, else the count (the rest is on the card's page).
+                val state = when {
+                    card.working -> tr("작업 중", "Working", "处理中", "作業中")
+                    card.attached -> tr("붙음", "Attached", "已连接", "使用中")
+                    else -> null
+                }
+                val three = threeAcross()
+                Text(
+                    buildAnnotatedString {
+                        if (state != null) withStyle(SpanStyle(color = scheme.primary, fontWeight = FontWeight.SemiBold)) { append(state) }
+                        if (state == null || !three) {
+                            if (state != null) append(" · ")
+                            append(if (three) card.subtitle.substringBefore(" · ") else card.subtitle)
+                        }
+                    },
+                    style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            if (onPlay != null) PlayKey(card.title, onPlay, Modifier.size(width = 32.dp, height = 44.dp))
         }
     }
 }
 
 @Composable
-private fun ListRow(card: LibraryCard, selected: Boolean, picked: Boolean?, onClick: () -> Unit, onLongClick: () -> Unit) {
-    val shape = RoundedCornerShape(16.dp)
+private fun ListRow(card: LibraryCard, selected: Boolean, picked: Boolean?, onClick: () -> Unit, onLongClick: () -> Unit, onPlay: (() -> Unit)?) {
+    val shape = RoundedCornerShape(20.dp)
     Surface(
         shape = shape,
         color = if (selected || picked == true) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer,
@@ -669,13 +824,14 @@ private fun ListRow(card: LibraryCard, selected: Boolean, picked: Boolean?, onCl
     ) {
         Row(Modifier.padding(10.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
             if (picked != null) PickMark(picked)
-            DbCover(card.cover, Modifier.size(56.dp), seed = card.seed, corner = 10.dp)
+            DbCover(card.cover, Modifier.size(56.dp), seed = card.seed, corner = 14.dp)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(card.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(card.subtitle, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            if (card.attached) PillBadge(tr("붙음", "Attached", "已连接"), accent = true)
-            if (card.working) PillBadge(tr("작업 중", "Working", "处理中"))
+            if (card.attached) PillBadge(tr("붙음", "Attached", "已连接", "使用中"), accent = true)
+            if (card.working) PillBadge(tr("작업 중", "Working", "处理中", "作業中"))
+            if (onPlay != null) PlayKey(card.title, onPlay, Modifier.size(44.dp))
         }
     }
 }
@@ -695,16 +851,16 @@ private fun TrashFold(rows: List<TrashRow>, actions: LibraryHomeActions) {
             onDismiss = { confirm = null },
         )
     }
-    DisclosureCard(id = "lib-trash", title = tr("휴지통 (${rows.size})", "Trash (${rows.size})", "回收站 (${rows.size})")) {
-        Hint(tr("30일이 지나면 저절로 지워집니다.", "Deleted for good after 30 days.", "30 天后自动永久删除。"))
+    DisclosureCard(id = "lib-trash", title = tr("휴지통 (${rows.size})", "Trash (${rows.size})", "回收站 (${rows.size})", "ゴミ箱 (${rows.size})")) {
+        Hint(tr("30일이 지나면 저절로 지워집니다.", "Deleted for good after 30 days.", "30 天后自动永久删除。", "30日たつと自動で消えます。"))
         rows.forEach { r ->
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Column(Modifier.weight(1f)) {
                     Text(r.title, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(r.date, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                TextButton(onClick = { actions.onRestore(r.id) }) { Text(tr("되돌리기", "Restore", "恢复")) }
-                TextButton(onClick = { confirm = r }) { Text(tr("완전 삭제", "Delete permanently", "永久删除"), color = MaterialTheme.colorScheme.error) }
+                TextButton(onClick = { actions.onRestore(r.id) }) { Text(tr("되돌리기", "Restore", "恢复", "元に戻す")) }
+                TextButton(onClick = { confirm = r }) { Text(tr("완전 삭제", "Delete permanently", "永久删除", "完全に削除"), color = MaterialTheme.colorScheme.error) }
             }
         }
     }
@@ -722,28 +878,30 @@ internal fun RuleClashDialog(c: RuleClash, onSwitch: () -> Unit, onAnyway: () ->
     val board = LibraryFormat.rule("${names.getOrElse(c.boardRule) { "renju" }}-${c.boardSize}")
     val dbRule = db.substringBeforeLast(' ')
     AlertDialog(
+        modifier = Modifier.dialogIn(),
         onDismissRequest = onDismiss,
-        title = { Text(tr("규칙이 다릅니다", "Another rule", "规则不同")) },
+        title = { Text(tr("규칙이 다릅니다", "Another rule", "规则不同", "ルールが違います")) },
         text = {
             Text(
                 tr(
                     "이 DB 는 대부분 $db 국면입니다. 지금 판은 $board 입니다 — 이대로 열면 엔진이 DB 의 기록을 찾지 못합니다.",
                     "Most of this DB is $db. The board is $board — opened like this, the engine finds none of its records.",
                     "此数据库大多是 $db 局面。当前棋盘是 $board——这样打开，引擎找不到其中的记录。",
+                    "この DB はほとんどが ${db} の局面です。今の盤は ${board} です — このまま開くと、エンジンは DB の記録を見つけられません。",
                 ),
             )
         },
         confirmButton = {
             if (c.canSwitch) {
-                Button(onClick = onSwitch) { Text(tr("${dbRule}로 바꿔 열기", "Switch to $dbRule and open", "改为${dbRule}并打开")) }
+                Button(onClick = onSwitch) { Text(tr("${dbRule}로 바꿔 열기", "Switch to $dbRule and open", "改为${dbRule}并打开", "${dbRule} に変えて開く")) }
             } else {
-                Button(onClick = onAnyway) { Text(tr("그대로 열기", "Open anyway", "仍然打开")) }
+                Button(onClick = onAnyway) { Text(tr("그대로 열기", "Open anyway", "仍然打开", "このまま開く")) }
             }
         },
         dismissButton = {
             Row {
-                if (c.canSwitch) TextButton(onClick = onAnyway) { Text(tr("그대로 열기", "Open anyway", "仍然打开")) }
-                TextButton(onClick = onDismiss) { Text(tr("취소", "Cancel", "取消")) }
+                if (c.canSwitch) TextButton(onClick = onAnyway) { Text(tr("그대로 열기", "Open anyway", "仍然打开", "このまま開く")) }
+                TextButton(onClick = onDismiss) { Text(tr("취소", "Cancel", "取消", "キャンセル")) }
             }
         },
     )
@@ -753,14 +911,16 @@ internal fun RuleClashDialog(c: RuleClash, onSwitch: () -> Unit, onAnyway: () ->
 @Composable
 internal fun PurgeConfirmDialog(title: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
+        modifier = Modifier.dialogIn(),
         onDismissRequest = onDismiss,
-        title = { Text(tr("완전 삭제할까요?", "Delete permanently?", "要永久删除吗?")) },
+        title = { Text(tr("완전 삭제할까요?", "Delete permanently?", "要永久删除吗?", "完全に削除しますか？")) },
         text = {
             Text(
                 tr(
                     "«$title» 파일이 지워집니다. 되돌릴 수 없습니다.",
                     "«$title» and its file are deleted. This cannot be undone.",
                     "«$title» 的文件将被删除，且无法恢复。",
+                    "「${title}」のファイルが消えます。元に戻せません。",
                 ),
             )
         },
@@ -771,9 +931,9 @@ internal fun PurgeConfirmDialog(title: String, onConfirm: () -> Unit, onDismiss:
                     containerColor = MaterialTheme.colorScheme.error,
                     contentColor = MaterialTheme.colorScheme.onError,
                 ),
-            ) { Text(tr("완전 삭제", "Delete permanently", "永久删除")) }
+            ) { Text(tr("완전 삭제", "Delete permanently", "永久删除", "完全に削除")) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("취소", "Cancel", "取消")) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("취소", "Cancel", "取消", "キャンセル")) } },
     )
 }
 
@@ -790,7 +950,7 @@ private fun JobBar(job: JobLine, onCancel: () -> Unit, modifier: Modifier = Modi
                 Text(job.label, style = MaterialTheme.typography.labelLarge)
                 LabeledProgress(job.fraction)
             }
-            TextButton(onClick = onCancel, enabled = !job.cancelling) { Text(tr("취소", "Cancel", "取消")) }
+            TextButton(onClick = onCancel, enabled = !job.cancelling) { Text(tr("취소", "Cancel", "取消", "キャンセル")) }
         }
     }
 }

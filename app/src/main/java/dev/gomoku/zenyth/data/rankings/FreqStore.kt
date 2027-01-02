@@ -61,7 +61,7 @@ class FreqStore @Inject constructor(
             val staged = File(file.parentFile, "$FILE_NAME.part")
             staged.outputStream().buffered().use { json.encodeToStream(dto, it) }
             file.delete()
-            check(staged.renameTo(file)) { tr("랭킹 데이터를 저장하지 못했습니다", "Could not save the ranking data", "无法保存排行数据") }
+            check(staged.renameTo(file)) { tr("랭킹 데이터를 저장하지 못했습니다", "Could not save the ranking data", "无法保存排行数据", "ランキングのデータを保存できませんでした") }
             dto.toBundle().also { _bundle.value = it }
         }
     }

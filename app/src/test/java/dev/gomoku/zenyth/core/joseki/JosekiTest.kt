@@ -200,10 +200,12 @@ class JosekiTest {
 
     @Test
     fun `curriculum text picks the language, falling back to English then Korean`() {
-        val both = kotlinx.serialization.json.Json.parseToJsonElement("""{"ko":"가","en":"a","zh":"甲"}""")
+        val both = kotlinx.serialization.json.Json.parseToJsonElement("""{"ko":"가","en":"a","zh":"甲","ja":"あ"}""")
         val noZh = kotlinx.serialization.json.Json.parseToJsonElement("""{"ko":"가","en":"a"}""")
         val koOnly = kotlinx.serialization.json.Json.parseToJsonElement("""{"ko":"가"}""")
         assertThat(CurriculumJson.text(both, 100, AppLanguage.CHINESE)).isEqualTo("甲")
+        assertThat(CurriculumJson.text(both, 100, AppLanguage.JAPANESE)).isEqualTo("あ")
+        assertThat(CurriculumJson.text(noZh, 100, AppLanguage.JAPANESE)).isEqualTo("a")
         assertThat(CurriculumJson.text(both, 100, AppLanguage.KOREAN)).isEqualTo("가")
         assertThat(CurriculumJson.text(both, 100, AppLanguage.ENGLISH)).isEqualTo("a")
         assertThat(CurriculumJson.text(noZh, 100, AppLanguage.CHINESE)).isEqualTo("a")

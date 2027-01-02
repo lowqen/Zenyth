@@ -1,7 +1,5 @@
 package dev.gomoku.zenyth.feature.board
 
-import dev.gomoku.zenyth.core.designsystem.component.BoardMark
-import dev.gomoku.zenyth.core.designsystem.component.BoardMarkColors
 import dev.gomoku.zenyth.core.designsystem.component.BoardRender
 import dev.gomoku.zenyth.core.designsystem.component.DbLabel
 import dev.gomoku.zenyth.core.designsystem.component.ReviewFocus
@@ -11,13 +9,11 @@ import dev.gomoku.zenyth.core.i18n.appLanguage
 import dev.gomoku.zenyth.core.i18n.tr
 import dev.gomoku.zenyth.core.model.AnalysisSnapshot
 import dev.gomoku.zenyth.core.model.AppSettings
-import dev.gomoku.zenyth.core.model.BoardMode
 import dev.gomoku.zenyth.core.model.BoardTransform
 import dev.gomoku.zenyth.core.model.DbCell
 import dev.gomoku.zenyth.core.model.FontSpec
 import dev.gomoku.zenyth.core.model.FunctionScripts
 import dev.gomoku.zenyth.core.model.GameReport
-import dev.gomoku.zenyth.core.model.GameState
 import dev.gomoku.zenyth.core.model.GradingPreset
 import dev.gomoku.zenyth.core.model.Move
 import dev.gomoku.zenyth.core.model.MoveGrader
@@ -27,12 +23,8 @@ import dev.gomoku.zenyth.core.model.OpeningName
 import dev.gomoku.zenyth.core.model.OpeningTables
 import dev.gomoku.zenyth.core.model.Position
 import dev.gomoku.zenyth.core.model.PositionRecord
-import dev.gomoku.zenyth.core.model.ProvePhase
 import dev.gomoku.zenyth.core.model.ReviewProgress
 import dev.gomoku.zenyth.core.model.StoneColor
-import dev.gomoku.zenyth.core.model.T10Step
-import dev.gomoku.zenyth.core.model.t10Step
-import dev.gomoku.zenyth.core.model.t10Zone
 import dev.gomoku.zenyth.feature.board.BoardViewModel.Panel
 import dev.gomoku.zenyth.feature.board.BoardViewModel.Read
 import kotlinx.coroutines.flow.map
@@ -58,19 +50,17 @@ internal class BoardUiMapper(private val liveRecords: () -> List<PositionRecord>
         val current = read?.takeIf { it.moves == pos.moves }?.snap
         val hasData = read != null && (read.snap.pvs.isNotEmpty() || read.snap.stats.depth > 0)
         val stale = current == null && hasData
-        val analysisTab = p.mode == BoardMode.ANALYSIS
-        val quality = if (analysisTab) badgeFor(pos, p.report, config) else null
+        val quality = badgeFor(pos, p.report, config)
         return BoardUiState(
             render = buildRender(pos, current, p, config, quality),
             moveCount = pos.moves.size,
             connection = p.connection,
-            mode = p.mode,
             analyzing = p.analyzing,
             defending = p.defending,
             shown = current ?: read?.snap?.takeIf { stale },
             stale = stale,
             staleAt = if (stale) read.moves.size else 0,
-            eval = if (analysisTab) evalFor(pos, read, p) else null,
+            eval = evalFor(pos, read, p),
             multiPv = config.multiPv,
             previewPv = p.preview,
             winRateHistory = if (config.showWrGraph) winRates(history) else emptyList(),
@@ -78,7 +68,6 @@ internal class BoardUiMapper(private val liveRecords: () -> List<PositionRecord>
             playBestOnStop = p.playBest,
             showEvalBar = config.showEvalBar,
             showWrGraph = config.showWrGraph,
-            showWarning = config.showWarning,
             boardZoomPercent = config.boardZoomPercent,
             openingNames = openingNames(NamesKey(pos.moves, pos.size, appLanguage(), OpeningTables.names)),
             openingGrade = openingGrade(GradeKey(pos.moves, pos.size, OpeningTables.evals)),
@@ -93,15 +82,11 @@ internal class BoardUiMapper(private val liveRecords: () -> List<PositionRecord>
             balancing = p.balancing,
             positionString = positionString(BoardKey(pos.moves, pos.size)),
             game = p.game,
-            moveTimeMs = GameLevels.moveTimeOf(config.level, config.timeoutTurnSec),
-            strength = GameLevels.strengthOf(config.level, config.maxNode),
             sideToMove = pos.sideToMove,
             showForbidden = config.showForbidden,
             isRenju = config.isRenju,
-            rule = config.rule,
-            showClock = config.showClock,
-            openingNeedsOddSize = config.openingNeedsOddSize,
-            research = researchRun(pos, p),
+            baseRule = config.engineRule,
+            research = researchRun(p),
             toolbar = toolbar(p.toolbar),
             language = p.language,
             toolbarStyle = config.toolbarStyle,
@@ -131,26 +116,21 @@ internal class BoardUiMapper(private val liveRecords: () -> List<PositionRecord>
         return EvalView(rate * 100, evalCp = cp, mate = mate)
     }
 
-    /** The bar over the tabs while a review or a proof runs; see [ResearchRun]. */
-    private fun researchRun(pos: Position, panel: Panel): ResearchRun? = when {
-        panel.proveProgress.running -> proveRun(pos, panel)
-        panel.reviewProgress.running -> reviewRun(panel.reviewProgress)
-        else -> null
-    }
+    /** The bar over the tabs while a review runs; see [ResearchRun]. */
+    private fun researchRun(panel: Panel): ResearchRun? =
+        panel.reviewProgress.takeIf { it.running }?.let(::reviewRun)
 
     private fun reviewRun(r: ReviewProgress): ResearchRun {
         val positions = r.total + 1
-        val queue = r.queue?.let { tr("큐 ${it.index}/${it.total} · ", "Queue ${it.index}/${it.total} · ", "队列 ${it.index}/${it.total} · ") }.orEmpty()
         val reading = r.best?.let { best ->
             listOfNotNull(
-                tr("최선 ${best.label(r.size)}", "Best ${best.label(r.size)}", "最佳 ${best.label(r.size)}"),
+                tr("최선 ${best.label(r.size)}", "Best ${best.label(r.size)}", "最佳 ${best.label(r.size)}", "最善 ${best.label(r.size)}"),
                 mateOrRate(r.mate, r.winRatePct),
-                r.depth.takeIf { it > 0 }?.let { tr("깊이 $it", "depth $it", "深度 $it") },
+                r.depth.takeIf { it > 0 }?.let { tr("깊이 $it", "depth $it", "深度 $it", "深さ ${it}") },
             ).joinToString(" · ")
-        } ?: tr("읽는 중", "Reading", "读取中")
+        } ?: tr("읽는 중", "Reading", "读取中", "読み中")
         return ResearchRun(
-            prove = false,
-            title = queue + tr("게임 리뷰 · 국면 ${r.index}/$positions", "Game review · position ${r.index}/$positions", "对局复盘 · 局面 ${r.index}/$positions"),
+            title = tr("게임 리뷰 · 국면 ${r.index}/$positions", "Game review · position ${r.index}/$positions", "对局复盘 · 局面 ${r.index}/$positions", "棋譜レビュー · 局面 ${r.index}/${positions}"),
             detail = reading,
             stones = r.line.take(r.index),
             fraction = r.fraction,
@@ -162,56 +142,17 @@ internal class BoardUiMapper(private val liveRecords: () -> List<PositionRecord>
         )
     }
 
-    private fun proveRun(pos: Position, panel: Panel): ResearchRun {
-        val p = panel.proveProgress
-        val searching = p.phase == ProvePhase.SEARCH
-        val detail = if (searching) {
-            listOfNotNull(
-                if (p.attack) tr("공격", "Attack", "进攻") else tr("방어", "Defence", "防守"),
-                p.candTotal.takeIf { it > 0 }?.let { tr("후보 ${p.candIndex}/$it", "candidate ${p.candIndex}/$it", "候选 ${p.candIndex}/$it") },
-                p.depth.takeIf { it > 0 }?.let { tr("깊이 $it", "depth $it", "深度 $it") },
-                // Bare: this line carries five readings and the bar has one.
-                mateOrRate(p.mate, p.winRatePct, compact = true),
-                if (p.byDepth) {
-                    tr("${p.elapsedSec}초", "${p.elapsedSec}s", "${p.elapsedSec} 秒")
-                } else {
-                    tr("${p.elapsedSec}/${p.budget / 1000}초", "${p.elapsedSec}/${p.budget / 1000}s", "${p.elapsedSec}/${p.budget / 1000} 秒")
-                },
-            ).joinToString(" · ")
-        } else {
-            tr("탐색 ${p.searches}회 · 트리 ${p.nodes}개", "${p.searches} searches · ${p.nodes} nodes", "搜索 ${p.searches} 次 · 树 ${p.nodes} 个节点")
-        }
-        val line = panel.prove.ghost.entries.sortedBy { it.value }.map { it.key }
-        // The wave is the search under way: its depth against the budget's,
-        // or its time running on towards the budget's seconds.
-        val budget = p.budget.coerceAtLeast(1)
-        return ResearchRun(
-            prove = true,
-            title = tr("국면 증명 · 해결 ${p.resolved} · 미결 ${p.open}", "Proof · ${p.resolved} settled · ${p.open} open", "局面证明 · 已定 ${p.resolved} · 未定 ${p.open}"),
-            detail = detail,
-            stones = pos.moves.take(panel.prove.rootLen.coerceAtMost(pos.moves.size)) + line,
-            fraction = when {
-                !searching -> 0f
-                p.byDepth -> p.depth.toFloat() / budget
-                else -> p.elapsedSec * 1000f / budget
-            }.coerceIn(0f, 1f),
-            perSecond = if (searching && !p.byDepth) 1000f / budget else 0f,
-            wave = p.searches,
-        )
-    }
-
     /** A mate as «M5» («-M5» when the mover is the one mated), else the win rate. */
-    private fun mateOrRate(mate: Int, winRatePct: Int?, compact: Boolean = false): String? = when {
+    private fun mateOrRate(mate: Int, winRatePct: Int?): String? = when {
         mate > 0 -> "M$mate"
         mate < 0 -> "-M${-mate}"
-        compact -> winRatePct?.let { "$it%" }
-        else -> winRatePct?.let { tr("승률 $it%", "win $it%", "胜率 $it%") }
+        else -> winRatePct?.let { tr("승률 $it%", "win $it%", "胜率 $it%", "勝率 ${it}%") }
     }
 
     /**
      * Where a running review is reading, when the board shows its line — the
-     * line itself or the start of it. A queued game, or a board moved off the
-     * line, gets nothing drawn: the bar still says where the review is.
+     * line itself or the start of it. A board moved off the line gets nothing
+     * drawn: the bar still says where the review is.
      */
     private fun reviewFocus(pos: Position, r: ReviewProgress): ReviewFocus? {
         if (!r.running || r.size != pos.size) return null
@@ -236,12 +177,11 @@ internal class BoardUiMapper(private val liveRecords: () -> List<PositionRecord>
         config: AppSettings,
         quality: MoveQuality?,
     ): BoardRender {
-        val analysisTab = panel.mode == BoardMode.ANALYSIS
         // A review reading this line takes the board over: its place in the
         // game and the engine's best there — and none of the analysis overlay,
         // which belongs to whatever was read before.
         val review = reviewFocus(pos, panel.reviewProgress)
-        val shown = if (analysisTab && review == null) snap else null
+        val shown = if (review == null) snap else null
         val pv = when {
             panel.preview != null -> shown?.pvs?.firstOrNull { it.index == panel.preview }?.line
             else -> shown?.best?.line?.ifEmpty { shown.realtimeLine }
@@ -249,7 +189,7 @@ internal class BoardUiMapper(private val liveRecords: () -> List<PositionRecord>
         val ghosts = pv.filterNot { pos.moves.contains(it) }.take(GHOST_LIMIT)
         val bestMark = shown?.realtimeBest ?: shown?.best?.head
         val overlay = config.showAnalysis && shown != null
-        val dbShown = analysisTab && review == null && config.useDatabase && !panel.game.thinking
+        val dbShown = review == null && config.useDatabase
         val dbLabels = if (dbShown) {
             dbLabelsOf(DbLabelsKey(panel.db.snapshot.cells, config.showBoardText))
         } else {
@@ -278,23 +218,12 @@ internal class BoardUiMapper(private val liveRecords: () -> List<PositionRecord>
             } else {
                 emptyMap()
             },
-            prove = panel.prove.takeIf { it.active },
             review = review,
             blocked = panel.blocked,
-            zone = panel.game.t10Zone(pos.moves.size),
-            marks = t10Marks(panel.game, pos.moves.size),
             showNumbers = config.showNumber,
             textScale = fromSettings(config).textScale,
             palette = fromSettings(config).palette,
         )
-    }
-
-    /** The fifth-move candidates of Taraguchi-10, numbered. */
-    private fun t10Marks(game: GameState, n: Int): Map<Move, BoardMark> {
-        val step = game.t10Step(n)
-        if (step != T10Step.Offer && step != T10Step.Pick) return emptyMap()
-        val cells = if (step == T10Step.Offer) game.t10.draft else game.t10.offers
-        return cells.withIndex().associate { (i, m) -> m to BoardMark("${i + 1}", BoardMarkColors.Good) }
     }
 
     /**

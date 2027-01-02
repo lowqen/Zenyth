@@ -81,7 +81,7 @@ object SplitPlanner {
     /** Bucket 26 — what the index could not classify (web `NONSTD`). */
     const val UNCLASSIFIED = Opening26.COUNT
 
-    fun openingName(i: Int): String = if (i == UNCLASSIFIED) tr("미분류", "Unclassified", "未分类") else Opening26.name(i)
+    fun openingName(i: Int): String = if (i == UNCLASSIFIED) tr("미분류", "Unclassified", "未分类", "未分類") else Opening26.name(i)
 
     /** The criteria this count can offer, with their counts (null: not available). */
     fun available(c: JobResult.SplitCounted, baseStones: Int): Map<SplitCriterion, Long?> = linkedMapOf(
@@ -118,7 +118,7 @@ object SplitPlanner {
                     listOf(
                         PlannedOut(
                             SplitOutSpec(openings = ids, count = ids.sumOf { o[it] }),
-                            name(tr("주형 ${ids.size}개", "${ids.size} openings", "${ids.size} 个开局")),
+                            name(tr("주형 ${ids.size}개", "${ids.size} openings", "${ids.size} 个开局", "珠型 ${ids.size}個")),
                             LibraryCover(LibraryCover.AUTO, seed = ui.cover.seed),
                         ),
                     )
@@ -136,13 +136,13 @@ object SplitPlanner {
             SplitCriterion.UNDER -> {
                 val n = c.under ?: 0L
                 if (n > 0 && ui.baseStones > 0) {
-                    listOf(PlannedOut(SplitOutSpec(names = listOf(SplitBuckets.IN), count = n), name(tr("${ui.baseStones}수 국면 아래", "under the ${ui.baseStones}-move position", "${ui.baseStones} 手局面之下")), ui.cover))
+                    listOf(PlannedOut(SplitOutSpec(names = listOf(SplitBuckets.IN), count = n), name(tr("${ui.baseStones}수 국면 아래", "under the ${ui.baseStones}-move position", "${ui.baseStones} 手局面之下", "${ui.baseStones}手の局面より下")), ui.cover))
                 } else {
                     emptyList()
                 }
             }
             SplitCriterion.SOLVED ->
-                if (c.solved > 0) listOf(PlannedOut(SplitOutSpec(names = listOf(SplitBuckets.SOLVED), count = c.solved), name(tr("풀린 국면", "solved", "已解局面")), ui.cover))
+                if (c.solved > 0) listOf(PlannedOut(SplitOutSpec(names = listOf(SplitBuckets.SOLVED), count = c.solved), name(tr("풀린 국면", "solved", "已解局面", "解決済みの局面")), ui.cover))
                 else emptyList()
             SplitCriterion.RULE -> c.rules.keys.filter { it in ui.rules && (c.rules[it] ?: 0L) > 0 }.map { k ->
                 PlannedOut(SplitOutSpec(names = listOf(k), count = c.rules.getValue(k)), name(LibraryFormat.rule(k)), ui.cover)

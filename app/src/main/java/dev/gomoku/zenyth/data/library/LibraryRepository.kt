@@ -6,6 +6,7 @@ import android.provider.OpenableColumns
 import android.util.Log
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.gomoku.zenyth.core.i18n.tr
+import dev.gomoku.zenyth.core.model.ConnectionState
 import dev.gomoku.zenyth.core.model.Move
 import dev.gomoku.zenyth.data.library.job.ExpectedFile
 import dev.gomoku.zenyth.data.library.job.JobCopier
@@ -24,16 +25,20 @@ import dev.gomoku.zenyth.domain.library.LibraryEntry
 import dev.gomoku.zenyth.domain.library.LibraryFileNames
 import dev.gomoku.zenyth.domain.library.LibraryPositions
 import dev.gomoku.zenyth.domain.library.StartMode
+import dev.gomoku.zenyth.domain.library.ZdbFiles
 import dev.gomoku.zenyth.domain.library.yxdb.DbStats
 import dev.gomoku.zenyth.domain.library.yxdb.MergePolicy
 import dev.gomoku.zenyth.domain.library.yxdb.SplitPlan
 import dev.gomoku.zenyth.domain.repository.DatabaseRepository
+import dev.gomoku.zenyth.domain.repository.EngineRepository
 import dev.gomoku.zenyth.domain.repository.SettingsRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -142,6 +147,7 @@ class LibraryRepository @Inject constructor(
     private val settings: SettingsRepository,
     private val zdb: ZdbStore,
     private val endpoints: EndpointStore,
+    private val engine: EngineRepository,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val _state = MutableStateFlow(LibraryState())
@@ -163,6 +169,11 @@ class LibraryRepository @Inject constructor(
     /** Merge · split (L5-7) — the attached entry folds first, its folder copy goes home. */
     private val ops = LibraryOps(opRunner, attach::foldForJob, unpack = zdb::unpack)
 
+    /** The background conversion ([nextToUpgrade]). */
+    private val upgradeTried: MutableSet<String> = ConcurrentHashMap.newKeySet()
+    @Volatile private var upgradeJob: Job? = null
+    @Volatile private var upgrading: String? = null
+
     /** User ops running now: the background count waits for them ([nextToScan]). */
     private val opsRunning = AtomicInteger(0)
 
@@ -178,10 +189,10 @@ class LibraryRepository @Inject constructor(
             attach.notices.collect { o ->
                 when (o) {
                     is WriteBackOutcome.Conflict -> {
-                        _notices.tryEmit(tr("폴더의 파일이 그새 바뀌어 기기 사본을 «${o.name}» 으로 따로 두었습니다", "The folder's file changed meanwhile — this device's copy is beside it as «${o.name}»", "文件夹中的文件已被修改，本机副本另存为«${o.name}»"))
+                        _notices.tryEmit(tr("폴더의 파일이 그새 바뀌어 기기 사본을 «${o.name}» 으로 따로 두었습니다", "The folder's file changed meanwhile — this device's copy is beside it as «${o.name}»", "文件夹中的文件已被修改，本机副本另存为«${o.name}»", "フォルダのファイルが途中で変わったため、端末のコピーを「${o.name}」として別に残しました"))
                         runCatching { load() }
                     }
-                    is WriteBackOutcome.Deferred -> _notices.tryEmit(tr("폴더에 아직 쓰지 못했습니다 (${o.reason}) — 다음에 다시 합니다", "Not written to the folder yet (${o.reason}) — trying again later", "尚未写回文件夹 (${o.reason})，稍后重试"))
+                    is WriteBackOutcome.Deferred -> _notices.tryEmit(tr("폴더에 아직 쓰지 못했습니다 (${o.reason}) — 다음에 다시 합니다", "Not written to the folder yet (${o.reason}) — trying again later", "尚未写回文件夹 (${o.reason})，稍后重试", "フォルダにまだ書き込めていません (${o.reason}) — あとでもう一度試します"))
                     // The sidecar got a new identity · «마지막 저장» (and lost its stats on a new tail): read it again.
                     is WriteBackOutcome.Written -> runCatching { reread(o.sourceId) }
                     else -> Unit
@@ -292,7 +303,7 @@ class LibraryRepository @Inject constructor(
     suspend fun create(sourceId: String, title: String): Pair<LibraryItem?, String?> {
         val src = sourceOf(sourceId) ?: return null to noFolder()
         if (src.access.value != SourceAccess.GRANTED) return null to lostFolder()
-        val clean = title.trim().ifEmpty { tr("새 DB", "New DB", "新数据库") }
+        val clean = title.trim().ifEmpty { tr("새 DB", "New DB", "新数据库", "新しい DB") }
         return try {
             val made = LibraryEntries.newEntry(clean, "", LibraryCover.ECLIPSE)
             val file = when (src.kind) {
@@ -321,9 +332,13 @@ class LibraryRepository @Inject constructor(
         return try {
             val (display, size) = withContext(Dispatchers.IO) { describe(uri) }
             val title = display.replace(DB_SUFFIX, "").ifEmpty { display }
+            val isZdb = withContext(Dispatchers.IO) { cr.openInputStream(uri)?.use { ZdbFiles.hasMagic(it) } == true }
+            if (isZdb && src.kind != SourceKind.APP) {
+                return tr("ZDB 파일은 이 기기에만 넣을 수 있어요", "A ZDB file can only go into this device's storage", "ZDB 文件只能导入到本机", "ZDB ファイルはこの端末にだけ追加できます")
+            }
             val made = LibraryEntries.newEntry(title, "", LibraryCover.AUTO)
             val file = when (src.kind) {
-                SourceKind.APP -> AppDirSource.fileNameOf(made.id)
+                SourceKind.APP -> if (isZdb) AppDirSource.newFileNameOf(made.id) else AppDirSource.fileNameOf(made.id)
                 SourceKind.SAF -> LibraryFileNames.fileNameFor(title, takenNames(src, null))
             }
             val placed = src.writeAtomic(file) { staged ->
@@ -337,7 +352,7 @@ class LibraryRepository @Inject constructor(
                         CopyTo({ staged.openOutput() }, { staged.openFd("wt") }),
                     )
                     val back = withContext(Dispatchers.IO) { staged.openInput().use { Fingerprint.read(it, size, 0) } }
-                    if (back.tail != tail || back.size != size) throw IOException(tr("가져온 사본이 원본과 다릅니다", "The imported copy does not match", "导入的副本与原件不一致"))
+                    if (back.tail != tail || back.size != size) throw IOException(tr("가져온 사본이 원본과 다릅니다", "The imported copy does not match", "导入的副本与原件不一致", "取り込んだコピーが元のファイルと一致しません"))
                 } else {
                     withContext(Dispatchers.IO) {
                         val input = cr.openInputStream(uri) ?: throw FileNotFoundException(display)
@@ -409,7 +424,7 @@ class LibraryRepository @Inject constructor(
         } catch (t: Throwable) {
             Log.w(TAG, "file rename of $id failed", t)
             if (!quiet) edit(src) { l -> l.map { if (it.id == id) it.copy(fileRenamePending = want) else it } }
-            if (quiet) null else tr("파일 이름은 그대로 두었습니다 — 다음에 다시 시도합니다", "The file name stayed — it will be tried again later", "文件名保持不变，稍后重试")
+            if (quiet) null else tr("파일 이름은 그대로 두었습니다 — 다음에 다시 시도합니다", "The file name stayed — it will be tried again later", "文件名保持不变，稍后重试", "ファイル名はそのままです — あとでもう一度試します")
         }
     }
 
@@ -440,7 +455,9 @@ class LibraryRepository @Inject constructor(
     // ── trash ──────────────────────────────────────────────────────────
 
     /** Into the source's trash — no question, a 10 s «되돌리기» (design §6.2). The attached entry stays. */
-    suspend fun trash(ids: List<String>): String? {
+    suspend fun trash(ids: List<String>): String? = stilled { trashNow(ids) }
+
+    private suspend fun trashNow(ids: List<String>): String? {
         val attached = store.attached()?.entryId
         val done = ArrayList<String>()
         var title = ""
@@ -474,14 +491,14 @@ class LibraryRepository @Inject constructor(
         }
         val kept = keptNote(keptAttached, keptBusy)
         if (done.isNotEmpty()) {
-            val label = if (done.size == 1) title else tr("${done.size}개", "${done.size} DBs", "${done.size} 个")
+            val label = if (done.size == 1) title else tr("${done.size}개", "${done.size} DBs", "${done.size} 个", "${done.size}個")
             // The undo line says what stayed: a notice of its own would wait behind it.
             _state.update { it.copy(undo = LibraryUndo(done, label, System.currentTimeMillis(), kept)) }
             return null
         }
         return when {
-            keptAttached && keptBusy == 0 && ids.size == 1 -> tr("붙어 있는 DB 는 지울 수 없습니다. 다른 DB 를 먼저 여세요", "The attached DB cannot be deleted — open another one first", "已连接的数据库不能删除，请先打开其他数据库")
-            kept != null -> tr("지우지 않았습니다 — $kept", "Nothing deleted — $kept", "未删除 — $kept")
+            keptAttached && keptBusy == 0 && ids.size == 1 -> tr("붙어 있는 DB 는 지울 수 없습니다. 다른 DB 를 먼저 여세요", "The attached DB cannot be deleted — open another one first", "已连接的数据库不能删除，请先打开其他数据库", "使用中の DB は削除できません。先に別の DB を開いてください")
+            kept != null -> tr("지우지 않았습니다 — $kept", "Nothing deleted — $kept", "未删除 — $kept", "削除しませんでした — ${kept}")
             else -> null
         }
     }
@@ -548,7 +565,7 @@ class LibraryRepository @Inject constructor(
         throw e
     } catch (t: Throwable) {
         Log.w(TAG, "add folder failed", t)
-        null to tr("폴더를 쓸 권한을 받지 못했습니다", "Could not get access to the folder", "未能获得文件夹权限")
+        null to tr("폴더를 쓸 권한을 받지 못했습니다", "Could not get access to the folder", "未能获得文件夹权限", "フォルダのアクセス権を得られませんでした")
     }
 
     /** The picker's answer to «폴더 다시 허용» — the same folder takes its grant again. */
@@ -559,7 +576,7 @@ class LibraryRepository @Inject constructor(
     /** «라이브러리에서 빼기» — the folder's files and sidecar stay as they are. */
     suspend fun removeFolder(id: String): String? {
         val a = store.attached()
-        if (a?.sourceId == id) return tr("붙어 있는 DB 의 폴더는 뺄 수 없습니다. 다른 DB 를 먼저 여세요", "The attached DB's folder cannot be removed — open another DB first", "已连接数据库所在的文件夹不能移除，请先打开其他数据库")
+        if (a?.sourceId == id) return tr("붙어 있는 DB 의 폴더는 뺄 수 없습니다. 다른 DB 를 먼저 여세요", "The attached DB's folder cannot be removed — open another DB first", "已连接数据库所在的文件夹不能移除，请先打开其他数据库", "使用中の DB のフォルダは外せません。先に別の DB を開いてください")
         for (m in store.marks().filter { it.sourceId == id && !it.dirty }) store.dropStaging(m.key)
         sources.removeFolder(id)
         load()
@@ -575,13 +592,15 @@ class LibraryRepository @Inject constructor(
      * next start opens it. «DB 사용» comes on when it was off.
      */
     suspend fun open(id: String, at: OpenAt, boardSize: Int, mode: StartMode = StartMode.BRANCH): OpenOutcome {
-        val it0 = item(id) ?: return OpenOutcome.Refused(tr("라이브러리에 없는 DB 입니다", "That DB is not in the library", "资料库中没有该数据库"))
+        val it0 = item(id) ?: return OpenOutcome.Refused(tr("라이브러리에 없는 DB 입니다", "That DB is not in the library", "资料库中没有该数据库", "ライブラリにない DB です"))
         if (!endpoints.localMode.first()) {
-            return OpenOutcome.Refused(tr("서버 엔진에서는 열 수 없습니다 — 설정 ▸ 엔진에서 기기 내 엔진으로 바꾼 뒤 여세요", "Only the engine on this phone opens library DBs — switch in Settings ▸ Engine", "服务器引擎无法打开，请在 设置 ▸ 引擎 中切换到本机引擎"))
+            return OpenOutcome.Refused(tr("서버 엔진에서는 열 수 없습니다 — 설정 ▸ 엔진에서 기기 내 엔진으로 바꾼 뒤 여세요", "Only the engine on this phone opens library DBs — switch in Settings ▸ Engine", "服务器引擎无法打开，请在 设置 ▸ 引擎 中切换到本机引擎", "サーバーエンジンでは開けません — 設定 ▸ エンジンで端末内エンジンに切り替えてから開いてください"))
         }
         val src = sourceOf(it0.sourceId) ?: return OpenOutcome.Refused(noFolder())
         if (src.access.value != SourceAccess.GRANTED) return OpenOutcome.Refused(lostFolder())
-        when (val r = attach.switchTo(src, it0.entry)) {
+        // Another entry being converted holds the switch up for a minute: it can wait, this cannot.
+        if (upgrading != null && upgrading != id) stopUpgrade()
+        when (val r = holding(listOf(id)) { attach.switchTo(src, it0.entry) }) {
             is AttachOutcome.Failed -> return OpenOutcome.Refused(r.reason)
             else -> Unit
         }
@@ -606,9 +625,9 @@ class LibraryRepository @Inject constructor(
     suspend fun transfer(id: String, toSourceId: String, move: Boolean): String? {
         val it0 = item(id) ?: return null
         if (move && id == store.attached()?.entryId) {
-            return tr("붙어 있는 DB 는 옮길 수 없습니다. 복사하세요", "The attached DB cannot be moved — copy it instead", "已连接的数据库不能移动，请复制")
+            return tr("붙어 있는 DB 는 옮길 수 없습니다. 복사하세요", "The attached DB cannot be moved — copy it instead", "已连接的数据库不能移动，请复制", "使用中の DB は移動できません。コピーしてください")
         }
-        if (it0.size == 0L) return tr("아직 파일이 없는 DB 입니다", "This DB has no file yet", "该数据库还没有文件")
+        if (it0.size == 0L) return tr("아직 파일이 없는 DB 입니다", "This DB has no file yet", "该数据库还没有文件", "まだファイルのない DB です")
         val from = sourceOf(it0.sourceId) ?: return noFolder()
         val to = sourceOf(toSourceId) ?: return noFolder()
         if (to.access.value != SourceAccess.GRANTED || from.access.value != SourceAccess.GRANTED) return lostFolder()
@@ -616,7 +635,7 @@ class LibraryRepository @Inject constructor(
             try {
                 // The attached entry: its saves folded into the main file, a folder copy home first.
                 attach.foldForJob(id)?.let { reason ->
-                    return@gated tr("지금 DB 를 접어 저장하지 못했습니다: $reason", "Could not fold the DB first: $reason", "无法先合并保存数据库: $reason")
+                    return@gated tr("지금 DB 를 접어 저장하지 못했습니다: $reason", "Could not fold the DB first: $reason", "无法先合并保存数据库: $reason", "今の DB をまとめて保存できませんでした: ${reason}")
                 }
                 if (move) dropStagingOf(id)
                 val entry = item(id)?.entry ?: return@gated null
@@ -641,12 +660,13 @@ class LibraryRepository @Inject constructor(
     // ── merge · split (L5-7) ───────────────────────────────────────────
 
     private suspend fun inputOf(id: String): OpInput? {
+        stopUpgrade()
         val it0 = item(id) ?: return null
         val src = sourceOf(it0.sourceId) ?: return null
         return OpInput(src, it0.entry)
     }
 
-    private fun notInLibrary() = tr("라이브러리에 없는 DB 입니다", "That DB is not in the library", "资料库中没有该数据库")
+    private fun notInLibrary() = tr("라이브러리에 없는 DB 입니다", "That DB is not in the library", "资料库中没有该数据库", "ライブラリにない DB です")
 
     /** ③ 미리 보기 of a merge — [ids] top first (the base). */
     suspend fun mergePreview(ids: List<String>, policy: MergePolicy, joinComments: Boolean): OpResult<MergePrepared> {
@@ -728,6 +748,22 @@ class LibraryRepository @Inject constructor(
      * job queue — it counts again after, from the start.
      */
     private suspend fun <T> gated(ids: Collection<String>, body: suspend () -> T): T {
+        return stilled { holding(ids, body) }
+    }
+
+    /** [body] with no background conversion at work, and none begun until it ends. */
+    private suspend fun <T> stilled(body: suspend () -> T): T {
+        opsRunning.incrementAndGet()
+        try {
+            stopUpgrade()
+            return body()
+        } finally {
+            opsRunning.decrementAndGet()
+            pump()
+        }
+    }
+
+    private suspend fun <T> holding(ids: Collection<String>, body: suspend () -> T): T {
         opsRunning.incrementAndGet()
         _state.update { it.copy(working = it.working + ids) }
         try {
@@ -749,14 +785,16 @@ class LibraryRepository @Inject constructor(
      * journal with saves not yet folded in would be left behind, so that is
      * refused (web `exportFile`) — attaching folds it.
      */
-    suspend fun export(id: String, target: Uri): String? {
+    suspend fun export(id: String, target: Uri): String? = stilled { exportNow(id, target) }
+
+    private suspend fun exportNow(id: String, target: Uri): String? {
         val it0 = item(id) ?: return null
         val src = sourceOf(it0.sourceId) ?: return noFolder()
         return try {
             val unpacked = zdb.unpack(src, it0.entry.file)
             val journal = if (unpacked == null) src.stat(it0.entry.file + ".journal") else null
             if (journal != null && journal.size > JOURNAL_HEADER) {
-                return tr("저널에 접히지 않은 변경이 있습니다. DB 를 붙인 뒤 내보내세요", "The journal holds changes not folded in — attach the DB, then export", "日志中有尚未合并的更改，请连接数据库后再导出")
+                return tr("저널에 접히지 않은 변경이 있습니다. DB 를 붙인 뒤 내보내세요", "The journal holds changes not folded in — attach the DB, then export", "日志中有尚未合并的更改，请连接数据库后再导出", "ジャーナルに未反映の変更があります。DB を使用中にしてから書き出してください")
             }
             withContext(Dispatchers.IO) {
                 unpacked.use { u ->
@@ -783,13 +821,46 @@ class LibraryRepository @Inject constructor(
         pumpJob = scope.launch {
             try {
                 while (true) {
-                    val next = nextToScan() ?: break
-                    scanOne(next)
+                    val next = nextToScan()
+                    if (next != null) {
+                        scanOne(next)
+                        continue
+                    }
+                    // Counted first: a count reads a yixindb, and would have a ZDB unpacked again.
+                    val plain = nextToUpgrade() ?: break
+                    upgradeTried += plain.id
+                    val job = scope.launch(start = CoroutineStart.LAZY) {
+                        engine.state.first { it !is ConnectionState.Thinking }
+                        attach.prepare(plain.entry)
+                    }
+                    upgrading = plain.id
+                    upgradeJob = job
+                    job.join()
+                    upgrading = null
+                    upgradeJob = null
                 }
             } finally {
                 _state.update { it.copy(scan = null) }
             }
         }
+    }
+
+    /** A yixindb in app storage, turned into ZDB ahead of its first open so that is quick too; once a session. */
+    private fun nextToUpgrade(): LibraryItem? {
+        if (opsRunning.get() > 0) return null
+        val s = _state.value
+        return s.items.firstOrNull {
+            it.sourceId == AppDirSource.ID && it.size > 0 && !ZdbFiles.isZdb(it.entry.file) &&
+                it.id != s.attachedId && it.id !in upgradeTried
+        }
+    }
+
+    /** The user wants these files now: the background conversion stops, and the list says what it left. */
+    private suspend fun stopUpgrade() {
+        val job = upgradeJob ?: return
+        upgrading?.let { upgradeTried -= it }
+        job.cancelAndJoin()
+        runCatching { reread(AppDirSource.ID) }
     }
 
     private fun nextToScan(): LibraryItem? {
@@ -934,8 +1005,8 @@ class LibraryRepository @Inject constructor(
 
     // ── helpers ────────────────────────────────────────────────────────
 
-    private fun noFolder() = tr("라이브러리에 없는 폴더입니다", "That folder is not in the library", "资料库中没有该文件夹")
-    private fun lostFolder() = tr("이 폴더를 다시 쓰려면 허용이 필요합니다", "This folder needs access again", "需要重新授权该文件夹")
+    private fun noFolder() = tr("라이브러리에 없는 폴더입니다", "That folder is not in the library", "资料库中没有该文件夹", "ライブラリにないフォルダです")
+    private fun lostFolder() = tr("이 폴더를 다시 쓰려면 허용이 필요합니다", "This folder needs access again", "需要重新授权该文件夹", "このフォルダを使うには、もう一度許可が必要です")
 
     private fun messageOf(t: Throwable): String = t.message?.takeIf { it.isNotBlank() } ?: t::class.java.simpleName
 
@@ -944,18 +1015,18 @@ class LibraryRepository @Inject constructor(
         private const val MAX_ATTEMPTS = 3
 
         /** [transfer]'s answer when the user cancelled its copy. */
-        val CANCELLED: String get() = tr("취소했습니다", "Cancelled", "已取消")
+        val CANCELLED: String get() = tr("취소했습니다", "Cancelled", "已取消", "キャンセルしました")
 
         /** The engine's DB6 journal header: a journal no longer than this holds no saves. */
         const val JOURNAL_HEADER = 32L
 
-        private val DB_SUFFIX = Regex("\\.db$", RegexOption.IGNORE_CASE)
+        private val DB_SUFFIX = Regex("\\.z?db$", RegexOption.IGNORE_CASE)
 
         /** What [trash] left out, in a few words — null when nothing. */
         fun keptNote(attached: Boolean, busy: Int): String? = when {
-            attached && busy > 0 -> tr("붙은 DB 와 작업 중인 ${busy}개는 남겼습니다", "kept the attached DB and $busy busy", "已保留已连接的数据库和 $busy 个处理中的")
-            attached -> tr("붙은 DB 는 남겼습니다", "kept the attached DB", "已保留已连接的数据库")
-            busy > 0 -> tr("작업 중인 ${busy}개는 남겼습니다", "kept $busy busy", "已保留 $busy 个处理中的")
+            attached && busy > 0 -> tr("붙은 DB 와 작업 중인 ${busy}개는 남겼습니다", "kept the attached DB and $busy busy", "已保留已连接的数据库和 $busy 个处理中的", "使用中の DB と作業中の ${busy}個は残しました")
+            attached -> tr("붙은 DB 는 남겼습니다", "kept the attached DB", "已保留已连接的数据库", "使用中の DB は残しました")
+            busy > 0 -> tr("작업 중인 ${busy}개는 남겼습니다", "kept $busy busy", "已保留 $busy 个处理中的", "作業中の ${busy}個は残しました")
             else -> null
         }
 

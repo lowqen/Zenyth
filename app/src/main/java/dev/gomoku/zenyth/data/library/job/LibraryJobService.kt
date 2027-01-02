@@ -308,20 +308,20 @@ class LibraryJobService : Service() {
     private fun notification(): Notification {
         val r = running
         val title = when (r?.job) {
-            is LibraryJob.Scan -> tr("라이브러리 통계 세는 중", "Counting library stats", "正在统计棋库")
+            is LibraryJob.Scan -> tr("라이브러리 통계 세는 중", "Counting library stats", "正在统计棋库", "ライブラリの統計を集計中")
             // The preview counts read like the sheet's «세는 중(미리 보기)» (L5-8 §20 «본 것» 4).
-            is LibraryJob.MergeCount -> tr("DB 합치기 미리 보기 — 세는 중", "Merge preview — counting", "合并预览 — 统计中")
-            is LibraryJob.SplitCount -> tr("DB 나누기 미리 보기 — 세는 중", "Split preview — counting", "拆分预览 — 统计中")
-            is LibraryJob.MergeWrite -> tr("DB 합치는 중", "Merging databases", "正在合并数据库")
-            is LibraryJob.SplitWrite -> tr("DB 나누는 중", "Splitting a database", "正在拆分数据库")
-            is LibraryJob.Copy -> tr("DB 복사하는 중", "Copying a database", "正在复制数据库")
-            null -> tr("라이브러리 작업 준비 중", "Preparing a library job", "正在准备棋库任务")
+            is LibraryJob.MergeCount -> tr("DB 합치기 미리 보기 — 세는 중", "Merge preview — counting", "合并预览 — 统计中", "DB 結合のプレビュー — 集計中")
+            is LibraryJob.SplitCount -> tr("DB 나누기 미리 보기 — 세는 중", "Split preview — counting", "拆分预览 — 统计中", "DB 分割のプレビュー — 集計中")
+            is LibraryJob.MergeWrite -> tr("DB 합치는 중", "Merging databases", "正在合并数据库", "DB を結合中")
+            is LibraryJob.SplitWrite -> tr("DB 나누는 중", "Splitting a database", "正在拆分数据库", "DB を分割中")
+            is LibraryJob.Copy -> tr("DB 복사하는 중", "Copying a database", "正在复制数据库", "DB をコピー中")
+            null -> tr("라이브러리 작업 준비 중", "Preparing a library job", "正在准备棋库任务", "ライブラリの作業を準備中")
         }
         val fraction = r?.progress?.fraction
         val text = when (r?.yielding) {
-            JobYield.ENGINE -> tr("엔진이 탐색하는 동안 쉬는 중", "Paused while the engine searches", "引擎搜索时暂停")
-            JobYield.THERMAL -> tr("기기가 뜨거워 쉬는 중", "Paused — the device is hot", "设备过热，暂停中")
-            null -> fraction?.let { "${(it * 100).toInt()}%" } ?: tr("준비 중…", "Starting…", "准备中…")
+            JobYield.ENGINE -> tr("엔진이 탐색하는 동안 쉬는 중", "Paused while the engine searches", "引擎搜索时暂停", "エンジンが探索している間は休止中")
+            JobYield.THERMAL -> tr("기기가 뜨거워 쉬는 중", "Paused — the device is hot", "设备过热，暂停中", "端末が熱いため休止中")
+            null -> fraction?.let { "${(it * 100).toInt()}%" } ?: tr("준비 중…", "Starting…", "准备中…", "準備中…")
         }
         val cancel = PendingIntent.getService(
             this, 0,
@@ -335,7 +335,7 @@ class LibraryJobService : Service() {
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
-        if (r != null) b.addAction(R.drawable.ic_notification, tr("취소", "Cancel", "取消"), cancel)
+        if (r != null) b.addAction(R.drawable.ic_notification, tr("취소", "Cancel", "取消", "キャンセル"), cancel)
         if (fraction != null) b.setProgress(1000, (fraction * 1000).toInt(), false) else b.setProgress(0, 0, true)
         return b.build()
     }

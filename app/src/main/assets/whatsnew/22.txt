@@ -1,86 +1,56 @@
 # What changed in this version, shown once after an update (WhatsNew.kt).
-# One file per versionCode: whatsnew/<versionCode>.txt. Under each [ko] / [en] /
-# [zh] heading: "> " is the welcome sentence, "## " starts a group, "- " is an
-# item. Other lines are ignored. Every language must have the same groups and
-# the same number of items in each (WhatsNewTest).
-# versionCode 22 = the release after 0.16.0.
-#
-# DRAFT: the onboarding group (docs/engineering-notes.md §6, O4) and the small features
-# brought over from Zenyth Web. At release,
-# add the welcome sentence ("> ", WhatsNewTest asks for one in every language)
-# and the other changes since 0.16.0.
+# One file per versionCode: whatsnew/<versionCode>.txt. Under each 
+# Short and friendly (-요): a heading and one line or two each. The details are in
+# docs/release-notes-<version>.md, one tap away under «전체 변경 기록».
 
 [ko]
-## 처음 쓰는 분을 위해
-- 설정 맨 아래의 «둘러보기»에서 보드 · 연구 · 정석 · 엔진을 네 쪽으로 훑어볼 수 있습니다.
-- 새로 설치하면 환영 화면이 먼저 나오고, 알림 권한은 왜 필요한지 설명한 뒤에 묻습니다.
-
-## 대국
-- 봇과 대국을 더했습니다. 캐릭터 31종, 내 실력에 맞춰 세기가 바뀌는 적응형 5종, 엔진 25단계 중에서 고르고, 도전 · 친선 · 도움 모두로 둡니다. 둔 판은 기록에 남습니다.
-- 봇은 두면서 한마디씩 하고, 타라구치-10 으로도 둡니다. 최근 몇 수만 보이는 «블라인드»도 있습니다.
-- 봇과 둔 판으로 «내 렌주 레이팅»을 추정합니다. 95% 범위와 그래프, 다음에 둘 만한 봇을 보여 주고, 기록을 파일로 옮길 수 있습니다.
-- 오프닝 규칙에 타라구치-10 을 더했습니다. 엔진과도, 한 폰에서 둘이서도 둘 수 있습니다.
-- 렌주에서 흑의 금수 자리가 판에 표시되지 않던 문제를 고쳤습니다.
-
-## 리뷰와 기록
-- 끝난 리뷰가 폰에 남습니다. 리뷰 화면의 «지난 리뷰»에서 다시 엽니다.
-- 도중에 멈춘 리뷰는 같은 설정이면 멈춘 국면부터 이어 갑니다.
-- 판, 정확도, 승률 곡선을 한 장에 담은 «공유 카드»를 이미지로 저장할 수 있습니다.
-
-## 엔진과 데이터베이스
-- 엔진을 Rapfi 0.45.3 으로 올렸습니다.
-- 이 기기의 DB 를 작고 빨리 열리는 새 형식으로 옮깁니다. DB 마다 처음 한 번, 큰 DB 는 시간이 걸릴 수 있습니다. 폴더의 .db 는 그대로이고 내보내기도 .db 로 나옵니다.
-
-## 연구와 정석
-- RenjuNet 자료가 없으면 두 보드의 판과 리뷰한 기보로 오프닝과 랭킹을 채웁니다.
-- 내 정석을 제목 · 분류 · 태그 · 메모로 찾고, 정석에 태그를 달 수 있습니다.
+> 함께 둘 상대가 생기고, 분석은 더 빨라졌어요.
+## 봇과 한 판 어때요?
+- 개성 있는 봇 36종이 «대국» 탭에서 기다려요. 두다 보면 내 렌주 레이팅도 알 수 있어요.
+## 엔진이 더 빨라졌어요
+- 같은 시간에 더 많은 수를 읽어요.
+## DB를 한곳에 모았어요
+- «라이브러리»에서 열고, 합치고, 나눠 보세요. 처음 한 번은 여는 데 잠시 걸릴 수 있어요.
+## 리뷰가 사라지지 않아요
+- 멈춘 곳부터 이어 하고, 결과는 카드 한 장으로 자랑해 보세요.
+## 내 마음대로 꾸며 보세요
+- 오른쪽 위 톱니바퀴 ▸ «디자인»에서 색, 글꼴, 앱 아이콘, 움직임까지 골라 보세요. 일본어도 쓸 수 있어요.
 
 [en]
-## For new players
-- «Tour», at the bottom of Settings, walks through the board, research, joseki and the engine in four pages.
-- A fresh install opens on a welcome screen, and asks for notifications only after saying what they are for.
-
-## Playing
-- Play a bot: 31 characters, 5 that adapt to your strength and 25 engine levels, with no help, a little or all of it. Every game is kept.
-- Bots comment as they play, and know Taraguchi-10. «Blindfold» shows only the latest stones.
-- «My Renju rating» is estimated from your bot games, with its 95% range, a chart and bots to play next. The records can be moved as a file.
-- Taraguchi-10 joins the opening rules, against the engine or for two people on one phone.
-- In Renju, Black's forbidden points are marked on the board again.
-
-## Reviews and records
-- Finished reviews stay on the phone; open them again from «Past reviews» on the review screen.
-- A review that was stopped goes on from the position it reached, as long as the settings are the same.
-- A «Share card» puts the board, the accuracy and the win-rate curve in one image to save.
-
-## Engine and databases
-- The engine is now Rapfi 0.45.3.
-- Databases on this device move to a smaller format that opens faster, once each; a large one can take a while. .db files in folders stay as they are, and exports are still .db.
-
-## Research and joseki
-- With no RenjuNet data, the openings and rankings are filled from your two boards and the games you reviewed.
-- Find your own joseki by title, class, tag or note, and give them tags.
+> You have someone to play now, and analysis is faster.
+## Fancy a game?
+- 36 bots with a character of their own are waiting in the Play tab. Play a few and see your Renju rating.
+## A faster engine
+- It reads more moves in the same time.
+## Your databases in one place
+- Open, merge and split them in the Library. The first opening can take a moment.
+## Reviews that stay
+- Pick up where you stopped, and share the result as a card.
+## Make it yours
+- Tap the gear at the top right, then Design: colours, fonts, the app icon and motion. Japanese is here too.
 
 [zh]
-## 写给新用户
-- 在设置最下方的「功能导览」中，用四页快速了解棋盘、研究、定式和引擎。
-- 新安装后会先显示欢迎页面，并在说明用途之后才请求通知权限。
+> 现在有了对手，分析也更快了。
+## 和机器人下一盘吧
+- 36 位个性十足的机器人在“对局”标签页等你。多下几盘，还能看到自己的连珠等级分。
+## 引擎更快了
+- 同样的时间，能算更多的棋。
+## 棋谱库集中在一处
+- 在“资料库”里打开、合并、拆分。第一次打开可能需要稍等片刻。
+## 复盘不会丢失
+- 可以从停下的地方继续，还能把结果做成一张卡片分享。
+## 换上你喜欢的样子
+- 点右上角的齿轮 ▸ “外观”，颜色、字体、应用图标和动效都能自己选。也支持日语了。
 
-## 对局
-- 新增与机器人对局：可选 31 个角色、5 个会随你的水平调整强度的机器人和 25 个引擎等级，并可选择挑战、友谊或全部辅助。对局会保存记录。
-- 机器人会在对局中说话，也能下塔拉山口-10。还有只显示最近几手的「盲棋」。
-- 根据与机器人的对局估算「我的连珠等级分」，显示 95% 区间、曲线和推荐机器人，记录可导出为文件转移。
-- 开局规则新增塔拉山口-10，可与引擎对局，也可两人共用一部手机对局。
-- 修复了连珠规则下棋盘不显示黑方禁手点的问题。
-
-## 复盘与记录
-- 完成的复盘会保存在手机上，可在复盘页面的「历史复盘」中再次打开。
-- 中途停止的复盘，只要设置相同，就会从停下的局面继续。
-- 可以把棋盘、准确度和胜率曲线合成一张「分享卡片」图片保存。
-
-## 引擎与数据库
-- 引擎升级到 Rapfi 0.45.3。
-- 本机的数据库会转换为更小、打开更快的新格式，每个只需一次，较大的可能需要一些时间。文件夹中的 .db 保持不变，导出仍为 .db。
-
-## 研究与定式
-- 没有 RenjuNet 数据时，会用两个棋盘和已复盘的棋谱来填充开局和排行。
-- 可按标题、分类、标签和注释查找自己的定式，并为定式添加标签。
+[ja]
+> 一緒に打つ相手ができて、解析も速くなりました。
+## ボットと一局どうですか？
+- 個性豊かな36種のボットが「対局」タブで待っています。打っていくと、自分の連珠レーティングもわかります。
+## エンジンがもっと速く
+- 同じ時間で、より多くの手を読みます。
+## DB をひとつの場所に
+- 「ライブラリ」で開いて、結合して、分割できます。最初に開くときは少し時間がかかることがあります。
+## レビューが消えません
+- 止めた所から続けられて、結果はカード1枚で共有できます。
+## 自分好みに
+- 右上の歯車 ▸「デザイン」で、色、フォント、アプリのアイコン、動きまで選べます。日本語にも対応しました。

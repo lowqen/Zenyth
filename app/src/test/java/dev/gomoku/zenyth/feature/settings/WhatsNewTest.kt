@@ -12,15 +12,12 @@ class WhatsNewTest {
 
     @Test
     fun onlyAfterAnUpdateAndOnlyOnce() {
-        // A fresh install has nothing to compare with.
-        assertThat(WhatsNew.shouldShow(seen = 0, current = 22, freshInstall = true)).isFalse()
         // An update from before this feature existed.
-        assertThat(WhatsNew.shouldShow(seen = 0, current = 22, freshInstall = false)).isTrue()
+        assertThat(WhatsNew.shouldShow(seen = 0, current = 22)).isTrue()
         // An update from a version that already recorded its notes.
-        assertThat(WhatsNew.shouldShow(seen = 21, current = 22, freshInstall = false)).isTrue()
-        assertThat(WhatsNew.shouldShow(seen = 21, current = 22, freshInstall = true)).isTrue()
-        // Seen: never again.
-        assertThat(WhatsNew.shouldShow(seen = 22, current = 22, freshInstall = false)).isFalse()
+        assertThat(WhatsNew.shouldShow(seen = 21, current = 22)).isTrue()
+        // Seen, or a first launch (`FirstRunTest`): never again.
+        assertThat(WhatsNew.shouldShow(seen = 22, current = 22)).isFalse()
     }
 
     @Test
@@ -45,6 +42,13 @@ class WhatsNewTest {
         assertThat(ko.groups[1].items).containsExactly("빨라짐", "시원해짐").inOrder()
         assertThat(notes.getValue(AppLanguage.ENGLISH).groups.single().items).containsExactly("one")
         assertThat(notes[AppLanguage.CHINESE]).isNull()
+    }
+
+    /** The title reads right in Korean whatever the version ends in. */
+    @Test
+    fun theTitleTakesTheRightParticle() {
+        assertThat(listOf("0.17.0", "1.1", "1.3", "1.6", "1.7", "1.8").map(::subjectParticle).toSet()).containsExactly("이")
+        assertThat(listOf("1.2", "1.4", "1.5", "1.9").map(::subjectParticle).toSet()).containsExactly("가")
     }
 
     /** A release without notes would show nothing after the update — make that a decision. */

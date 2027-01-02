@@ -31,11 +31,12 @@ class BotCatalog(
         color = bot.color, lines = bot.lines, blurb = bot.blurb,
     )
 
-    /** What [parse] adds in Chinese; lines are in the order of the bot files. */
+    /** What [parse] adds in one more language; lines are in the order of the bot files. */
     @Serializable
-    private data class Chinese(val name: String, val blurb: String, val lines: Map<String, List<String>> = emptyMap()) {
-        fun lines(own: Map<String, List<BotText>>) =
-            own.mapValues { (event, list) -> list.mapIndexed { i, t -> t.copy(zh = lines[event]?.getOrNull(i)) } }
+    private data class Words(val name: String, val blurb: String, val lines: Map<String, List<String>> = emptyMap()) {
+        /** [own] with each line's text put in by [set]; a line this file lacks gets none. */
+        fun lines(own: Map<String, List<BotText>>, set: BotText.(String?) -> BotText) =
+            own.mapValues { (event, list) -> list.mapIndexed { i, t -> t.set(lines[event]?.getOrNull(i)) } }
     }
 
     companion object {
@@ -43,20 +44,26 @@ class BotCatalog(
 
         /**
          * [roster], [engineLevels] and [adaptive] are the web's `content/bots` files,
-         * unchanged. They hold no Chinese, so [chinese] adds it by bot id.
+         * unchanged. They hold Korean and English; [chinese] and [japanese] add theirs by bot id.
          */
         fun parse(
             roster: String,
             engineLevels: String,
             chinese: String = "{}",
+            japanese: String = "{}",
             adaptive: String = """{"bots":[]}""",
         ): BotCatalog {
-            val zh = json.decodeFromString<Map<String, Chinese>>(chinese)
+            val added = listOf<Pair<Map<String, Words>, BotText.(String?) -> BotText>>(
+                json.decodeFromString<Map<String, Words>>(chinese) to { copy(zh = it) },
+                json.decodeFromString<Map<String, Words>>(japanese) to { copy(ja = it) },
+            )
             fun list(file: String, key: String) =
                 json.parseToJsonElement(file).jsonObject.getValue(key).jsonArray
             return BotCatalog(
-                characters = list(roster, "bots").map { json.decodeFromJsonElement<BotDefinition>(it) }.map { b ->
-                    zh[b.id]?.let { b.copy(name = b.name.copy(zh = it.name), blurb = b.blurb?.copy(zh = it.blurb), lines = it.lines(b.lines)) } ?: b
+                characters = list(roster, "bots").map { json.decodeFromJsonElement<BotDefinition>(it) }.map { bot ->
+                    added.fold(bot) { b, (words, set) ->
+                        words[b.id]?.let { b.copy(name = b.name.set(it.name), blurb = b.blurb?.set(it.blurb), lines = it.lines(b.lines, set)) } ?: b
+                    }
                 },
                 levels = list(engineLevels, "levels").map { level ->
                     json.decodeFromJsonElement<BotDefinition>(level.jsonObject.getValue("bot"))
@@ -64,8 +71,10 @@ class BotCatalog(
                 },
                 arenaEngine = json.parseToJsonElement(engineLevels).jsonObject["engine"]
                     ?.jsonObject?.get("sha256")?.jsonPrimitive?.content.orEmpty(),
-                adaptive = list(adaptive, "bots").map { json.decodeFromJsonElement<AdaptiveBot>(it) }.map { b ->
-                    zh[b.id]?.let { b.copy(name = b.name.copy(zh = it.name), blurb = b.blurb.copy(zh = it.blurb), lines = it.lines(b.lines)) } ?: b
+                adaptive = list(adaptive, "bots").map { json.decodeFromJsonElement<AdaptiveBot>(it) }.map { bot ->
+                    added.fold(bot) { b, (words, set) ->
+                        words[b.id]?.let { b.copy(name = b.name.set(it.name), blurb = b.blurb.set(it.blurb), lines = it.lines(b.lines, set)) } ?: b
+                    }
                 },
             )
         }

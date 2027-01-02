@@ -23,6 +23,7 @@ import dev.gomoku.zenyth.domain.repository.EngineRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -109,6 +110,10 @@ class LibraryAttachController(
     private val stoppedGraceMs: Long = 3_500,
     /** An app-storage entry about to be attached: into ZDB when it can be ([ZdbStore.upgrade]). */
     private val upgrade: suspend (LibraryEntry) -> LibraryEntry = { it },
+    /** Will [upgrade] convert it? Then the engine lets go of its memory first. */
+    private val isPending: suspend (LibraryEntry) -> Boolean = { false },
+    private val hasRoom: (File) -> Boolean = { true },
+    private val activity: DbActivity = DbActivity(),
 ) {
     @Inject constructor(
         engine: EngineRepository,
@@ -118,12 +123,16 @@ class LibraryAttachController(
         copier: JobCopier,
         keepAlive: EngineKeepAlive,
         zdb: ZdbStore,
+        activity: DbActivity,
     ) : this(
         engine, database, store,
         { id -> sources.sourceOf(id) ?: sources.load().firstOrNull { it.id == id } },
         copier, keepAlive,
         CoroutineScope(SupervisorJob() + Dispatchers.IO),
         upgrade = { zdb.upgrade(it) },
+        isPending = { zdb.isPending(it) },
+        hasRoom = { zdb.hasRoomFor(it) },
+        activity = activity,
     )
 
     /** One switch or write-back at a time. */
@@ -203,32 +212,72 @@ class LibraryAttachController(
     suspend fun switchTo(source: LibrarySource, entry: LibraryEntry): AttachOutcome = lock.withLock {
         val current = store.attached()
         if (current?.entryId == entry.id && current.sourceId == source.id) return@withLock AttachOutcome.Already
-        val target = try {
-            withContext(Dispatchers.IO) { targetOf(source, entry) }
+        val live = engine.isLocal && engine.state.value.isLive && engine.holdsDatabase
+        // A conversion waits until the engine has let go of its database and table.
+        val convert = source is AppDirSource && isPending(entry)
+        suspend fun prepare(): AttachedDb = withContext(Dispatchers.IO) { targetOf(source, entry) }
+        fun unprepared(t: Throwable) =
+            AttachOutcome.Failed(tr("준비 실패: ", "Could not prepare: ", "准备失败: ", "準備できませんでした: ") + (t.message ?: t::class.java.simpleName))
+        var target = if (live && convert) null else try {
+            prepare()
         } catch (e: CancellationException) {
             throw e
         } catch (t: Throwable) {
-            return@withLock AttachOutcome.Failed(tr("준비 실패: ", "Could not prepare: ", "准备失败: ") + (t.message ?: t::class.java.simpleName))
+            return@withLock unprepared(t)
         }
 
-        val live = engine.isLocal && engine.state.value.isLive && engine.holdsDatabase
         if (live) {
             engine.awaitIdle()
             val size = current?.path?.let { sizeHintOf(File(it)) } ?: 0L
             val folded = fold(size)
             if (folded is Fold.Failed) {
-                return@withLock AttachOutcome.Failed(tr("지금 DB 저장 실패 — 바꾸지 않았습니다: ", "Saving the current DB failed — nothing switched: ", "当前数据库保存失败，未切换: ") + folded.reason)
+                return@withLock AttachOutcome.Failed(tr("지금 DB 저장 실패 — 바꾸지 않았습니다: ", "Saving the current DB failed — nothing switched: ", "当前数据库保存失败，未切换: ", "今の DB を保存できませんでした — 切り替えていません: ") + folded.reason)
             }
             current?.let { noteSavedNow(it) }
             engine.send(EngineCommand.Info("usedatabase", "0"))
-            if (!loadLive(target.path, sizeHintOf(File(target.path)))) {
-                // Put the old one back rather than leave the engine with nothing.
+            // Put the old one back rather than leave the engine with nothing.
+            suspend fun putBack() = withContext(NonCancellable) {
                 current?.let { loadLive(it.path, sizeHintOf(File(it.path))) }
-                return@withLock AttachOutcome.Failed(tr("엔진이 새 DB 를 열지 못했습니다", "The engine could not open the new DB", "引擎无法打开新数据库"))
+            }
+            if (target == null) {
+                engine.tableForConversion(small = true)
+                try {
+                    target = prepare()
+                } catch (t: Throwable) {
+                    putBack()
+                    if (t is CancellationException) throw t
+                    return@withLock unprepared(t)
+                } finally {
+                    withContext(NonCancellable) {
+                        // A search begun meanwhile would have the next commands dropped.
+                        engine.awaitIdle()
+                        engine.tableForConversion(small = false)
+                    }
+                }
+            }
+            val file = File(target.path)
+            if (!withContext(Dispatchers.IO) { hasRoom(file) }) {
+                putBack()
+                return@withLock AttachOutcome.Failed(refusalFor(source))
+            }
+            activity.at(entry.title, DbStep.LOAD)
+            val loaded = try {
+                loadLive(file.path, sizeHintOf(file))
+            } finally {
+                activity.idle()
+            }
+            if (!loaded) {
+                putBack()
+                return@withLock AttachOutcome.Failed(tr("엔진이 새 DB 를 열지 못했습니다", "The engine could not open the new DB", "引擎无法打开新数据库", "エンジンが新しい DB を開けませんでした"))
             }
             runCatching { database.refresh() }
         }
-        store.setAttached(target)
+        val attachedNow = checkNotNull(target)
+        if (!live && !withContext(Dispatchers.IO) { hasRoom(File(attachedNow.path)) }) {
+            return@withLock AttachOutcome.Failed(refusalFor(source))
+        }
+        store.setAttached(attachedNow)
+        if (live) activity.ready(entry.title)
         // The engine keeps numbered backups beside the file it saves; the entry left
         // behind rests now and needs none (L5-7: 79MB each on a phone).
         runCatching { withContext(Dispatchers.IO) { store.sweepBackups() } }
@@ -238,7 +287,7 @@ class LibraryAttachController(
                 scope.launch { lock.withLock { report(writeBack(m.key)) } }
             }
         }
-        AttachOutcome.Attached(target.path, live)
+        AttachOutcome.Attached(attachedNow.path, live)
     }
 
     /**
@@ -259,13 +308,31 @@ class LibraryAttachController(
         val m = store.markForEntry(entryId)?.takeIf { it.dirty } ?: return@withLock null
         when (val o = writeBack(m.key).also { report(it) }) {
             is WriteBackOutcome.Deferred -> o.reason
-            is WriteBackOutcome.Conflict -> tr("폴더의 파일이 그새 바뀌어 기기 사본을 «${o.name}» 으로 따로 두었습니다. 다시 고르세요", "The folder's file changed meanwhile — this device's copy is now «${o.name}». Choose again", "文件夹中的文件已被修改，本机副本另存为«${o.name}»，请重新选择")
+            is WriteBackOutcome.Conflict -> tr("폴더의 파일이 그새 바뀌어 기기 사본을 «${o.name}» 으로 따로 두었습니다. 다시 고르세요", "The folder's file changed meanwhile — this device's copy is now «${o.name}». Choose again", "文件夹中的文件已被修改，本机副本另存为«${o.name}»，请重新选择", "フォルダのファイルが途中で変わったため、端末のコピーを「${o.name}」として別に残しました。もう一度選んでください")
             else -> null
         }
     }
 
+    /** A folder's file stays a yixindb for the other programs; the same DB on the device takes a sixth of the memory. */
+    private fun refusalFor(source: LibrarySource): String = if (source is AppDirSource) AttachedDbStore.tooLarge() else tr(
+        "폴더에서 바로 열기에는 메모리가 모자라요. DB 화면의 «다른 곳으로»에서 이 기기로 복사하면 훨씬 가볍게 열려요",
+        "Too large to open straight from the folder. Copy it to this device first — it takes far less memory there",
+        "文件过大，无法直接从文件夹打开。请先复制到本机再打开，占用内存会少得多",
+        "フォルダから直接開くにはメモリが足りません。この端末にコピーして開くと、ずっと軽くなります",
+    )
+
+    /** [entry] into ZDB ahead of its first open, while nothing else needs the phone. */
+    suspend fun prepare(entry: LibraryEntry): Unit = lock.withLock {
+        if (store.attached()?.entryId == entry.id) return@withLock
+        upgrade(entry)
+    }
+
     private suspend fun targetOf(source: LibrarySource, entry: LibraryEntry): AttachedDb = when (source) {
-        is AppDirSource -> AttachedDb(entry.id, source.id, source.fileOf(upgrade(entry).file).absolutePath)
+        is AppDirSource -> {
+            // The sidecar's line, not the caller's: a conversion may have renamed the file since.
+            val now = ManifestLocks.with(source.id) { source.readManifest() }.entries.firstOrNull { it.id == entry.id } ?: entry
+            AttachedDb(entry.id, source.id, source.fileOf(upgrade(now).file).absolutePath)
+        }
         else -> {
             val m = stage(source, entry)
             AttachedDb(entry.id, source.id, store.stagingFile(m.key).absolutePath)
@@ -347,7 +414,7 @@ class LibraryAttachController(
         val start = store.mark(key) ?: return WriteBackOutcome.Clean
         if (!start.dirty) return WriteBackOutcome.Clean
         val source = sourceOf(start.sourceId) ?: return WriteBackOutcome.Deferred("no source ${start.sourceId}")
-        if (source.access.value == SourceAccess.LOST) return WriteBackOutcome.Deferred(tr("폴더 권한 없음", "Folder access lost", "文件夹权限丢失"))
+        if (source.access.value == SourceAccess.LOST) return WriteBackOutcome.Deferred(tr("폴더 권한 없음", "Folder access lost", "文件夹权限丢失", "フォルダへのアクセス権なし"))
         val attached = store.attached()?.entryId == start.entryId
         if (attached && engine.isLocal && engine.state.value.isLive && engine.holdsDatabase) {
             val folded = fold(store.stagingFile(key).length())
@@ -521,7 +588,7 @@ class LibraryAttachController(
         val limit = timeoutFor(sizeHint)
         if (database.fileState.value.saving) {
             withTimeoutOrNull(limit) { database.fileState.first { !it.saving } }
-                ?: return Fold.Failed(tr("이전 저장이 끝나지 않음", "The previous save never ended", "上一次保存未结束"))
+                ?: return Fold.Failed(tr("이전 저장이 끝나지 않음", "The previous save never ended", "上一次保存未结束", "前の保存が終わっていません"))
         }
         val ends = saveEnds.value
         val errors = dbErrors.value
@@ -534,7 +601,7 @@ class LibraryAttachController(
         return when (ok) {
             true -> Fold.Done
             false -> Fold.Failed(lastDbError)
-            null -> Fold.Failed(tr("저장 응답 없음", "No answer to the save", "保存无响应"))
+            null -> Fold.Failed(tr("저장 응답 없음", "No answer to the save", "保存无响应", "保存の応答なし"))
         }
     }
 
@@ -570,7 +637,7 @@ class LibraryAttachController(
 
         private fun looksLikeDb(text: String): Boolean = text.contains("database", ignoreCase = true)
 
-        fun conflictTitle(stem: String) = "$stem (${tr("이 기기", "this device", "本机")})"
+        fun conflictTitle(stem: String) = "$stem (${tr("이 기기", "this device", "本机", "この端末")})"
 
         fun stemOf(name: String) = if (name.endsWith(".db", ignoreCase = true)) name.dropLast(3) else name
 

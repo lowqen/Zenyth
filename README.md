@@ -57,7 +57,7 @@
   <img src="docs/readme/showcase-light.png" width="100%" alt="Zenyth screens: welcome, analysis board, engine sheet and settings">
 </picture>
 
-<p align="center"><sub>Shown in Korean. The app speaks English, Korean and Simplified Chinese (简体中文).</sub></p>
+<p align="center"><sub>Shown in Korean. The app speaks English, Korean, Japanese (日本語) and Simplified Chinese (简体中文).</sub></p>
 
 ---
 
@@ -103,12 +103,12 @@
           <source media="(prefers-color-scheme: dark)" srcset="docs/readme/features/play-dark.svg">
           <img src="docs/readme/features/play-light.svg" width="56" height="56" alt="">
         </picture>
-        <br><b>Play the engine</b>
+        <br><b>Play bots</b>
       </p>
       <p>
-        Pick colours, rules and a time control, and five strength levels set by
-        nodes. "Move now" when the engine thinks without a limit, plus undo,
-        redo and branch navigation.
+        36 bots with characters of their own and 25 engine levels, with hints,
+        blindfold games and an estimate of your Renju rating. Play free Renju
+        or Taraguchi-10.
       </p>
     </td>
     <td width="50%" valign="top">
@@ -133,12 +133,12 @@
           <source media="(prefers-color-scheme: dark)" srcset="docs/readme/features/review-dark.svg">
           <img src="docs/readme/features/review-light.svg" width="56" height="56" alt="">
         </picture>
-        <br><b>Review and proof</b>
+        <br><b>Review</b>
       </p>
       <p>
         Walk a finished game move by move with the engine marking where the
-        evaluation actually turned. Ask it to prove a position rather than only
-        evaluate it, with a depth budget you control.
+        evaluation actually turned. The report opens on the moves that mattered,
+        and you set the depth or time spent on each.
       </p>
     </td>
     <td width="50%" valign="top">
@@ -181,8 +181,8 @@
         <br><b>Yours, offline</b>
       </p>
       <p>
-        Works in airplane mode. The engine keeps what it learns in a database on
-        your phone. Open and save <code>.psq</code> / <code>.sav</code>, and
+        Works in airplane mode. The engine keeps what it learns in databases on
+        your phone, and a library opens, merges and splits them. Open and save <code>.psq</code> / <code>.sav</code>, and
         bring over the desktop's <code>settings.txt</code>: all 67 Yixin-Board
         settings are here.
       </p>

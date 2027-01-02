@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.gomoku.zenyth.core.common.IncomingLinks
+import dev.gomoku.zenyth.core.common.ResearchPage
 import dev.gomoku.zenyth.core.i18n.tr
 import dev.gomoku.zenyth.core.model.Move
 import dev.gomoku.zenyth.core.model.ReviewBudget
@@ -63,6 +64,7 @@ class PlayViewModel @Inject constructor(
                 "봇 대국은 15×15 판입니다 — 보드의 판 크기를 먼저 바꾸세요",
                 "Bot games are 15×15 — change the board size first",
                 "机器人对局使用 15×15 棋盘，请先更改棋盘大小",
+                "ボットとの対局は 15×15 です — 先に盤の大きさを変えてください",
             )
             return
         }
@@ -85,14 +87,14 @@ class PlayViewModel @Inject constructor(
         viewModelScope.launch {
             if (request.changesRule) {
                 settings.set("rule", FREE_RENJU)
-                game.newGame(resetClock = true)
+                game.newGame()
             }
             game.loadLine(request.moves, request.title)
             val s = settings.settings.value
             // Refused (the engine is off, another review runs), the research tab still has the
             // game and its start button, which says why.
             review.start(ReviewBudget(byDepth = s.reviewByDepth, depth = s.reviewDepth))
-            links.offerReview()
+            links.offerResearch(ResearchPage.REVIEW)
         }
     }
 
@@ -104,9 +106,9 @@ class PlayViewModel @Inject constructor(
         viewModelScope.launch {
             val body = text() ?: return@launch
             _notice.value = if (runCatching { files.write(uri, body.encodeToByteArray()) }.isSuccess) {
-                tr("파일로 저장했습니다", "Saved to the file", "已保存到文件")
+                tr("파일로 저장했습니다", "Saved to the file", "已保存到文件", "ファイルに保存しました")
             } else {
-                tr("파일로 저장하지 못했습니다", "Could not save the file", "未能保存文件")
+                tr("파일로 저장하지 못했습니다", "Could not save the file", "未能保存文件", "ファイルに保存できませんでした")
             }
         }
     }
@@ -116,13 +118,14 @@ class PlayViewModel @Inject constructor(
             val text = files.read(uri.toString())?.decodeToString()
             val result = text?.let { session.importRecords(it) }
             _notice.value = when {
-                text == null -> tr("파일을 읽지 못했습니다", "Could not read the file", "未能读取文件")
-                result == null -> tr("봇 대국 기록 파일이 아닙니다", "That is no file of bot games", "这不是机器人对局记录文件")
-                result.failed -> tr("기록을 가져오지 못했습니다", "The games could not be added", "未能导入记录")
+                text == null -> tr("파일을 읽지 못했습니다", "Could not read the file", "未能读取文件", "ファイルを読み込めませんでした")
+                result == null -> tr("봇 대국 기록 파일이 아닙니다", "That is no file of bot games", "这不是机器人对局记录文件", "ボット対局の記録ファイルではありません")
+                result.failed -> tr("기록을 가져오지 못했습니다", "The games could not be added", "未能导入记录", "記録を読み込めませんでした")
                 else -> tr(
                     "${result.added}판을 가져왔습니다 · 건너뛴 판 ${result.skipped}",
                     "${result.added} games added · ${result.skipped} skipped",
                     "已导入 ${result.added} 局 · 跳过 ${result.skipped} 局",
+                    "${result.added}局を読み込みました · 飛ばした対局 ${result.skipped}",
                 )
             }
         }

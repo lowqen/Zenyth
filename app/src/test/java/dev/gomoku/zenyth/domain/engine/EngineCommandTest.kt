@@ -10,22 +10,20 @@ class EngineCommandTest {
     private val coord = CoordMapper()
 
     @Test
-    fun startAndTurnUseRowColWire() {
+    fun startNamesTheBoardSize() {
         assertThat(EngineCommand.Start(15).serialize(coord)).isEqualTo("START 15")
-        // Move(x=8, y=7) -> wire "7,8"
-        assertThat(EngineCommand.Turn(Move(x = 8, y = 7)).serialize(coord)).isEqualTo("TURN 7,8")
     }
 
     @Test
     fun boardBlockIsRowColWho() {
-        val cmd = EngineCommand.Board(
+        val cmd = EngineCommand.YxBoard(
             listOf(
                 Placement(Move(x = 7, y = 7), own = true),
                 Placement(Move(x = 7, y = 6), own = false),
             ),
         )
         // "y,x,who": (7,7,1) then (6,7,2)
-        assertThat(cmd.serialize(coord)).isEqualTo("BOARD\n7,7,1\n6,7,2\nDONE")
+        assertThat(cmd.serialize(coord)).isEqualTo("YXBOARD\n7,7,1\n6,7,2\nDONE")
     }
 
     @Test

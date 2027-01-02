@@ -34,8 +34,8 @@ object Opening26 {
         "운월", "포월", "람월", "은월", "명성", "사월", "명월", "혜성",
     )
 
-    /** The name to show: Korean, the Chinese characters, or the romaji. */
-    fun name(id: Int): String = tr(korean[id], romaji[id], chinese[id])
+    /** The name to show: Korean, the Chinese or Japanese characters, or the romaji. */
+    fun name(id: Int): String = tr(korean[id], romaji[id], chinese[id], japanese[id])
 
     /**
      * Chinese names (简体) — the same characters the Japanese names are written
@@ -45,6 +45,20 @@ object Opening26 {
         "寒星", "溪月", "疏星", "花月", "残月", "雨月", "金星", "松月", "丘月",
         "新月", "瑞星", "山月", "游星", "长星", "峡月", "恒星", "水月", "流星",
         "云月", "浦月", "岚月", "银月", "明星", "斜月", "名月", "彗星",
+    )
+
+    /** The Japanese names, in the characters Japanese renju players write. */
+    val japanese: List<String> = listOf(
+        "寒星", "渓月", "疎星", "花月", "残月", "雨月", "金星", "松月", "丘月",
+        "新月", "瑞星", "山月", "遊星", "長星", "峡月", "恒星", "水月", "流星",
+        "雲月", "浦月", "嵐月", "銀月", "明星", "斜月", "名月", "彗星",
+    )
+
+    /** The names in traditional characters, as the library covers print them. */
+    val hanja: List<String> = listOf(
+        "寒星", "溪月", "疎星", "花月", "殘月", "雨月", "金星", "松月", "丘月",
+        "新月", "瑞星", "山月", "遊星", "長星", "峽月", "恒星", "水月", "流星",
+        "雲月", "浦月", "嵐月", "銀月", "明星", "斜月", "名月", "彗星",
     )
 
     /** Romaji names, faithful to freq35 OPROMAJI. */
@@ -69,15 +83,21 @@ object Opening26 {
     private val I9 = Move(x = CTR + 1, y = CTR - 1)  // (8,6)
     private val CENTER = Move(CTR, CTR)              // (7,7)
 
-    /** Canonical representative first-3 stones for opening [index], for mini boards. */
+    /**
+     * Representative first-3 stones for opening [index], for covers and mini
+     * boards: the third stone on the **right**, as opening charts print it.
+     * The tables above hold the classifier's canonical (left) side, so this is
+     * their mirror — across the H file for direct, across the diagonal through
+     * H8 and I9 for indirect. Same opening, and the 2nd stone stays put.
+     */
     fun representative(index: Int): List<Move> {
         require(index in 0 until COUNT)
         return if (index < 13) {
             val (dy, dx) = DTBL[index]
-            listOf(CENTER, H9, Move(CTR + dx, CTR + dy))
+            listOf(CENTER, H9, Move(CTR - dx, CTR + dy))
         } else {
             val (dy, dx) = ITBL[index - 13]
-            listOf(CENTER, I9, Move(CTR + dx, CTR + dy))
+            listOf(CENTER, I9, Move(CTR - dy, CTR - dx))
         }
     }
 
@@ -85,7 +105,7 @@ object Opening26 {
 
     /** Human label, e.g. "D1 한성 (Kansei)". */
     fun label(index: Int): String = when (index) {
-        NONSTD -> tr("기타 (규칙외)", "Other (outside the rule)", "其他 (规则外)")
+        NONSTD -> tr("기타 (규칙외)", "Other (outside the rule)", "其他 (规则外)", "その他 (規定外)")
         else -> "${abbr[index]} ${korean[index]} (${romaji[index]})"
     }
 

@@ -263,6 +263,56 @@ class ThemeContrastTest {
         assertThat(chroma).isWithin(0.005f).of(0.08f)
     }
 
+    // ---- the user's own accent (2027-01-02) ----------------------------------
+
+    /** Every preset, every 30° of the wheel at full strength, in each palette style, light, soft, dark and black. */
+    private fun accents(): List<Triple<String, ColorScheme, ZenythColors>> {
+        val seeds = Accent.Presets + (0 until 360 step 30).map { Accent(it.toFloat(), 0.16f) }
+        return seeds.flatMap { seed ->
+            PaletteStyle.entries.flatMap { style ->
+                val accent = seed.copy(style = style)
+                val name = "${accent.code()} ${style.key}"
+                listOf(
+                    Triple("light $name", colorSchemeFor(false, amoled = false, chromeHue = null, accent = accent), ZenythColors.Light),
+                    Triple("soft $name", colorSchemeFor(false, amoled = false, chromeHue = null, accent = accent, soft = true), ZenythColors.Soft),
+                    Triple("dark $name", colorSchemeFor(true, amoled = false, chromeHue = null, accent = accent), ZenythColors.Dark),
+                    Triple("black $name", colorSchemeFor(true, amoled = true, chromeHue = null, accent = accent), ZenythColors.Dark),
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `every accent keeps every text pair at AA`() {
+        accents().forEach { (name, s, colors) ->
+            textPairs(s).forEach { (label, pair) ->
+                assertWithMessage("$name — $label").that(contrastRatio(pair.first, pair.second)).isAtLeast(aa)
+            }
+            assertWithMessage("$name — primary on face").that(contrastRatio(s.primary, s.surfaceContainer)).isAtLeast(aa)
+            assertWithMessage("$name — outline").that(contrastRatio(s.outline, s.surface)).isAtLeast(aaLarge)
+            assertWithMessage("$name — face on page").that(contrastRatio(s.surfaceContainer, s.surface)).isAtLeast(1.06f)
+            listOf(colors.resultBlack, colors.resultWhite, colors.resultDraw, colors.positive, colors.caution).forEach { c ->
+                assertWithMessage("$name — ${c.toHex()} on card").that(contrastRatio(c, s.surfaceContainer)).isAtLeast(aa)
+            }
+        }
+    }
+
+    @Test
+    fun `the default accent is the app's own violet, and a grey stays grey`() {
+        assertThat(colorSchemeFor(false, amoled = false, chromeHue = null, accent = Accent.Default)).isSameInstanceAs(LightColorsForTest)
+        PaletteStyle.entries.forEach { style ->
+            val grey = colorSchemeFor(false, amoled = false, chromeHue = null, accent = Accent(298f, 0f, style))
+            assertThat(oklchOf(grey.primary)[1]).isAtMost(0.01f)
+        }
+    }
+
+    @Test
+    fun `an accent survives being written down, and nonsense is no accent`() {
+        Accent.Presets.forEach { assertThat(Accent.parse(it.code())).isEqualTo(it) }
+        listOf("", "1", "a,b", "400,0.1", "10,9", "NaN,0.1", "1,2,3").forEach { assertThat(Accent.parse(it)).isNull() }
+        assertThat(Accent.parseList("10.0,0.1;x;20.0,0.1")).containsExactly(Accent(10f, 0.1f), Accent(20f, 0.1f)).inOrder()
+    }
+
     private fun oklabDistance(a: Color, b: Color): Float {
         fun lab(c: Color): Triple<Float, Float, Float> {
             val (l, ch, h) = oklchOf(c)

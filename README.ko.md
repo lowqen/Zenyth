@@ -57,7 +57,7 @@
   <img src="docs/readme/showcase-light.png" width="100%" alt="Zenyth 화면: 환영, 분석 보드, 엔진 시트, 설정">
 </picture>
 
-<p align="center"><sub>한국어 · English · 简体中文 을 지원합니다.</sub></p>
+<p align="center"><sub>한국어 · English · 日本語 · 简体中文 을 지원합니다.</sub></p>
 
 ---
 
@@ -89,7 +89,7 @@
       </p>
       <p>
         최선수 · 승률 · 평가 · 깊이, 평가 바, 합법 착점 전부의 값 오버레이, 끌어서 수를
-        옮기는 형세 그래프. 분석과 대국은 판이 따로라 분석에서 늘어놓은 수가 기보에
+        옮기는 형세 그래프. 분석과 봇 대국은 판이 따로라 분석에서 늘어놓은 수가 기보에
         섞이지 않습니다.
       </p>
     </td>
@@ -101,11 +101,11 @@
           <source media="(prefers-color-scheme: dark)" srcset="docs/readme/features/play-dark.svg">
           <img src="docs/readme/features/play-light.svg" width="56" height="56" alt="">
         </picture>
-        <br><b>엔진과 대국</b>
+        <br><b>봇과 대국</b>
       </p>
       <p>
-        흑/백 · 룰 · 시간 제어, 노드로 정하는 레벨 5단. 무제한으로 생각할 때는
-        「지금 두기」, 그리고 되돌리기 · 다시 하기 · 분기 이동.
+        개성 있는 봇 36종과 엔진 25단계. 힌트와 블라인드, 내 렌주 레이팅 추정이
+        있습니다. 자유 렌주나 타라구치-10 으로 둡니다.
       </p>
     </td>
     <td width="50%" valign="top">
@@ -129,11 +129,11 @@
           <source media="(prefers-color-scheme: dark)" srcset="docs/readme/features/review-dark.svg">
           <img src="docs/readme/features/review-light.svg" width="56" height="56" alt="">
         </picture>
-        <br><b>리뷰와 증명</b>
+        <br><b>리뷰</b>
       </p>
       <p>
         끝난 판을 한 수씩 되짚으며 평가가 실제로 뒤집힌 지점을 엔진이 짚어 줍니다.
-        평가만이 아니라 국면 증명도 시킬 수 있고, 깊이 예산은 직접 정합니다.
+        눈여겨볼 수만 모아 보여 주고, 한 수에 쓸 깊이나 시간은 직접 정합니다.
       </p>
     </td>
     <td width="50%" valign="top">
@@ -174,7 +174,8 @@
         <br><b>오프라인, 내 폰 안에서</b>
       </p>
       <p>
-        비행기 모드에서 동작합니다. 엔진이 배운 국면은 폰 안의 데이터베이스에 남습니다.
+        비행기 모드에서 동작합니다. 엔진이 배운 국면은 폰 안의 데이터베이스에 남고,
+        라이브러리에서 열고 합치고 나눕니다.
         <code>.psq</code> / <code>.sav</code> 열기 · 저장, 데스크톱 <code>settings.txt</code>
         가져오기 — Yixin-Board 설정 67개가 모두 있습니다.
       </p>

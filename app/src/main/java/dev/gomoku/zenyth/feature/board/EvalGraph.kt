@@ -78,21 +78,21 @@ internal fun EvalGraphCard(
     if (history.none { it != null }) return
     val now = history.getOrNull(currentPly)
     val change = EvalGraphMath.change(history, currentPly)
-    val said = tr("형세 그래프, ${currentPly}수", "Evaluation graph, move $currentPly", "形势曲线，第 ${currentPly} 手") +
+    val said = tr("형세 그래프, ${currentPly}수", "Evaluation graph, move $currentPly", "形势曲线，第 ${currentPly} 手", "形勢グラフ、${currentPly}手目") +
         (now?.let { ", " + leadText(it) } ?: "")
     CalmCard(
         Modifier.semantics(mergeDescendants = true) {
             contentDescription = said
             customActions = listOf(
-                CustomAccessibilityAction(tr("이전 수", "Previous move", "上一手")) { onJump(currentPly - 1); true },
-                CustomAccessibilityAction(tr("다음 수", "Next move", "下一手")) { onJump(currentPly + 1); true },
+                CustomAccessibilityAction(tr("이전 수", "Previous move", "上一手", "前の手")) { onJump(currentPly - 1); true },
+                CustomAccessibilityAction(tr("다음 수", "Next move", "下一手", "次の手")) { onJump(currentPly + 1); true },
             )
         },
     ) {
-        CardTitle(tr("형세", "Evaluation", "形势")) {
+        CardTitle(tr("형세", "Evaluation", "形势", "形勢")) {
             Spacer(Modifier.weight(1f))
             Text(
-                tr("${currentPly}수", "move $currentPly", "第${currentPly}手"),
+                tr("${currentPly}수", "move $currentPly", "第${currentPly}手", "${currentPly}手目"),
                 style = MaterialTheme.typography.labelMedium.tabular(),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -110,7 +110,7 @@ internal fun EvalGraphCard(
 private fun leadText(blackRate: Double): String {
     val black = blackRate >= 0.5
     val pct = ((if (black) blackRate else 1 - blackRate) * 100).roundToInt()
-    return if (black) tr("흑 $pct%", "Black $pct%", "黑 $pct%") else tr("백 $pct%", "White $pct%", "白 $pct%")
+    return if (black) tr("흑 $pct%", "Black $pct%", "黑 $pct%", "黒 ${pct}%") else tr("백 $pct%", "White $pct%", "白 $pct%", "白 ${pct}%")
 }
 
 /** What the last move did: a stone of the side it helped, and by how much. */
@@ -148,8 +148,8 @@ private fun EvalPlot(history: List<Double?>, currentPly: Int, lineLength: Int, o
     val swings = remember(history) { EvalGraphMath.swings(history) }
     val jump by rememberUpdatedState(onJump)
     var dragged by remember { mutableIntStateOf(-1) }
-    val blackWord = tr("흑", "B", "黑")
-    val whiteWord = tr("백", "W", "白")
+    val blackWord = tr("흑", "B", "黑", "黒")
+    val whiteWord = tr("백", "W", "白", "白")
 
     Canvas(
         Modifier

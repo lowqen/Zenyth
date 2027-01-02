@@ -27,7 +27,7 @@ class UiPrefs @Inject constructor(
     @ApplicationContext context: Context,
 ) {
     private val prefs: SharedPreferences =
-        context.getSharedPreferences("ui", Context.MODE_PRIVATE)
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
     /** Connect to the last engine when the app opens (Zenyth Web's auto boot). */
     val autoStartEngine: BoolPref get() = bool("engine.autostart", true)
@@ -79,6 +79,10 @@ class UiPrefs @Inject constructor(
 
     fun setOpen(id: String, open: Boolean) {
         prefs.edit().putBoolean("open.$id", open).apply()
+    }
+
+    companion object {
+        const val FILE = "ui"
     }
 
     private val cache = HashMap<String, Any>()

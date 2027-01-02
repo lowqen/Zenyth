@@ -1,5 +1,8 @@
 package dev.gomoku.zenyth.feature.play
 
+import dev.gomoku.zenyth.core.designsystem.component.heldWhile
+import dev.gomoku.zenyth.core.designsystem.component.QuietSwitch
+import dev.gomoku.zenyth.core.designsystem.component.dialogIn
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -43,6 +46,7 @@ import dev.gomoku.zenyth.core.designsystem.component.GomokuBoard
 import dev.gomoku.zenyth.core.designsystem.component.LocalSnackbarHostState
 import dev.gomoku.zenyth.core.designsystem.component.RoundBackButton
 import dev.gomoku.zenyth.core.designsystem.component.ZenythTopBar
+import dev.gomoku.zenyth.core.designsystem.component.LocalStoneSound
 import dev.gomoku.zenyth.core.designsystem.component.rememberZenythHaptics
 import dev.gomoku.zenyth.core.i18n.tr
 import dev.gomoku.zenyth.core.model.Move
@@ -60,11 +64,11 @@ import dev.gomoku.zenyth.domain.play.toMoves
 import dev.gomoku.zenyth.domain.play.zone
 
 /**
- * 봇과 대국 (Zenyth Web's `/play`). It opens inside the board tab: first the choice of
- * bot, then the board with the game under it. Leaving the page keeps the game.
+ * 봇과 대국 (Zenyth Web's `/play`), the «대국» tab: first the choice of bot, then the
+ * board with the game under it. Leaving the tab keeps the game.
  */
 @Composable
-fun PlayScreen(onBack: () -> Unit, viewModel: PlayViewModel = hiltViewModel()) {
+fun PlayScreen(viewModel: PlayViewModel = hiltViewModel()) {
     val session = viewModel.session
     val state by session.state.collectAsStateWithLifecycle()
     val showNumbers by viewModel.showNumbers.collectAsStateWithLifecycle()
@@ -77,7 +81,6 @@ fun PlayScreen(onBack: () -> Unit, viewModel: PlayViewModel = hiltViewModel()) {
         session.attach()
         onStopOrDispose { session.detach() }
     }
-    BackHandler(onBack = onBack)
     BackHandler(enabled = rating) { rating = false }
 
     val exportTo = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
@@ -105,6 +108,16 @@ fun PlayScreen(onBack: () -> Unit, viewModel: PlayViewModel = hiltViewModel()) {
     }
 
     val haptics = rememberZenythHaptics()
+    // Either side's stone; taking moves back, or a game picked up again, is silent.
+    val stoneSound = LocalStoneSound.current
+    val onBoard = state.game?.let { it.id to it.cells.size }
+    var heard by remember { mutableStateOf(onBoard) }
+    LaunchedEffect(onBoard) {
+        val before = heard?.takeIf { it.first == onBoard?.first }?.second
+        if (onBoard != null && (if (before != null) onBoard.second > before else onBoard.second == 1)) stoneSound.play()
+        heard = onBoard
+    }
+
     val over = state.game?.result != null
     var wasOver by remember { mutableStateOf(over) }
     LaunchedEffect(over) {
@@ -139,7 +152,7 @@ fun PlayScreen(onBack: () -> Unit, viewModel: PlayViewModel = hiltViewModel()) {
                 onImport = { importFrom.launch(arrayOf("*/*")) },
             )
         },
-        onBack = { if (rating) rating = false else onBack() },
+        onBack = { rating = false },
     )
 
     leaving?.let { how ->
@@ -155,16 +168,17 @@ fun PlayScreen(onBack: () -> Unit, viewModel: PlayViewModel = hiltViewModel()) {
     }
     confirmReview?.let { request ->
         AlertDialog(
+            modifier = Modifier.dialogIn(),
             onDismissRequest = viewModel::onCancelReview,
-            title = { Text(tr("이 판을 보드에 올려 리뷰할까요?", "Put this game on the board and review it?", "把这局放到棋盘上复盘吗？")) },
+            title = { Text(tr("이 판을 보드에 올려 리뷰할까요?", "Put this game on the board and review it?", "把这局放到棋盘上复盘吗？", "この対局を盤に並べてレビューしますか？")) },
             text = {
                 Text(
-                    tr("지금 보드의 대국은 이 판으로 바뀝니다.", "The game on the board is replaced by this one.", "棋盘上的对局会被这局替换。") +
-                        if (request.changesRule) tr(" 보드의 룰도 자유 렌주로 바뀝니다.", " The board's rule becomes free Renju.", " 棋盘规则也会改为自由连珠。") else "",
+                    tr("지금 보드의 대국은 이 판으로 바뀝니다.", "The game on the board is replaced by this one.", "棋盘上的对局会被这局替换。", "今の盤の対局は、この対局に置き換わります。") +
+                        if (request.changesRule) tr(" 보드의 룰도 자유 렌주로 바뀝니다.", " The board's rule becomes free Renju.", " 棋盘规则也会改为自由连珠。", " 盤のルールも自由連珠に変わります。") else "",
                 )
             },
-            confirmButton = { TextButton(onClick = viewModel::onConfirmReview) { Text(tr("리뷰하기", "Review", "复盘")) } },
-            dismissButton = { TextButton(onClick = viewModel::onCancelReview) { Text(tr("취소", "Cancel", "取消")) } },
+            confirmButton = { TextButton(onClick = viewModel::onConfirmReview) { Text(tr("리뷰하기", "Review", "复盘", "レビューする")) } },
+            dismissButton = { TextButton(onClick = viewModel::onCancelReview) { Text(tr("취소", "Cancel", "取消", "キャンセル")) } },
         )
     }
 }
@@ -189,23 +203,24 @@ private enum class Leaving { RESIGN, LEAVE }
 private fun LeaveDialog(how: Leaving, forfeits: Boolean, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     val resign = how == Leaving.RESIGN
     AlertDialog(
+        modifier = Modifier.dialogIn(),
         onDismissRequest = onDismiss,
-        title = { Text(if (resign) tr("기권할까요?", "Resign?", "要认输吗？") else tr("대국을 그만둘까요?", "Stop this game?", "要结束对局吗？")) },
+        title = { Text(if (resign) tr("기권할까요?", "Resign?", "要认输吗？", "投了しますか？") else tr("대국을 그만둘까요?", "Stop this game?", "要结束对局吗？", "対局をやめますか？")) },
         text = {
             Text(
                 if (resign || forfeits) {
-                    tr("이 판은 진 것으로 기록됩니다.", "It is recorded as a loss.", "这局会记录为负。")
+                    tr("이 판은 진 것으로 기록됩니다.", "It is recorded as a loss.", "这局会记录为负。", "この対局は負けとして記録されます。")
                 } else {
-                    tr("끝내지 않은 판은 기록에 남지 않습니다.", "An unfinished game is not recorded.", "未完成的对局不会被记录。")
+                    tr("끝내지 않은 판은 기록에 남지 않습니다.", "An unfinished game is not recorded.", "未完成的对局不会被记录。", "終わっていない対局は記録に残りません。")
                 },
             )
         },
         confirmButton = {
             TextButton(onClick = onConfirm) {
-                Text(if (resign) tr("기권", "Resign", "认输") else tr("그만두기", "Stop", "结束"), color = MaterialTheme.colorScheme.error)
+                Text(if (resign) tr("기권", "Resign", "认输", "投了") else tr("그만두기", "Stop", "结束", "やめる"), color = MaterialTheme.colorScheme.error)
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("계속 두기", "Keep playing", "继续对局")) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("계속 두기", "Keep playing", "继续对局", "打ち続ける")) } },
     )
 }
 
@@ -217,17 +232,28 @@ internal fun PlayContent(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     showRating: Boolean = false,
+    openOptions: Boolean = false,
 ) {
-    Column(modifier.fillMaxSize()) {
+    val live = state
+    val page = when {
+        state.game != null -> PlayPage.GAME
+        showRating -> PlayPage.RATING
+        else -> PlayPage.SETUP
+    }
+    QuietSwitch(page, modifier.fillMaxSize()) { shown ->
+    val state = heldWhile(shown == page, live)
+    val showRating = shown == PlayPage.RATING
+    Column(Modifier.fillMaxSize()) {
         ZenythTopBar(
             title = null,
             leading = {
-                RoundBackButton(onBack)
+                val page = showRating && state.game == null
+                if (page) RoundBackButton(onBack)
                 Text(
-                    if (showRating && state.game == null) tr("내 렌주 레이팅", "My Renju rating", "我的连珠等级分") else tr("봇과 대국", "Play a bot", "与机器人对局"),
+                    if (page) tr("내 렌주 레이팅", "My Renju rating", "我的连珠等级分", "自分の連珠レーティング") else tr("봇과 대국", "Play a bot", "与机器人对局", "ボットと対局"),
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(start = 8.dp),
+                    modifier = Modifier.padding(start = if (page) 8.dp else 0.dp),
                 )
             },
             // The engine chip is the analysis engine's; bots have their own.
@@ -240,7 +266,7 @@ internal fun PlayContent(
             return@Column
         }
         if (game == null) {
-            Pane(Modifier.align(Alignment.CenterHorizontally).widthIn(max = 640.dp)) { PlaySetupPane(state, catalog, actions) }
+            Pane(Modifier.align(Alignment.CenterHorizontally).widthIn(max = 640.dp)) { PlaySetupPane(state, catalog, actions, openOptions) }
             return@Column
         }
         val board: @Composable (Modifier) -> Unit = { mod ->
@@ -262,7 +288,10 @@ internal fun PlayContent(
             }
         }
     }
+    }
 }
+
+private enum class PlayPage { SETUP, RATING, GAME }
 
 @Composable
 private fun Pane(modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {

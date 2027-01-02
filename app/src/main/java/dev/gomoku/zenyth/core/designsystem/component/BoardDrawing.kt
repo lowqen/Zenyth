@@ -14,8 +14,6 @@ import dev.gomoku.zenyth.core.model.CandidateState
 import dev.gomoku.zenyth.core.model.DbCellKind
 import dev.gomoku.zenyth.core.model.Move
 import dev.gomoku.zenyth.core.model.MoveQuality
-import dev.gomoku.zenyth.core.model.ProveMark
-import dev.gomoku.zenyth.core.model.ProveOverlay
 import dev.gomoku.zenyth.core.model.TagKind
 import kotlin.math.max
 import kotlin.math.min
@@ -57,7 +55,7 @@ class BoardGeometry(val side: Float, val n: Int) {
 fun DrawScope.drawBoard(
     render: BoardRender,
     skin: BoardSkin = BoardSkin.Light,
-    provePulse: Boolean = render.provePulse,
+    reviewPulse: Boolean = render.reviewPulse,
 ) {
     val n = render.size
     val geometry = BoardGeometry(min(size.width, size.height), n)
@@ -179,7 +177,7 @@ fun DrawScope.drawBoard(
             val c = Offset(cx(m.x), cy(m.y))
             drawCircle(skin.stoneShadow, radius = radius * 1.2f, center = c, alpha = 0.3f,
                 style = Stroke(width = hair * 4.2f))
-            drawCircle(skin.lastMove, radius = radius * 1.2f, center = c, alpha = if (provePulse) 1f else 0.4f,
+            drawCircle(skin.lastMove, radius = radius * 1.2f, center = c, alpha = if (reviewPulse) 1f else 0.4f,
                 style = Stroke(width = hair * 2.8f))
         }
     }
@@ -255,17 +253,6 @@ fun DrawScope.drawBoard(
     // best-move highlight: a bright ring over a dark halo, because it lands on
     // bare wood as often as on a dark value chip and has to survive both
     render.bestMark?.let { m -> drawBestRing(Offset(cx(m.x), cy(m.y)), radius, hair, skin) }
-
-    // prove overlay on top of everything (main.c:9061 `prove_cell_pixbuf`)
-    render.prove?.let { prove ->
-        prove.ghost.forEach { (m, ply) ->
-            drawProveGhost(cx(m.x), cy(m.y), radius, hair, ply, prove, provePulse, skin)
-        }
-        prove.marks.forEach { (m, mark) ->
-            if (m in prove.ghost) return@forEach
-            drawProveMark(cx(m.x), cy(m.y), radius, hair, mark, prove.budgetLabel(m))
-        }
-    }
 }
 /**
  * One frame's text paints. A paint used to be built for every stone number and
@@ -311,89 +298,6 @@ private fun DrawScope.drawBestRing(c: Offset, radius: Float, hair: Float, skin: 
 /** Stones past the position a review is reading: there, but not yet in play. */
 private const val AheadOfReview = 0.4f
 
-/** Attack ring colour of the prove overlay (main.c:9089): orange, defense blue. */
-private val ProveAttack = Color(0xFFE67D21)
-private val ProveDefend = Color(0xFF3F8FED)
-private val ProveWin = Color(0xFF21A86B)
-private val ProveLoss = Color(0xFFD44747)
-private val ProveExhausted = Color(0xFF5C5C66)
-private val ProveOpen = Color(0xFF858A94)
-private val ProveLatent = Color(0xFF8C8F9E)
-/**
- * One stone of the line under search: a translucent stone with its ply number and
- * a ring saying whether that ply is an attack or a defense. The last ply is the
- * focus stone, which pulses on the desktop's 500 ms heartbeat (`prove_pulse_tick`,
- * main.c:9206) — that blink is how the board says the search is still alive, so
- * it is worth the two redraws a second.
- */
-private fun DrawScope.drawProveGhost(
-    cx: Float,
-    cy: Float,
-    r: Float,
-    hair: Float,
-    ply: Int,
-    prove: ProveOverlay,
-    pulse: Boolean,
-    skin: BoardSkin,
-) {
-    val black = prove.isBlack(ply)
-    val focus = ply == prove.ghostLen
-    drawStone(cx, cy, r, black, "", if (focus && pulse) 0.75f else 0.55f, skin, hair, null)
-    drawCircle(
-        if (prove.isAttack(ply)) ProveAttack else ProveDefend,
-        radius = r * if (focus && pulse) 0.99f else 0.90f,
-        center = Offset(cx, cy),
-        alpha = if (focus) 1f else 0.72f,
-        style = Stroke(width = hair * if (focus) 3.4f else 2f),
-    )
-    val paint = android.graphics.Paint().apply {
-        color = if (black) android.graphics.Color.WHITE else android.graphics.Color.BLACK
-        textSize = r * if (ply < 10) 0.76f else 0.62f
-        textAlign = android.graphics.Paint.Align.CENTER
-        isAntiAlias = true
-        isFakeBoldText = true
-    }
-    drawContext.canvas.nativeCanvas.drawText(
-        "$ply", cx, cy - (paint.descent() + paint.ascent()) / 2, paint,
-    )
-}
-/** Status marker on a root candidate (`PM_*`, main.c:9099-9134). */
-private fun DrawScope.drawProveMark(
-    cx: Float,
-    cy: Float,
-    r: Float,
-    hair: Float,
-    mark: ProveMark,
-    budget: String,
-) {
-    if (mark == ProveMark.NONE) return
-    val center = Offset(cx, cy)
-    if (mark == ProveMark.LATENT) {
-        // A latent alternative is an outline only — it has no budget yet.
-        drawCircle(ProveLatent, radius = r * 0.58f, center = center, alpha = 0.85f,
-            style = Stroke(width = hair * 2f))
-        return
-    }
-    val (color, glyph) = when (mark) {
-        ProveMark.WIN -> ProveWin to "✓"
-        ProveMark.LOSS -> ProveLoss to "✗"
-        ProveMark.EXH -> ProveExhausted to "!"
-        else -> ProveOpen to budget
-    }
-    drawCircle(color, radius = r * 0.67f, center = center, alpha = 0.92f)
-    drawCircle(Color.White, radius = r * 0.67f, center = center, alpha = 0.9f,
-        style = Stroke(width = hair))
-    val paint = android.graphics.Paint().apply {
-        this.color = android.graphics.Color.WHITE
-        textSize = r * if (glyph.length > 2) 0.5f else 0.7f
-        textAlign = android.graphics.Paint.Align.CENTER
-        isAntiAlias = true
-        isFakeBoldText = true
-    }
-    drawContext.canvas.nativeCanvas.drawText(
-        glyph, cx, cy - (paint.descent() + paint.ascent()) / 2, paint,
-    )
-}
 /**
  * The desktop's quality badge (`mq_badge_pixbuf`, main.c:1349): a filled circle
  * of the grade's colour with a white outline, at 21 % of the stone's width,
@@ -483,7 +387,7 @@ private fun DrawScope.drawValueText(
  * The rim is [hair], not 1px: the PNG export draws this same stone four times
  * larger, where a one-pixel rim disappears.
  */
-private fun DrawScope.drawStone(
+internal fun DrawScope.drawStone(
     cx: Float,
     cy: Float,
     r: Float,

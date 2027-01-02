@@ -173,8 +173,8 @@ class SettingsViewModel @Inject constructor(
             _state.update {
                 it.copy(
                     message = result.fold(
-                        onSuccess = { n -> tr("디버그 로그 ${n / 1024}KB 를 내보냈습니다", "Exported ${n / 1024}KB of debug log", "已导出调试日志 ${n / 1024}KB") },
-                        onFailure = { e -> tr("내보내기 실패: ${e.message}", "Export failed: ${e.message}", "导出失败: ${e.message}") },
+                        onSuccess = { n -> tr("디버그 로그 ${n / 1024}KB 를 내보냈습니다", "Exported ${n / 1024}KB of debug log", "已导出调试日志 ${n / 1024}KB", "デバッグログ ${n / 1024}KB を書き出しました") },
+                        onFailure = { e -> tr("내보내기 실패: ${e.message}", "Export failed: ${e.message}", "导出失败: ${e.message}", "書き出せませんでした: ${e.message}") },
                     ),
                 )
             }
@@ -185,7 +185,7 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             debugLog.clear()
             refreshDebugLogSize()
-            _state.update { it.copy(message = tr("디버그 로그를 지웠습니다", "Debug log cleared", "已清除调试日志")) }
+            _state.update { it.copy(message = tr("디버그 로그를 지웠습니다", "Debug log cleared", "已清除调试日志", "デバッグログを消去しました")) }
         }
     }
 
@@ -215,7 +215,7 @@ class SettingsViewModel @Inject constructor(
     fun onReset() {
         viewModelScope.launch {
             settingsRepository.resetToDefaults()
-            _state.update { it.copy(message = tr("설정을 PC 기본값으로 되돌렸습니다", "Settings are back to the PC defaults", "设置已恢复为 PC 默认值")) }
+            _state.update { it.copy(message = tr("설정을 PC 기본값으로 되돌렸습니다", "Settings are back to the PC defaults", "设置已恢复为 PC 默认值", "設定を PC の初期値に戻しました")) }
         }
     }
 
@@ -231,8 +231,8 @@ class SettingsViewModel @Inject constructor(
             _state.update {
                 it.copy(
                     message = result.fold(
-                        onSuccess = { tr("${file.fileName} ${file.lineCount}줄을 내보냈습니다", "Exported ${file.lineCount} lines to ${file.fileName}", "已导出 ${file.fileName} 共 ${file.lineCount} 行") },
-                        onFailure = { e -> tr("내보내기 실패: ${e.message}", "Export failed: ${e.message}", "导出失败: ${e.message}") },
+                        onSuccess = { tr("${file.fileName} ${file.lineCount}줄을 내보냈습니다", "Exported ${file.lineCount} lines to ${file.fileName}", "已导出 ${file.fileName} 共 ${file.lineCount} 行", "${file.fileName} を ${file.lineCount}行書き出しました") },
+                        onFailure = { e -> tr("내보내기 실패: ${e.message}", "Export failed: ${e.message}", "导出失败: ${e.message}", "書き出せませんでした: ${e.message}") },
                     ),
                 )
             }
@@ -249,8 +249,8 @@ class SettingsViewModel @Inject constructor(
             _state.update {
                 it.copy(
                     message = result.fold(
-                        onSuccess = { n -> tr("${file.fileName} ${n}줄을 불러왔습니다", "Read ${n} lines from ${file.fileName}", "已从 ${file.fileName} 读取 ${n} 行") },
-                        onFailure = { e -> tr("불러오기 실패: ${e.message}", "Import failed: ${e.message}", "导入失败: ${e.message}") },
+                        onSuccess = { n -> tr("${file.fileName} ${n}줄을 불러왔습니다", "Read ${n} lines from ${file.fileName}", "已从 ${file.fileName} 读取 ${n} 行", "${file.fileName} を ${n}行読み込みました") },
+                        onFailure = { e -> tr("불러오기 실패: ${e.message}", "Import failed: ${e.message}", "导入失败: ${e.message}", "読み込めませんでした: ${e.message}") },
                     ),
                 )
             }
@@ -270,7 +270,7 @@ class SettingsViewModel @Inject constructor(
                 it.copy(
                     message = result.fold(
                         onSuccess = { text -> text },
-                        onFailure = { e -> tr("불러오기 실패: ${e.message}", "Import failed: ${e.message}", "导入失败: ${e.message}") },
+                        onFailure = { e -> tr("불러오기 실패: ${e.message}", "Import failed: ${e.message}", "导入失败: ${e.message}", "読み込めませんでした: ${e.message}") },
                     ),
                 )
             }
@@ -280,7 +280,7 @@ class SettingsViewModel @Inject constructor(
     fun onResetAppearance() {
         viewModelScope.launch {
             appearance.reset()
-            _state.update { it.copy(message = tr("툴바·핫키·언어를 기본값으로 되돌렸습니다", "Toolbar, hotkeys and language are back to their defaults", "工具栏、快捷键和语言已恢复默认")) }
+            _state.update { it.copy(message = tr("툴바·핫키·언어를 기본값으로 되돌렸습니다", "Toolbar, hotkeys and language are back to their defaults", "工具栏、快捷键和语言已恢复默认", "ツールバー・ホットキー・言語を初期値に戻しました")) }
         }
     }
 

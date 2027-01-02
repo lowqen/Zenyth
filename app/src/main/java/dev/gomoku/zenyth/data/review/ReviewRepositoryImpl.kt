@@ -4,10 +4,7 @@ import dev.gomoku.zenyth.core.common.IoDispatcher
 import dev.gomoku.zenyth.core.i18n.tr
 import dev.gomoku.zenyth.core.model.AnalysisSnapshot
 import dev.gomoku.zenyth.core.model.AppSettings
-import dev.gomoku.zenyth.core.model.GameFile
 import dev.gomoku.zenyth.core.model.EngineBusy
-import dev.gomoku.zenyth.core.model.GameFileContent
-import dev.gomoku.zenyth.core.model.GameFileFormat
 import dev.gomoku.zenyth.core.model.GameReport
 import dev.gomoku.zenyth.core.model.GradingPreset
 import dev.gomoku.zenyth.core.model.Move
@@ -15,22 +12,18 @@ import dev.gomoku.zenyth.core.model.MoveGrader
 import dev.gomoku.zenyth.core.model.Position
 import dev.gomoku.zenyth.core.model.PositionRecord
 import dev.gomoku.zenyth.core.model.PvSnapshot
-import dev.gomoku.zenyth.core.model.QueueEntry
-import dev.gomoku.zenyth.core.model.QueueProgress
-import dev.gomoku.zenyth.core.model.QueueStatus
 import dev.gomoku.zenyth.core.model.Referee
 import dev.gomoku.zenyth.core.model.ReviewBudget
 import dev.gomoku.zenyth.core.model.ReviewCheckpoint
 import dev.gomoku.zenyth.core.model.ReviewData
 import dev.gomoku.zenyth.core.model.ReviewProgress
 import dev.gomoku.zenyth.core.model.StoneColor
+import dev.gomoku.zenyth.domain.review.EngineLogLine
 import dev.gomoku.zenyth.domain.engine.EngineCommand
 import dev.gomoku.zenyth.domain.engine.EngineResponse
 import dev.gomoku.zenyth.domain.engine.SearchAggregator
 import dev.gomoku.zenyth.domain.repository.EngineRepository
-import dev.gomoku.zenyth.domain.repository.GameFileReader
 import dev.gomoku.zenyth.domain.repository.GameRepository
-import dev.gomoku.zenyth.domain.repository.ProveRepository
 import dev.gomoku.zenyth.domain.repository.ReviewRepository
 import dev.gomoku.zenyth.domain.repository.ReviewStart
 import dev.gomoku.zenyth.domain.repository.SettingsRepository
@@ -50,13 +43,11 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.util.UUID
 import javax.inject.Inject
-import javax.inject.Provider
 import javax.inject.Singleton
 
 /**
  * The review pipeline, ported from main.c:6964-7260 (`game_review`,
- * `review_analyze_current`, `review_on_bestmove`, `review_finish`) and the
- * queue that drives it over many files (main.c:7263-7560).
+ * `review_analyze_current`, `review_on_bestmove`, `review_finish`).
  *
  * Each position is searched with `yxnbest 2`: PV0 gives the position value and
  * the engine's best move, and the spread to PV1 is the "only move" signal the
@@ -73,14 +64,6 @@ class ReviewRepositoryImpl @Inject constructor(
     private val engine: EngineRepository,
     private val game: GameRepository,
     private val settingsRepository: SettingsRepository,
-    private val files: GameFileReader,
-    /**
-     * A prove run owns the engine just as exclusively as a review does, and each
-     * refuses to start while the other runs (main.c's `reviewactive` /
-     * `proveactive` pair). Injected lazily because the prove repository takes
-     * *this* one — the guard is the only thing that needs it.
-     */
-    private val prove: Provider<ProveRepository>,
     private val busy: EngineBusy,
     @IoDispatcher io: CoroutineDispatcher,
     private val store: ReviewStore = ReviewStore.NONE,
@@ -100,12 +83,6 @@ class ReviewRepositoryImpl @Inject constructor(
     private val _checkpoint = MutableStateFlow<ReviewCheckpoint?>(null)
     override val checkpoint: StateFlow<ReviewCheckpoint?> = _checkpoint.asStateFlow()
 
-    private val _queueReports = MutableStateFlow<List<GameReport>>(emptyList())
-    override val queueReports: StateFlow<List<GameReport>> = _queueReports.asStateFlow()
-
-    private val _queue = MutableStateFlow<List<QueueEntry>>(emptyList())
-    override val queue: StateFlow<List<QueueEntry>> = _queue.asStateFlow()
-
     private val _log = MutableStateFlow<List<String>>(emptyList())
     override val log: StateFlow<List<String>> = _log.asStateFlow()
 
@@ -117,6 +94,7 @@ class ReviewRepositoryImpl @Inject constructor(
     private var line: List<Move> = emptyList()
     private var size: Int = Move.DEFAULT_SIZE
     private var records: MutableList<PositionRecord> = mutableListOf()
+    private val engineLog = mutableListOf<String>()
     private var index = 0
     private var total = 0
     private var budget = ReviewBudget()
@@ -131,12 +109,6 @@ class ReviewRepositoryImpl @Inject constructor(
     /** Last snapshot the aggregator produced for the position being searched. */
     private var latest: AnalysisSnapshot? = null
     private var watchdog: Job? = null
-
-    // queue
-    private var queueRunning = false
-    private var queueIndex = 0
-    private var queueOk = 0
-    private var queueFailed = 0
 
     init {
         scope.launch { engine.responses.collect { onResponse(it) } }
@@ -167,33 +139,15 @@ class ReviewRepositoryImpl @Inject constructor(
         val refusal = guard()
         if (refusal != null) return@withLock ReviewStart.Refused(refusal)
         val whole = game.position.value.moves + game.future.value
-        if (whole.isEmpty()) return@withLock ReviewStart.Refused(tr("분석할 수가 없습니다", "Nothing to analyse", "没有可分析的着法"))
-        queueRunning = false
+        if (whole.isEmpty()) return@withLock ReviewStart.Refused(tr("분석할 수가 없습니다", "Nothing to analyse", "没有可分析的着法", "解析する手がありません"))
         beginRun(whole, game.position.value.size, budget.sanitized(), title = boardTitle(whole))
         ReviewStart.Started
     }
 
-    override suspend fun startQueue(budget: ReviewBudget): ReviewStart = lock.withLock {
-        val refusal = guard()
-        if (refusal != null) return@withLock ReviewStart.Refused(refusal)
-        if (_queue.value.isEmpty()) return@withLock ReviewStart.Refused(tr("큐가 비어 있습니다", "The queue is empty", "队列为空"))
-        queueRunning = true
-        queueIndex = 0
-        queueOk = 0
-        queueFailed = 0
-        _queueReports.value = emptyList()
-        _queue.update { list -> list.map { it.copy(status = QueueStatus.PENDING, result = "") } }
-        this.budget = budget.sanitized()
-        if (!queueNext()) return@withLock ReviewStart.Refused(tr("읽을 수 있는 기보가 없습니다", "No readable game file", "没有可读取的棋谱"))
-        ReviewStart.Started
-    }
-
-    /** The desktop's refusals (main.c:7189, 7195, 7440). */
+    /** The desktop's refusals (main.c:7189, 7195). */
     private fun guard(): String? = when {
-        _progress.value.running -> tr("이미 리뷰가 진행 중입니다", "A review is already running", "已在进行复盘")
-        prove.get().progress.value.running -> tr("국면 증명이 진행 중입니다 — 먼저 중지하세요", "A proof is running — stop it first", "正在进行局面证明，请先停止")
-        !engine.state.value.isLive -> tr("엔진에 연결되어 있지 않습니다", "Not connected to the engine", "未连接引擎")
-        game.state.value.thinking -> tr("엔진이 대국 수를 계산 중입니다 — 먼저 중지하세요", "The engine is working on a game move — stop it first", "引擎正在计算对局着法，请先停止")
+        _progress.value.running -> tr("이미 리뷰가 진행 중입니다", "A review is already running", "已在进行复盘", "すでにレビューを実行中です")
+        !engine.state.value.isLive -> tr("엔진에 연결되어 있지 않습니다", "Not connected to the engine", "未连接引擎", "エンジンに接続していません")
         else -> null
     }
 
@@ -206,27 +160,23 @@ class ReviewRepositoryImpl @Inject constructor(
         }
         index = resumed?.index ?: 0
         records = resumed?.records?.toMutableList() ?: MutableList(total + 1) { PositionRecord() }
+        engineLog.clear()
+        engineLog += resumed?.engineLog.orEmpty()
         this.budget = budget
         this.title = title
         omit = 0
         _progress.value = ReviewProgress(
             running = true, index = index, total = total, budget = budget,
-            queue = queueProgress(), line = whole, size = boardSize,
+            line = whole, size = boardSize,
         )
         // The engine is ours until finish(): a database save now would rewrite
         // the file out from under a search that is still adding to it.
         busy.acquire(EngineBusy.REVIEW)
         if (resumed != null) {
-            note(tr("이어서 리뷰: ${index}/${total + 1} 국면부터", "Review resumed at position ${index}/${total + 1}", "继续复盘: 从第 ${index}/${total + 1} 个局面开始"))
-        } else note(tr("게임 리뷰 시작: ${total + 1}개 국면, 수당 ${budget.label}", "Game review started: ${total + 1} positions, ${budget.label} per move", "对局复盘开始: ${total + 1} 个局面，每手 ${budget.label}"))
+            note(tr("이어서 리뷰: ${index}/${total + 1} 국면부터", "Review resumed at position ${index}/${total + 1}", "继续复盘: 从第 ${index}/${total + 1} 个局面开始", "レビューの続き: ${index}/${total + 1} の局面から"))
+        } else note(tr("게임 리뷰 시작: ${total + 1}개 국면, 수당 ${budget.label}", "Game review started: ${total + 1} positions, ${budget.label} per move", "对局复盘开始: ${total + 1} 个局面，每手 ${budget.label}", "棋譜レビュー開始: 局面 ${total + 1}個、一手あたり ${budget.label}"))
         sendBudget()
         analyzeCurrent()
-    }
-
-    private fun queueProgress(): QueueProgress? {
-        if (!queueRunning) return null
-        val entry = _queue.value.getOrNull(queueIndex) ?: return null
-        return QueueProgress(queueIndex + 1, _queue.value.size, entry.name)
     }
 
     private fun boardTitle(whole: List<Move>): String {
@@ -274,6 +224,7 @@ class ReviewRepositoryImpl @Inject constructor(
                 blackWinRate = if (index % 2 == 1) 1.0 else 0.0,
                 blackMate = 0,
             )
+            engineLog += EngineLogLine.decided(index)
             index++
         }
         if (index > total) {
@@ -301,7 +252,7 @@ class ReviewRepositoryImpl @Inject constructor(
             delay(seconds * 1000L)
             lock.withLock {
                 if (!_progress.value.running || !searching) return@withLock
-                note(tr("리뷰: 엔진 응답이 없어 ${index}번 국면을 다시 보냅니다", "Review: no reply from the engine, resending position ${index}", "复盘: 引擎无响应，重新发送第 ${index} 个局面"))
+                note(tr("리뷰: 엔진 응답이 없어 ${index}번 국면을 다시 보냅니다", "Review: no reply from the engine, resending position ${index}", "复盘: 引擎无响应，重新发送第 ${index} 个局面", "レビュー: エンジンの応答がないため ${index}番目の局面を送り直します"))
                 omit++
                 runCatching { engine.send(EngineCommand.YxStop) }
                 searching = false
@@ -378,6 +329,7 @@ class ReviewRepositoryImpl @Inject constructor(
             best = move,
             gap = gap,
         )
+        engineLog += EngineLogLine.of(index, latest, records[index], size)
         index++
         _progress.update { it.copy(index = index) }
         if (index <= total) saveCheckpoint()
@@ -388,6 +340,7 @@ class ReviewRepositoryImpl @Inject constructor(
         val at = ReviewCheckpoint(
             title = title, size = size, moves = line, records = records.toList(), index = index,
             budget = budget, skipOpening = settings.skipOpening, rule = settings.engineRule,
+            engineLog = engineLog.toList(),
         )
         _checkpoint.value = at
         // A full disk costs the resume after a restart, not the review.
@@ -425,33 +378,16 @@ class ReviewRepositoryImpl @Inject constructor(
         runCatching { restoreLevel() }
 
         if (cancelled) {
-            note(tr("게임 리뷰 취소 (${index}/${total + 1})", "Game review cancelled (${index}/${total + 1})", "对局复盘已取消 (${index}/${total + 1})"))
+            note(tr("게임 리뷰 취소 (${index}/${total + 1})", "Game review cancelled (${index}/${total + 1})", "对局复盘已取消 (${index}/${total + 1})", "棋譜レビューをキャンセル (${index}/${total + 1})"))
         } else {
             val report = buildReport()
             _report.value = report
             _reports.update { listOf(report) + it }
             runCatching { store.save(report) }.onFailure {
-                note(tr("리뷰를 저장하지 못했습니다 — 앱을 닫으면 사라집니다", "The review could not be saved — it goes when the app closes", "无法保存复盘，关闭应用后会消失"))
+                note(tr("리뷰를 저장하지 못했습니다 — 앱을 닫으면 사라집니다", "The review could not be saved — it goes when the app closes", "无法保存复盘，关闭应用后会消失", "レビューを保存できませんでした — アプリを閉じると消えます"))
             }
             forgetCheckpoint()
-            note(tr("게임 리뷰 완료: ${total + 1}개 국면", "Game review done: ${total + 1} positions", "对局复盘完成: ${total + 1} 个局面"))
-            if (queueRunning) {
-                _queueReports.update { it + report }
-                markQueue(
-                    QueueStatus.DONE,
-                    tr("완료 — 정확도 흑 ${percent(report.tally.blackAccuracy)} / ", "Done — accuracy Black ${percent(report.tally.blackAccuracy)} / ", "完成，准确度 黑 ${percent(report.tally.blackAccuracy)} /") +
-                        tr("백 ${percent(report.tally.whiteAccuracy)}, ${report.moveCount}수", "White ${percent(report.tally.whiteAccuracy)}, ${report.moveCount} moves", "白 ${percent(report.tally.whiteAccuracy)}，${report.moveCount} 手"),
-                )
-                queueOk++
-            }
-        }
-        if (queueRunning) {
-            if (cancelled) {
-                finishQueue(cancelled = true)
-            } else {
-                queueIndex++
-                if (!queueNext()) finishQueue(cancelled = false)
-            }
+            note(tr("게임 리뷰 완료: ${total + 1}개 국면", "Game review done: ${total + 1} positions", "对局复盘完成: ${total + 1} 个局面", "棋譜レビュー完了: 局面 ${total + 1}個"))
         }
     }
 
@@ -464,6 +400,7 @@ class ReviewRepositoryImpl @Inject constructor(
         createdAt = System.currentTimeMillis(),
         ruleName = GameReport.ruleNameOf(settings),
         id = UUID.randomUUID().toString(),
+        engineLog = engineLog.toList(),
     )
 
     private fun preset() = GradingPreset.of(settings.mqPreset)
@@ -473,82 +410,10 @@ class ReviewRepositoryImpl @Inject constructor(
         finish(cancelled = true)
     }
 
-    // ---- queue --------------------------------------------------------------
-
-    override fun enqueue(entries: List<QueueEntry>) {
-        if (_progress.value.running) return
-        _queue.update { current ->
-            val known = current.map { it.uri }.toHashSet()
-            current + entries.filter { it.uri !in known }
-        }
-    }
-
-    override fun removeQueued(uri: String) {
-        if (_progress.value.running) return
-        _queue.update { list -> list.filterNot { it.uri == uri } }
-    }
-
-    override fun clearQueue() {
-        if (_progress.value.running) return
-        _queue.value = emptyList()
-        _queueReports.value = emptyList()
-    }
-
-    /** `queue_next` (main.c:7482): skip what cannot be read or has no moves. */
-    private suspend fun queueNext(): Boolean {
-        while (queueIndex < _queue.value.size) {
-            val entry = _queue.value[queueIndex]
-            val format = GameFileFormat.of(entry.name)
-            val bytes = if (format == null) null else runCatching { files.read(entry.uri) }.getOrNull()
-            val moves = if (bytes == null || format == null) {
-                null
-            } else {
-                GameFile.parse(bytes, format, settings.boardSize)
-            }
-            if (moves.isNullOrEmpty()) {
-                note(tr("큐: ${entry.name} 을(를) 읽을 수 없어 건너뜁니다", "Queue: ${entry.name} cannot be read, skipping", "队列: 无法读取 ${entry.name}，已跳过"))
-                markQueue(QueueStatus.FAILED, if (moves == null) tr("실패: 파일을 읽을 수 없음", "Failed: the file could not be read", "失败: 无法读取文件") else tr("실패: 수가 없음", "Failed: no moves", "失败: 没有着法"))
-                queueFailed++
-                queueIndex++
-                continue
-            }
-            markQueue(QueueStatus.RUNNING, "")
-            game.replaceLine(moves)
-            note(tr("큐 ${queueIndex + 1}/${_queue.value.size}: ${entry.name}", "Queue ${queueIndex + 1}/${_queue.value.size}: ${entry.name}", "队列 ${queueIndex + 1}/${_queue.value.size}: ${entry.name}"))
-            beginRun(moves, settings.boardSize, budget, GameFile.baseName(entry.name))
-            return true
-        }
-        return false
-    }
-
-    private fun markQueue(status: QueueStatus, result: String) {
-        _queue.update { list ->
-            list.mapIndexed { i, entry ->
-                if (i == queueIndex) entry.copy(status = status, result = result) else entry
-            }
-        }
-    }
-
-    private fun finishQueue(cancelled: Boolean) {
-        queueRunning = false
-        note(
-            tr("분석 큐 ${if (cancelled) "취소" else "완료"}: ", "Analysis queue ${if (cancelled) "cancelled" else "done"}: ", "分析队列${if (cancelled) "已取消" else "完成"}:") +
-                tr("리뷰 $queueOk, 실패 $queueFailed / 총 ${_queue.value.size}", "$queueOk reviewed, $queueFailed failed / ${_queue.value.size} in all", "复盘 $queueOk，失败 $queueFailed / 共 ${_queue.value.size}"),
-        )
-    }
-
     // ---- misc ---------------------------------------------------------------
-
-    override suspend fun loadGame(content: GameFileContent) {
-        game.newGame(resetClock = true)
-        game.replaceLine(content.moves)
-        title = content.name
-        note(tr("기보 불러오기: ${content.name} (${content.moves.size}수)", "Game loaded: ${content.name} (${content.moves.size} moves)", "已载入棋谱: ${content.name} (${content.moves.size} 手)"))
-    }
 
     override fun setPreset(preset: GradingPreset) {
         _report.update { it?.regraded(preset) }
-        _queueReports.update { list -> list.map { it.regraded(preset) } }
     }
 
     // The list keeps the grades it was built with and only shows accuracies,
@@ -562,12 +427,6 @@ class ReviewRepositoryImpl @Inject constructor(
         _report.update { it?.takeIf { r -> r.id != id } }
         runCatching { store.delete(id) }
     }
-
-    override fun clearReport() {
-        _report.value = null
-    }
-
-    private fun percent(value: Double?) = if (value == null) "0.0%" else "%.1f%%".format(value)
 
     private fun note(text: String) {
         _log.update { (it + text).takeLast(LOG_LIMIT) }

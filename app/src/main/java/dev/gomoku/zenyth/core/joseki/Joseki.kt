@@ -15,16 +15,16 @@ import java.util.UUID
  */
 
 /** Move evaluation symbols, as game annotations use them. */
-enum class JosekiMark(val symbol: String, val ko: String, val en: String, val zh: String) {
-    BRILLIANT("!!", "최선", "Best", "最佳"),
-    GOOD("!", "좋은 수", "Good", "好棋"),
-    INTERESTING("!?", "흥미로운 수", "Interesting", "有趣的着法"),
-    DUBIOUS("?!", "의문수", "Dubious", "疑问手"),
-    BAD("?", "나쁜 수", "Bad", "恶手"),
-    BLUNDER("??", "큰 실수", "Blunder", "大恶手"),
+enum class JosekiMark(val symbol: String, val ko: String, val en: String, val zh: String, val ja: String) {
+    BRILLIANT("!!", "최선", "Best", "最佳", "最善"),
+    GOOD("!", "좋은 수", "Good", "好棋", "好手"),
+    INTERESTING("!?", "흥미로운 수", "Interesting", "有趣的着法", "興味深い手"),
+    DUBIOUS("?!", "의문수", "Dubious", "疑问手", "疑問手"),
+    BAD("?", "나쁜 수", "Bad", "恶手", "悪手"),
+    BLUNDER("??", "큰 실수", "Blunder", "大恶手", "大悪手"),
     ;
 
-    val label: String get() = tr(ko, en, zh)
+    val label: String get() = tr(ko, en, zh, ja)
     val isGood: Boolean get() = this == BRILLIANT || this == GOOD || this == INTERESTING
     val isBad: Boolean get() = this == DUBIOUS || this == BAD || this == BLUNDER
 
@@ -34,15 +34,15 @@ enum class JosekiMark(val symbol: String, val ko: String, val en: String, val zh
 }
 
 /** What a branch is for, apart from its evaluation (the official curriculum's roles). */
-enum class JosekiRole(val key: String, val ko: String, val en: String, val zh: String) {
+enum class JosekiRole(val key: String, val ko: String, val en: String, val zh: String, val ja: String) {
     /** Plausible but walks into something, or a trap the opponent sets. */
-    TRAP("trap", "함정수", "Trap", "陷阱"),
+    TRAP("trap", "함정수", "Trap", "陷阱", "わなの手"),
 
     /** The answer that punishes a bad move or a trap. */
-    REFUTE("refute", "응징", "Refutation", "破解"),
+    REFUTE("refute", "응징", "Refutation", "破解", "とがめ"),
     ;
 
-    val label: String get() = tr(ko, en, zh)
+    val label: String get() = tr(ko, en, zh, ja)
 
     companion object {
         fun of(key: String?): JosekiRole? = entries.firstOrNull { it.key == key }
@@ -165,8 +165,8 @@ object JosekiOps {
 
     /** Why [m] cannot go at the end of [path], or null when it can. */
     fun illegal(root: JosekiNode, path: Path, m: Move, size: Int = Move.DEFAULT_SIZE): String? {
-        if (!m.isInside(size)) return tr("판 밖입니다", "Off the board", "在棋盘外")
-        if (m in movesTo(root, path)) return tr("이미 돌이 있는 자리입니다", "That point is taken", "该位置已有棋子")
+        if (!m.isInside(size)) return tr("판 밖입니다", "Off the board", "在棋盘外", "盤の外です")
+        if (m in movesTo(root, path)) return tr("이미 돌이 있는 자리입니다", "That point is taken", "该位置已有棋子", "すでに石がある場所です")
         return null
     }
 
@@ -277,16 +277,16 @@ object JosekiOps {
             var at = 0
             while (at < tok.length) {
                 val m = COORD.find(tok, at)?.takeIf { it.range.first == at }
-                    ?: return Parsed.Error(tr("«$raw» 를 좌표로 읽지 못했습니다", "«$raw» is not a coordinate", "«$raw» 不是坐标"))
+                    ?: return Parsed.Error(tr("«$raw» 를 좌표로 읽지 못했습니다", "«$raw» is not a coordinate", "«$raw» 不是坐标", "「${raw}」を座標として読み取れませんでした"))
                 var digits = m.groupValues[2]
                 var mv = Move.fromLabel(m.groupValues[1] + digits, size)
                 if (mv == null && digits.length == 2) {
                     digits = digits.take(1)
                     mv = Move.fromLabel(m.groupValues[1] + digits, size)
                 }
-                if (mv == null) return Parsed.Error(tr("«${m.value}» 는 판 밖입니다", "«${m.value}» is off the board", "«${m.value}» 在棋盘外"))
+                if (mv == null) return Parsed.Error(tr("«${m.value}» 는 판 밖입니다", "«${m.value}» is off the board", "«${m.value}» 在棋盘外", "「${m.value}」は盤の外です"))
                 if (mv in moves) {
-                    return Parsed.Error(tr("${moves.size + 1}수 ${mv.label(size)} 는 이미 둔 자리입니다", "Move ${moves.size + 1}, ${mv.label(size)}, is already taken", "第 ${moves.size + 1} 手 ${mv.label(size)} 已有棋子"))
+                    return Parsed.Error(tr("${moves.size + 1}수 ${mv.label(size)} 는 이미 둔 자리입니다", "Move ${moves.size + 1}, ${mv.label(size)}, is already taken", "第 ${moves.size + 1} 手 ${mv.label(size)} 已有棋子", "${moves.size + 1}手目 ${mv.label(size)} はすでに打たれた場所です"))
                 }
                 moves.add(mv)
                 at += 1 + digits.length
@@ -322,7 +322,7 @@ object JosekiOps {
         val grade = if (line.size >= 5) OpeningName.gradeAt(line.take(5), size) else null
         val user = userCategory.trim()
         return Classification(
-            category = user.ifEmpty { names.lastOrNull() ?: tr("분류 없음", "Unclassified", "未分类") },
+            category = user.ifEmpty { names.lastOrNull() ?: tr("분류 없음", "Unclassified", "未分类", "分類なし") },
             chain = names,
             group = group,
             grade = grade,

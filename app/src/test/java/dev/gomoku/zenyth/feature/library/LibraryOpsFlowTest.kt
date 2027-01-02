@@ -1,5 +1,7 @@
 package dev.gomoku.zenyth.feature.library
 
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.performTextInput
 import android.app.Application
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.getValue
@@ -60,6 +62,20 @@ class LibraryOpsFlowTest {
         content { LibraryHome(home, LibraryHomeActions()) }
         compose.onNodeWithContentDescription("추가").assertHasClickAction()
         assertThat(compose.onAllNodesWithText("추가").fetchSemanticsNodes()).isEmpty()
+    }
+
+    @Test
+    fun `the play key opens its DB and the search narrows the grid`() {
+        val played = ArrayList<String>()
+        content { LibraryHome(home, LibraryHomeActions(onPlay = { played += it })) }
+        compose.onNodeWithContentDescription("«화월 연구» 보드에서 열기").performClick()
+        assertThat(played).containsExactly("b")
+
+        compose.onNodeWithContentDescription("이름으로 찾기").performClick()
+        compose.onNode(hasSetTextAction()).performTextInput("포월")
+        compose.waitForIdle()
+        compose.onNodeWithText("포월 정석").assertExists()
+        compose.onNodeWithText("화월 연구").assertDoesNotExist()
     }
 
     @Test

@@ -5,7 +5,7 @@ import com.google.common.truth.Truth.assertWithMessage
 import java.io.File
 import org.junit.Test
 
-/** The licence dialog's reflow: every word of every shipped licence, in paragraphs small enough to draw. */
+/** The licence page's reflow: every word of every shipped licence, in paragraphs small enough to draw. */
 class LicenseParagraphsTest {
 
     private val shipped = File("src/main/assets/licenses").listFiles().orEmpty().sortedBy { it.name }
@@ -35,5 +35,12 @@ class LicenseParagraphsTest {
             assertThat(paragraphs.size).isGreaterThan(1)
             assertThat(paragraphs.maxOf { it.length }).isLessThan(4000)
         }
+    }
+
+    /** Every licence named on the page is in the APK, and every one in the APK is named. */
+    @Test
+    fun theListAndTheFilesAgree() {
+        assertThat(Components.map { it.file }.toSet()).isEqualTo(shipped.map { it.name }.toSet())
+        assertThat(Components.map { it.id }).containsNoDuplicates()
     }
 }
