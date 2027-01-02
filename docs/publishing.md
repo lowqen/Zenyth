@@ -170,7 +170,7 @@ git push origin v0.18.0
 - [ ] 태그 push 뒤 승인 요청이 **내가 민 태그**의 것인지 확인하고 승인 (§2-1)
 - [ ] `lowqen/rapfi` 에 `zenyth-v<버전>` 태그를 달았다 (앱 태그보다 먼저)
 - [ ] `versionCode`·`versionName` 을 올렸다
-- [ ] `docs/release-notes-<버전>.md` 를 썼다 (없으면 CI 가 멈춘다)
+- [ ] `docs/release-notes-<버전>.md` 를 썼다 (없으면 CI 가 멈춘다). 형식은 0.17.0 을 따른다: What's New(Added · Improved · Fixed) → 접힌 All changes → Full Changelog → Downloads → Installation (2027-01-02 사용자 결정)
 - [ ] `app/src/main/assets/whatsnew/<versionCode>.txt` 를 썼다 — 업데이트 후 첫 실행에 한 번 뜨는 «새로워진 점» 창(ko/en/zh 항목 수가 같아야 한다, 없으면 `WhatsNewTest` 가 멈춘다)
 - [ ] 태그 push → 워크플로 초록
 - [ ] 릴리스 페이지에 엔진 소스 링크 + `LICENSES.md` 링크가 보인다

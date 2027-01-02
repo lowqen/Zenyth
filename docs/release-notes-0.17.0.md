@@ -1,138 +1,145 @@
-## Zenyth 0.17.0
+## What's New
 
-**Bots to play, a library for your databases, and a faster engine.** This
-release brings over most of what Zenyth Web had and the app did not.
+### Added
 
-### Play a bot
+- **Play a bot**: 36 characters and 25 engine levels wait in the new _Play_ tab, with a challenge mode, a friendly one with hints and take-backs, and blindfold games.
+- **Your Renju rating**: a few games against the bots give you an estimate with its range, a chart, and who to play next. It is not an official rating.
+- **Taraguchi-10**: play the whole opening against a bot, with the swaps, the limited areas and the ten offered fifth moves.
+- **A library for your databases**: open, rename, merge or split them, and find one by name. Deleted ones stay in a trash for 30 days, and the database you had moves in by itself.
+- **Folders in the library**: connect a folder on your phone and use the `.db` files in it directly.
+- **Reviews that stay**: finished reviews are kept, and one you stopped goes on from where it was.
+- **Share a review**: the board, the accuracy and the win-rate curve in one picture.
+- **A new joseki home**: a learning path, an opening atlas and every course. Your own joseki can be tagged, searched and saved one at a time.
+- **Your colours**: the app follows your wallpaper on Android 12 and later, or pick an accent, a palette and one of nine app icons under _Settings ▸ Design_.
+- **Your font**: use the phone's own, or a TTF or OTF file.
+- **Japanese**: the whole app, the bots and their lines included. Official joseki lessons are in English for now.
+- **The sound of a stone**: a short wooden click when a stone lands. It is silent when your phone is, and _Settings ▸ General_ turns it off.
+- **The board for TalkBack and keyboards**: TalkBack reads every point and says each move, and the arrow keys with Enter place a stone.
 
-* **36 characters and 25 engine levels.** 31 characters with a style and a
-  rating of their own, 5 that adapt to how the game is going, and plain engine
-  levels. They run on a separate engine, so your analysis settings and database
-  do not change how strong they are.
-* **Three ways to play:** *challenge* without help, *friendly* with three hints
-  and three take-backs, or everything on. Blindfold shows only the latest
-  stones, or none.
-* **My Renju rating.** An estimate from your bot games with its 95 % range, a
-  chart, what it rests on and who to play next. It is not an official rating.
-  Game records can be exported and imported, in the form Zenyth Web uses.
-* **Taraguchi-10** against a bot: the swaps, the limited areas and the ten
-  offered fifth moves.
-* **A tab of its own.** Play is now one of the five tabs, and it is the bots'.
-  The board's own mode for playing the full engine, with its opening rules and
-  clock, is gone. A game left there is offered on the board with *Back to my
-  board*. Settings moved to the gear at the top right, which took the place of
-  the light and dark switch; the theme is under Settings ▸ Design.
-* **The tab bar floats**, with the name on the chosen tab only.
-* **Japanese (日本語).** The whole app, the bots and their lines included. The
-  official joseki courses are shown in English until they have a Japanese text.
-* **Settings are tiles** with a picture of what each holds, a key that changes the
-  theme at once, and a search behind the key at the top right.
-* **Stones are heard.** A short wooden click when you, the engine or a bot plays.
-  It is silent when the phone is. Settings ▸ General turns it off.
+### Improved
 
-### Design
+- **A faster engine**: Rapfi 0.45.3 reads about a third more positions a second than before on a Galaxy A16. The figure is approximate.
+- **Much smaller databases**: those kept in the app move to a new format once. One of 8.17 million positions went from 79 MB to 9 MB.
+- **Large databases**: a bar says what is happening while one is prepared and opened. One that needs more memory than your phone has free is turned down with the reason.
+- **Saving a database**: only what changed is written, and it can happen during a search.
+- **A clearer review report**: one table compares both sides, followed by the moves that mattered and what to play instead.
+- **A new evaluation graph**: gold points mark the moves that swung the game, and dragging along it goes to a move.
+- **Research tabs**: review, move order, openings and rankings share one look, and the opening board shows the game count of every next move.
+- **Smoother to use**: tabs, pages, cards and covers glide in. Choose what moves and how fast under _Settings ▸ Design_.
+- **A floating tab bar**: only the chosen tab shows its name. Settings moved to the gear at the top right.
+- **Engine console**: see the engine's messages or every line, filter them, and save them to a file.
+- **Battery**: an analysis left in the background stops 30 minutes after you leave the app. _Settings ▸ Engine_ changes the time or turns this off.
+- **First start**: a short new setup for the language and notifications.
 
-* **Your colour.** The app takes its accent from your wallpaper on Android 12+.
-  Or pick one of nine accents or your own by hue and strength, in four palettes:
-  calm, vivid, colourful, faithful.
-  The board and the colours that carry a value do not change.
-* **Nine app icons**, picked by hand or matched to the colour.
-* **Your font.** The phone's own, or a TTF or OTF file up to 10 MB.
-* **Motion.** Tabs, pages and library covers move smoothly now. What moves, how
-  fast (50 to 200 %) and a higher refresh rate while it does are yours to set.
-* A softer light background, a blurred tab bar, and an iOS-like style, Cupertino.
+### Fixed
 
-### Library
+- **Forbidden points in Renju**: Black's forbidden points were not marked on the board and could be played.
+- **The engine closing in the background**: Android could stop it for using the processor after its service had ended too early.
+- **The board you left**: the one set aside when a link or a database opens is still offered after the app has been closed.
+- **Saved reports**: the table of grades came out crooked in English and Chinese Markdown files.
 
-* **A tab for your databases**, with covers, stats and the openings they hold.
-  Open one, rename it, merge several or split one by opening. Deleted ones stay
-  in a trash for 30 days. The database you had moves in by itself.
-* **New covers:** the opening's three stones on a small board, with its code (D4, I7 …)
-  and name. Direct openings are sage, indirect ones lavender.
-* **Open from the cover:** ▶ puts a database on the board at once. Databases can be
-  found by name.
-* **Connect a folder** on the phone to use the `.db` files in it directly.
-* **A smaller format (ZDB)** for databases kept in the app. A database of 8.17
-  million positions went from 79 MB to 9 MB on a Galaxy A16. Each is converted
-  once, in the background after it is added or when the engine first opens it;
-  that one took about 70 seconds. The original is replaced only after every
-  record has been read back and compared.
-  Folder files stay `.db`, and so do exports.
-* **Large databases:** a bar over the tabs says what is happening while one is
-  prepared and opened. One that needs more memory than the phone has free is
-  turned down with the reason.
+### Removed
 
-### Reviews, research and joseki
+- **Playing the full engine on the board**: games are played in the _Play_ tab now. One you had going is offered on the board with _Back to my board_.
+- **Position proof and the review queue**: both are gone from the research tab.
 
-* Finished reviews are kept, and a stopped one goes on from where it was.
-* A share card: the board, the accuracy and the win-rate curve in one image.
-* Reports carry the engine's log, one line for each position, on screen and in
-  the HTML file.
-* A redrawn evaluation graph. Gold points mark the moves that swung the game;
-  drag along it to go to a move.
-* The report opens on one table of both sides and the moves that mattered, each
-  with its advice. Every move is one tap away.
-* A review shows its work on the board and its progress in a bar.
-* A new joseki home: a learning path, an opening atlas and all courses. Your
-  own joseki can be tagged, classed and searched, saved one at a time, and
-  opened in the move-order explorer.
-* The opening explorer shows the game count of every next move. Without the
-  RenjuNet data, openings and rankings show only how to add it.
-* The four research tabs share one look, in the order review, move order,
-  openings, rankings.
-* Removed: the position proof and the queue that reviewed several game files in
-  a row.
+---
 
-### Engine
+<details>
+<summary>All changes</summary>
 
-* **Rapfi 0.45.3.** On a Galaxy A16 the dot-product build reads about a third
-  more positions a second than 0.16.0's (an approximate figure: the two
-  versions' benchmarks search different trees). `BENCH 9557e5ec`, the same on
-  the phone as on a PC.
-* **Saving a database** writes only what changed, and can happen during a
-  search.
-* **An analysis left running in the background now stops 30 minutes after you
-  leave the app.** Settings ▸ Engine changes the time or turns this off.
-* **The engine console** shows the engine's messages or every line, filters
-  them, and saves them to a file.
+### New Features
 
-### Accessibility
+- **play**: Play 31 bots with a style of their own, and 25 engine levels
+- **play**: Add bots that adapt to the game, bot lines and blindfold games
+- **play**: Negotiate the Taraguchi-10 opening with a bot
+- **play**: Estimate a Renju rating, play reference games and move record files
+- **play**: Give the bots a tab of their own
+- **play**: Fold the rarely used game options behind one line
+- **library**: Merge databases and split one by opening
+- **library**: Set the position a database opens on
+- **library**: Keep the app's databases in the ZDB format
+- **library**: Draw covers from the opening, with its code and name
+- **library**: Open a database on the board from its cover
+- **library**: Say what a large database is waiting for
+- **engine**: Ship Rapfi 0.45.3
+- **engine**: Save databases as a journal of changes, also during a search
+- **engine**: View, filter and save the engine console
+- **review**: Keep reviews, continue stopped ones and share a card
+- **review**: Carry the engine's log in reports
+- **review**: Show a review's work on the board and its progress in a bar
+- **review**: Rebuild the report around one table and the moves that mattered
+- **board**: Redraw the evaluation graph
+- **board**: Show engine readings as tiles
+- **board**: Play a sound for every stone
+- **board**: Read the board aloud and play from a keyboard
+- **explorer**: Show the game count of every next move
+- **research**: Give the four tabs one look
+- **joseki**: Add the joseki home, the opening atlas and course pages
+- **joseki**: Ship curriculum 2026.12.06.5
+- **joseki**: Search by title, class, tag and note
+- **design**: Add accents, palettes, app icons, fonts and motion controls
+- **design**: Add a Cupertino style
+- **design**: Take the accent from the wallpaper by default
+- **settings**: Redraw the first page as tiles, and add About and licence pages
+- **onboarding**: Draw the first setup on one board
+- **i18n**: Add Japanese
 
-* TalkBack reads every point of the board, says each move as it is played, and
-  can play on a point. On a keyboard the arrow keys move a cursor and Enter or
-  Space plays.
+### Bug Fixes
 
-### Fixes
+- **engine**: Read forbidden points again
+- **engine**: Keep the service up while the engine works in the background
+- **engine**: Hold database queries while an analysis runs
+- **board**: Keep the board set aside across a restart
+- **board**: Drop the yellow tint around the board
+- **openings**: Put the third stone of every opening picture on the right
+- **rankings**: Let the filters scroll away with the list
+- **review**: Line up the grade table in Markdown reports
+- **library**: Refuse a database that does not fit in memory
+- **app**: Tell a first launch by what the app left behind
 
-* In Renju, Black's forbidden points were not marked on the board and could be
-  played. Both are fixed.
-* The board set aside when a link or a database opens is still offered after
-  the app has been closed.
-* The engine could be closed by Android for using the processor in the
-  background, because its service had stopped too early.
+### Performance
 
-### Upgrading
+- **engine**: Tune the dot-product build with a profile from a phone
+- **engine**: Free the engine's memory while a database is converted
+- **library**: Convert databases in the background before they are opened
+- **app**: Compile the app's own screens ahead of time
+- **motion**: Start a movement once the new page is built
 
-* Installs over 0.16.0 with your settings, database and game files intact.
-* **0.16.0 cannot open a converted database.** Before updating, export any
-  database you may want to take back to an older version.
-* A fresh install starts with a short, newly drawn setup — welcome, language,
-  notifications — and follows the phone's light or dark theme. An update skips
-  the setup and keeps the theme you had.
-* The APK is about 2.5 MB larger than 0.16.0's (48.5 MB).
+### Dependencies
 
-### Licence and source
+- **deps**: Update Kotlin to 2.5.0, Gradle to 9.9.4, Hilt to 2.61 and the Android libraries
+- **deps**: Build the engine with NDK r30
 
-The engine is **Rapfi, GPL-3.0-or-later**. The corresponding source for the
-engine in this APK is **https://github.com/lowqen/rapfi**, tag
-`zenyth-v0.17.0` (branch `android`): upstream `3e4856ad` (0.45.3), two blocks
-in `Rapfi/CMakeLists.txt` for the Android build, the result-invariant patches
-and the ZDB storage as one commit each, and Zstandard 1.6.0 (BSD-3-Clause);
-`android/` holds the build options and the profile the dot-product build was
-optimised with.
+### Chores
 
-The app itself is BSD-2-Clause and its interface is a port of Yixin-Board
-(BSD-2-Clause, copyright 2009 to 2017 Kai Sun). The network weights and the
-opening evaluation grades are CC0 1.0. Full notices:
-[LICENSES.md](https://github.com/lowqen/Zenyth/blob/main/LICENSES.md), and
-inside the app under Settings ▸ About ▸ Licences.
+- **game**: Remove the old engine-game code
+- **ci**: Check the engine's public source and its build against the shipped files
+- **fdroid**: Bring the recipe to 0.17.0
+
+</details>
+
+**Full Changelog**: [v0.16.0...v0.17.0](https://github.com/lowqen/Zenyth/compare/v0.16.0...v0.17.0)
+
+---
+
+### Downloads
+
+#### Android
+
+- **arm64**: `Zenyth-0.17.0.apk` (Android 8.0 or later, 48.5 MB)
+
+[Verify the APK](https://github.com/lowqen/Zenyth#readme) using the package name and signing-certificate SHA-256 fingerprint below.
+
+    dev.gomoku.rapfidroid
+    F8:30:FF:50:9B:96:CB:A8:01:3E:B0:0D:1B:DB:C2:F4:FE:EF:41:C9:35:03:D5:06:B3:C9:DA:65:22:A9:B9:2E
+
+#### Source
+
+- **Engine**: [lowqen/rapfi](https://github.com/lowqen/rapfi), tag `zenyth-v0.17.0`, is the corresponding source of the Rapfi engine in this APK (GPL-3.0-or-later)
+- **App**: BSD-2-Clause. Every notice is in [LICENSES.md](https://github.com/lowqen/Zenyth/blob/main/LICENSES.md)
+
+### Installation
+
+**Android**: download the APK and open it. It installs over 0.16.0 and keeps your settings, databases and games.  
+**Before you update**: 0.16.0 cannot open a database once it is converted, so export any you may want to take back.
