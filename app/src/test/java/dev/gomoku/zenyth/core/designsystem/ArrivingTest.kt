@@ -31,10 +31,12 @@ class ArrivingTest {
         }
         compose.onNodeWithText("0 first").assertIsDisplayed()
         compose.mainClock.autoAdvance = false
-        page = 1
-        name = "second"
-        compose.mainClock.advanceTimeByFrame()
-        compose.mainClock.advanceTimeByFrame()
+        compose.runOnUiThread {
+            page = 1
+            name = "second"
+        }
+        // Inside the 130 ms the old pane takes to leave.
+        compose.mainClock.advanceTimeBy(80)
         compose.onNodeWithText("0 first").assertExists()
         compose.onNodeWithText("1 second").assertExists()
         compose.mainClock.advanceTimeBy(1_000)
