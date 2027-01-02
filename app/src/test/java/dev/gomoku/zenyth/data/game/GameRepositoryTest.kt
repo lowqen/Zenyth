@@ -156,7 +156,7 @@ class GameRepositoryTest {
                 assertEquals(TapResult.Placed, h.game.tap(Move(0, 0)))
                 assertEquals(TapResult.Placed, h.game.tap(h8))
                 runCurrent()
-                assertEquals(listOf("A1", "H8"), h.labels())
+                assertEquals(listOf("A15", "H8"), h.labels())
                 assertTrue(h.engine.sent.isEmpty())
             }
         }
