@@ -20,7 +20,7 @@ CI 와 빌드가 쓰는 도구는 전부 버전을 고정한다. 저절로 바�
 | JDK (Gradle 데몬) | Temurin 27 | `gradle/gradle-daemon-jvm.properties` | 월간 점검 · 카나리 |
 | Gradle | 9.9.4 | `gradle/wrapper/gradle-wrapper.properties` | Dependabot |
 | AGP · Kotlin · KSP · 라이브러리 | — | `gradle/libs.versions.toml` | Dependabot (아래 예외) |
-| androidx lifecycle · activity | 2.11.1 · 1.13.0 | `gradle/libs.versions.toml` | 월간 점검 (Dependabot 이 못 봄) |
+| androidx lifecycle · activity | 2.11.1 · 1.13.1 | `gradle/libs.versions.toml` | 월간 점검 (Dependabot 이 못 봄) |
 | compileSdk | 37.2 | `app/build.gradle.kts` (`minorApiLevel`) | 월간 점검 |
 | GitHub Actions | 커밋 SHA | 워크플로 `uses:` | Dependabot |
 | Python (engine-repro) | 3.15.3 | `engine-repro.yml` `python-version` | 월간 점검 |
