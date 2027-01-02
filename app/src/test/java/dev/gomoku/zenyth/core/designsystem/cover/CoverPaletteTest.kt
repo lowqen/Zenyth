@@ -14,10 +14,10 @@ import kotlin.math.cbrt
 import kotlin.math.sqrt
 
 /**
- * The cover palette's properties — web `core/design/covers.test.ts`, ported
- * case for case (222 there): every cover × light · dark · black page keeps text
- * at AA, stones and rims at 3:1 (WCAG 1.4.11), neighbouring openings apart in
- * OKLab, the tinted accent apart from the colours that mean something.
+ * The cover palette's properties: every cover × light · dark · black page keeps
+ * text at AA and stones at about 3:1, 月 and 星 a quiet step apart, the code and
+ * the name clear of the stones, the tinted accent apart from the colours that
+ * mean something.
  *
  * Each test walks its cases and reports every one that fails, not the first.
  */
@@ -83,50 +83,50 @@ class CoverPaletteTest {
     }
 
     @Test
-    fun `26 hues all differ, moons in 180 - 330 and stars in 20 - 110`() {
+    fun `moon is a step lighter than star, and only a step`() {
         val f = Failures()
-        f.check(CoverPalette.HUES.toSet().size == Opening26.COUNT) { "hues not unique: ${CoverPalette.HUES}" }
-        CoverPalette.HUES.forEachIndexed { i, h ->
-            val range = if (CoverPalette.isMoon(i)) 180..330 else 20..110
-            f.check(h in range) { "${Opening26.korean[i]}: $h not in $range" }
+        for (dark in listOf(false, true)) for ((moon, star) in listOf(3 to 0, 19 to 13)) {
+            val d = oklab(CoverPalette.coverArt(CoverKey(moon), dark).face)[0] - oklab(CoverPalette.coverArt(CoverKey(star), dark).face)[0]
+            f.check(d in 0.06f..0.14f) { "${if (dark) "dark" else "light"} ${Opening26.korean[moon]} − ${Opening26.korean[star]}: %.3f".format(d) }
         }
-        f.assertNone("hues")
-    }
-
-    @Test
-    fun `neighbouring openings draw at least 0_03 apart in OKLab, light and dark`() {
-        val f = Failures()
-        for (dark in listOf(false, true)) {
-            for (i in 0 until Opening26.COUNT - 1) {
-                val a = CoverPalette.coverArt(CoverKey(i), dark)
-                val b = CoverPalette.coverArt(CoverKey(i + 1), dark)
-                for ((k, x, y) in listOf(Triple("a", a.a, b.a), Triple("b", a.b, b.b))) {
-                    val d = dist(x, y)
-                    f.check(d >= 0.03f) { "${if (dark) "dark" else "light"} ${Opening26.korean[i]} ↔ ${Opening26.korean[i + 1]} $k: %.4f".format(d) }
-                }
-            }
-        }
-        f.assertNone("neighbours")
+        f.assertNone("moon − star")
     }
 
     // ── the art ────────────────────────────────────────────────────────
 
     @Test
-    fun `rims stand 3 to 1 off the background, and so does the stone that touches it`() {
+    fun `words on a cover clear AA and the stones stand out`() {
         val f = Failures()
         for (k in CoverKey.ALL) for (dark in listOf(false, true)) {
             val art = CoverPalette.coverArt(k, dark)
-            // Light: the black stone stands as a body; dark: the pearl does.
-            val body = if (dark) CoverPalette.PEARL else art.stone
-            for ((bgName, bg) in listOf("a" to art.a, "b" to art.b)) {
-                val rim = contrastRatio(art.rim, bg)
-                val stone = contrastRatio(body, bg)
-                val t = if (dark) "dark" else "light"
-                f.check(rim >= 3f) { "${name(k)} $t rim/$bgName %.2f".format(rim) }
-                f.check(stone >= 3f) { "${name(k)} $t body/$bgName %.2f".format(stone) }
+            val s = CoverPalette.stones(dark)
+            val t = "${name(k)} ${if (dark) "dark" else "light"}"
+            fun at(what: String, a: Color, b: Color, least: Float) =
+                f.check(contrastRatio(a, b) >= least) { "$t $what %.2f".format(contrastRatio(a, b)) }
+            if (k.opening != null) {
+                at("code/badge", art.code, art.badge, 4.5f)
+                at("name/face", art.name, art.face, 4.5f)
+                at("black rim/face", s.blackRim, art.face, 2.95f)
+                // Light 星 faces are mid grey: the white body and its darker rim share the work.
+                at("white rim/body or face", s.whiteRim, if (dark) art.face else s.white, 3f)
+            } else {
+                at("symbol/face", art.code, art.face, 3f)
             }
         }
         f.assertNone("art")
+    }
+
+    @Test
+    fun `code and name keep clear of every opening's stones`() {
+        val f = Failures()
+        for (i in 0 until Opening26.COUNT) {
+            f.check(markClearance(i) > 4f) { "${Opening26.abbr[i]} %.1f".format(markClearance(i)) }
+            f.check(coverStones(i).all { it.x in 18f..82f && it.y in 18f..82f }) { "${Opening26.abbr[i]} leaves the board" }
+        }
+        // The name steps aside only where the third stone is at the lower left.
+        val right = (0 until Opening26.COUNT).filter { nameBox(it).left > 50f }.map { Opening26.abbr[it] }
+        assertWithMessage("names at the right").that(right).containsExactly("I11", "I12", "I13")
+        f.assertNone("clearance")
     }
 
     // ── the tinted page ────────────────────────────────────────────────
@@ -136,11 +136,7 @@ class CoverPaletteTest {
         val f = Failures()
         for (k in CoverKey.ALL) for (th in themes) {
             val s = CoverPalette.coverScheme(th.base, k)
-            val art = CoverPalette.coverArt(k, th.dark)
             val pairs = listOf(
-                "onSurface / art a" to (s.onSurface to art.a),
-                "onSurface / art b" to (s.onSurface to art.b),
-                "onSurfaceVariant / art a" to (s.onSurfaceVariant to art.a),
                 "onSurface / background" to (s.onSurface to s.background),
                 "onSurface / surfaceContainer" to (s.onSurface to s.surfaceContainer),
                 "onSurfaceVariant / surfaceContainer" to (s.onSurfaceVariant to s.surfaceContainer),

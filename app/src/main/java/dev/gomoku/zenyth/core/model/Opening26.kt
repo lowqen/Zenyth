@@ -47,6 +47,13 @@ object Opening26 {
         "云月", "浦月", "岚月", "银月", "明星", "斜月", "名月", "彗星",
     )
 
+    /** The names in traditional characters, as the library covers print them. */
+    val hanja: List<String> = listOf(
+        "寒星", "溪月", "疎星", "花月", "殘月", "雨月", "金星", "松月", "丘月",
+        "新月", "瑞星", "山月", "遊星", "長星", "峽月", "恒星", "水月", "流星",
+        "雲月", "浦月", "嵐月", "銀月", "明星", "斜月", "名月", "彗星",
+    )
+
     /** Romaji names, faithful to freq35 OPROMAJI. */
     val romaji: List<String> = listOf(
         "Kansei", "Keigetsu", "Sosei", "Kagetsu", "Zangetsu", "Ugetsu", "Kinsei",

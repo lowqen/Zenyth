@@ -110,18 +110,18 @@ fun CoverSheet(ui: LibraryDetailUi, onDismiss: () -> Unit, onSave: (LibraryCover
         dismiss = { TextButton(onClick = onDismiss) { Text(tr("닫기", "Close", "关闭")) } },
         confirm = { Button(onClick = { onSave(draft) }) { Text(tr("확인", "OK", "确定")) } },
     ) {
-        CoverSheetBody(ui.title, draft, ui.autoOpening) { draft = it }
+        CoverSheetBody(ui.title, draft, ui.autoOpening, empty = ui.coverKey == CoverKey.EMPTY || ui.scanLine == ScanLine.EMPTY) { draft = it }
     }
 }
 
 /** The key [draft] draws — «자동» from the entry's own counts. */
-fun coverKeyFor(draft: LibraryCover, autoOpening: Int?): CoverKey =
+fun coverKeyFor(draft: LibraryCover, autoOpening: Int?, empty: Boolean = false): CoverKey =
     if (draft.mode == LibraryCover.AUTO && autoOpening != null) CoverKey(autoOpening)
-    else Covers.keyOf(draft.copy(mode = if (draft.mode == LibraryCover.AUTO) LibraryCover.ECLIPSE else draft.mode), null)
+    else Covers.keyOf(draft.copy(mode = if (draft.mode == LibraryCover.AUTO) LibraryCover.ECLIPSE else draft.mode), null, empty)
 
 @Composable
-fun CoverSheetBody(title: String, draft: LibraryCover, autoOpening: Int?, onDraft: (LibraryCover) -> Unit) {
-    val key = coverKeyFor(draft, autoOpening)
+fun CoverSheetBody(title: String, draft: LibraryCover, autoOpening: Int?, empty: Boolean = false, onDraft: (LibraryCover) -> Unit) {
+    val key = coverKeyFor(draft, autoOpening, empty)
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         DbCover(key, Modifier.size(132.dp), seed = draft.seed, corner = 20.dp, label = title)
     }
@@ -143,9 +143,10 @@ fun CoverSheetBody(title: String, draft: LibraryCover, autoOpening: Int?, onDraf
         )
     }
     Hint(
-        when (draft.mode) {
-            LibraryCover.AUTO -> tr("가장 많은 주형의 색입니다. 분류된 국면이 없으면 일식입니다.", "The colour of the most frequent opening — an eclipse when nothing is classified.", "最多的开局的颜色；没有已分类的局面时为日食。")
-            LibraryCover.ECLIPSE -> tr("다시 누르면 무늬가 바뀝니다", "Press again for another pattern", "再按一次换图案")
+        when {
+            key == CoverKey.EMPTY -> tr("비어 있는 동안은 빈 고리로 보입니다.", "Shows an empty ring until something is saved.", "保存内容之前显示为空环。")
+            draft.mode == LibraryCover.AUTO -> tr("가장 많은 주형의 표지입니다. 분류된 국면이 없으면 일식입니다.", "The cover of the most frequent opening — an eclipse when nothing is classified.", "最多的开局的封面；没有已分类的局面时为日食。")
+            draft.mode == LibraryCover.ECLIPSE -> tr("다시 누르면 무늬가 바뀝니다", "Press again for another pattern", "再按一次换图案")
             else -> draft.opening?.takeIf { it in 0 until Opening26.COUNT }?.let { "${Opening26.abbr[it]} ${Opening26.name(it)}" }.orEmpty()
         },
     )

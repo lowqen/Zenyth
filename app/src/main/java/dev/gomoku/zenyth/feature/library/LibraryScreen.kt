@@ -80,6 +80,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -581,7 +584,7 @@ private fun NowCard(now: LibraryCard, onClick: () -> Unit) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             // Grows with the words beside it, to stay flush with the tile.
             val side = 84.dp * (1f + 0.75f * (LocalDensity.current.fontScale - 1f).coerceAtLeast(0f))
-            DbCover(now.cover, Modifier.size(side), seed = now.seed, corner = 0.dp)
+            DbCover(now.cover, Modifier.size(side), seed = now.seed, corner = 0.dp, marks = false)
             Column(Modifier.weight(1f).padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 Text(tr("지금 붙은 DB", "Attached now", "当前连接的数据库"), style = MaterialTheme.typography.labelMedium, color = scheme.primary)
                 Text(now.title, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -770,19 +773,28 @@ private fun CoverCard(card: LibraryCard, selected: Boolean, picked: Boolean?, on
                 seed = card.seed,
                 corner = 20.dp,
             )
-            Row(Modifier.padding(8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                if (card.attached) PillBadge(tr("붙음", "Attached", "已连接"), accent = true)
-                if (card.working) PillBadge(tr("작업 중", "Working", "处理中"))
-            }
             if (picked != null) PickMark(picked, Modifier.align(Alignment.TopEnd).padding(8.dp))
         }
         // As tall with ▶ as without, so the names of a row stand level.
         Row(Modifier.padding(start = 2.dp).heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f).padding(bottom = 4.dp)) {
                 Text(card.title, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                // The cover's corners are the code's and the name's, so the state is said here. Three
+                // across leave room for one thing: the state, else the count (the rest is on the card's page).
+                val state = when {
+                    card.working -> tr("작업 중", "Working", "处理中")
+                    card.attached -> tr("붙음", "Attached", "已连接")
+                    else -> null
+                }
+                val three = threeAcross()
                 Text(
-                    // Three across leave room for the count alone; the rule is on the card's page and in the list.
-                    if (threeAcross()) card.subtitle.substringBefore(" · ") else card.subtitle,
+                    buildAnnotatedString {
+                        if (state != null) withStyle(SpanStyle(color = scheme.primary, fontWeight = FontWeight.SemiBold)) { append(state) }
+                        if (state == null || !three) {
+                            if (state != null) append(" · ")
+                            append(if (three) card.subtitle.substringBefore(" · ") else card.subtitle)
+                        }
+                    },
                     style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             if (onPlay != null) PlayKey(card.title, onPlay, Modifier.size(width = 32.dp, height = 44.dp))

@@ -81,9 +81,9 @@ fun AboutDialog(
                 )
                 Section(
                     tr("라이선스", "Licences", "许可证"),
-                    tr("엔진 Rapfi(dhbloo) GPL-3.0 · GUI 는 Yixin-Board(© 2009-2017 Kai Sun) BSD 2-Clause 에서 이식 · 가중치 CC0 · 글꼴 Pretendard OFL-1.1 · Zstandard(© Meta) BSD 3-Clause.",
-                        "Engine Rapfi (dhbloo) GPL-3.0 · GUI ported from Yixin-Board (© 2009-2017 Kai Sun) BSD 2-Clause · weights CC0 · font Pretendard OFL-1.1 · Zstandard (© Meta) BSD 3-Clause.",
-                        "引擎 Rapfi(dhbloo) GPL-3.0 · 界面移植自 Yixin-Board(© 2009-2017 Kai Sun) BSD 2-Clause · 权重 CC0 · 字体 Pretendard OFL-1.1 · Zstandard(© Meta) BSD 3-Clause。"),
+                    tr("엔진 Rapfi(dhbloo) GPL-3.0 · GUI 는 Yixin-Board(© 2009-2017 Kai Sun) BSD 2-Clause 에서 이식 · 가중치 CC0 · 글꼴 Pretendard · Noto Serif KR OFL-1.1 · Zstandard(© Meta) BSD 3-Clause.",
+                        "Engine Rapfi (dhbloo) GPL-3.0 · GUI ported from Yixin-Board (© 2009-2017 Kai Sun) BSD 2-Clause · weights CC0 · font Pretendard · Noto Serif KR OFL-1.1 · Zstandard (© Meta) BSD 3-Clause.",
+                        "引擎 Rapfi(dhbloo) GPL-3.0 · 界面移植自 Yixin-Board(© 2009-2017 Kai Sun) BSD 2-Clause · 权重 CC0 · 字体 Pretendard · Noto Serif KR OFL-1.1 · Zstandard(© Meta) BSD 3-Clause。"),
                 )
                 // The notes shown once after an update ([WhatsNewOnUpdate]), again on request.
                 if (onShowWhatsNew != null) {

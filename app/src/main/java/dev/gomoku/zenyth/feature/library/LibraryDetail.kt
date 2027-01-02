@@ -298,7 +298,7 @@ private fun OpeningsSection(ui: LibraryDetailUi, actions: LibraryDetailActions, 
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Bar(r.count.toFloat() / max, CoverPalette.coverArt(CoverKey(r.index), dark).line, Modifier.weight(1f))
+                Bar(r.count.toFloat() / max, CoverPalette.coverArt(CoverKey(r.index), dark).bar, Modifier.weight(1f))
                 CountText(r.count)
             }
         }

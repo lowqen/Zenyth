@@ -227,6 +227,19 @@ class LibraryScreenshotTest(private val variant: Variant) {
         }
     }
 
+    /** The 26 openings at the size a shelf shows them, with code and name. */
+    @Test
+    fun coversFull() {
+        assumeTrue(variant.fontScale == 1f)
+        shot("library_covers_full") {
+            CoverKey.ALL.chunked(3).forEach { row ->
+                androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    row.forEach { k -> dev.gomoku.zenyth.core.designsystem.cover.DbCover(k, Modifier.size(112.dp), seed = k.code, corner = 20.dp) }
+                }
+            }
+        }
+    }
+
     // ---- fixtures -------------------------------------------------------------
 
     private val homeUi = LibraryUiState(
@@ -240,7 +253,7 @@ class LibraryScreenshotTest(private val variant: Variant) {
         cards = listOf(
             LibraryCard("a", "연습 DB", CoverKey(4), 0, "12,840 국면 · 렌주 15", attached = true),
             LibraryCard("b", "화월 연구", CoverKey(1), 0, "4,210 국면 · 렌주 15"),
-            LibraryCard("c", "새 DB", CoverKey.E1, 3, "비어 있음", hasFile = false),
+            LibraryCard("c", "새 DB", CoverKey.EMPTY, 3, "비어 있음", hasFile = false),
             LibraryCard("d", "포월 정석", CoverKey(16), 0, "세는 중 42%", working = true),
             LibraryCard("e", "우월 · 직접 20", CoverKey(10), 0, "1.2만 국면 · 렌주 15"),
         ),

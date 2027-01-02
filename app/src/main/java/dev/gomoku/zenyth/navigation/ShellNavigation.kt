@@ -1,5 +1,7 @@
 package dev.gomoku.zenyth.navigation
 
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -34,7 +36,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -92,7 +93,7 @@ fun ZenythBottomBar(
         Surface(
             modifier = Modifier.widthIn(max = 480.dp),
             shape = CircleShape,
-            color = scheme.surfaceContainerHigh,
+            color = if (barDark) Color(0xFF2C2C2F) else Color(0xFFECEBEF),
             contentColor = scheme.onSurfaceVariant,
         ) {
             BoxWithConstraints(Modifier.padding(8.dp)) {
@@ -116,6 +117,10 @@ fun ZenythBottomBar(
     }
 }
 
+/** The bar is a neutral grey, so the chosen tab is never taken for one of the lavender covers above it. */
+private val barDark: Boolean
+    @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+
 private val IconSize = 24.dp
 private val LabelRoom = 104.dp
 private const val MAX_LABEL_SCALE = 1.3f
@@ -123,11 +128,12 @@ private const val MAX_LABEL_SCALE = 1.3f
 @Composable
 private fun BarTab(dest: Destination, selected: Boolean, side: Dp, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
+    val dark = barDark
+    val chosen = if (dark) Color(0xFFF1F0F3) else Color(0xFF1F1E24)
     val reduced = LocalReducedMotion.current
     val name = stringResource(dest.labelRes)
     val fill by animateColorAsState(
-        // A step stronger than the pale container, which is lost on the bar's own grey.
-        if (selected) lerp(scheme.secondaryContainer, scheme.primary, 0.16f) else Color.Transparent,
+        if (selected) (if (dark) Color(0xFF4B4B50) else Color(0xFFD2D1D6)) else Color.Transparent,
         if (reduced) snap() else tween(MOTION_QUICK),
         label = "tabFill",
     )
@@ -145,7 +151,7 @@ private fun BarTab(dest: Destination, selected: Boolean, side: Dp, onClick: () -
             if (selected) dest.selectedIcon else dest.icon,
             contentDescription = null,
             modifier = Modifier.size(IconSize),
-            tint = if (selected) scheme.onSecondaryContainer else scheme.onSurfaceVariant,
+            tint = if (selected) chosen else scheme.onSurfaceVariant,
         )
         AnimatedVisibility(
             selected,
@@ -158,7 +164,7 @@ private fun BarTab(dest: Destination, selected: Boolean, side: Dp, onClick: () -
                 modifier = Modifier.padding(start = 8.dp, end = 2.dp).clearAndSetSemantics {},
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Bold,
-                color = scheme.onSecondaryContainer,
+                color = chosen,
                 maxLines = 1,
                 softWrap = false,
             )

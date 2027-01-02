@@ -31,6 +31,8 @@ release brings over most of what Zenyth Web had and the app did not.
 * **A tab for your databases**, with covers, stats and the openings they hold.
   Open one, rename it, merge several or split one by opening. Deleted ones stay
   in a trash for 30 days. The database you had moves in by itself.
+* **New covers:** the opening's three stones on a small board, with its code (D4, I7 …)
+  and name. Direct openings are sage, indirect ones lavender.
 * **Open from the cover:** ▶ puts a database on the board at once. Databases can be
   found by name.
 * **Connect a folder** on the phone to use the `.db` files in it directly.

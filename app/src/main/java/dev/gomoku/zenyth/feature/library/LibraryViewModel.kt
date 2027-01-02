@@ -308,7 +308,7 @@ class LibraryViewModel @Inject constructor(
             MergeRow(
                 id = item.id,
                 title = item.entry.title,
-                cover = Covers.keyOf(item.entry.cover, stats),
+                cover = Covers.keyOf(item.entry.cover, stats, item.isEmpty),
                 seed = item.entry.cover.seed,
                 subtitle = LibraryFormat.subtitle(stats, item.size),
                 rule = stats?.rules?.maxByOrNull { it.value }?.key,

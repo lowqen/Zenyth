@@ -136,6 +136,9 @@ data class LibraryDetailUi(
     val takenNames: List<String> = emptyList(),
 )
 
+/** Nothing saved yet, or counted and found empty. */
+internal val LibraryItem.isEmpty: Boolean get() = size == 0L || entry.stats?.records == 0L
+
 /** Builds the screen states from the repository's (pure — the screenshot tests use it too). */
 object LibraryUiMapper {
 
@@ -160,7 +163,7 @@ object LibraryUiMapper {
         return LibraryCard(
             id = item.id,
             title = e.title,
-            cover = Covers.keyOf(e.cover, stats),
+            cover = Covers.keyOf(e.cover, stats, item.isEmpty),
             seed = e.cover.seed,
             subtitle = sub,
             attached = item.id == s.attachedId,
@@ -245,7 +248,7 @@ object LibraryUiMapper {
             id = item.id,
             title = e.title,
             cover = e.cover,
-            coverKey = Covers.keyOf(e.cover, stats),
+            coverKey = Covers.keyOf(e.cover, stats, item.isEmpty),
             autoOpening = Covers.dominantOpening(stats),
             chips = chips,
             attached = item.id == s.attachedId,
