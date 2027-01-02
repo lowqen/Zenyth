@@ -55,7 +55,8 @@ release brings over most of what Zenyth Web had and the app did not.
 * **A smaller format (ZDB)** for databases kept in the app. A database of 8.17
   million positions went from 79 MB to 9 MB on a Galaxy A16. Each is converted
   once, in the background after it is added or when the engine first opens it;
-  that one took about 70 seconds. The original is replaced only after every record has been read back and compared.
+  that one took about 70 seconds. The original is replaced only after every
+  record has been read back and compared.
   Folder files stay `.db`, and so do exports.
 * **Large databases:** a bar over the tabs says what is happening while one is
   prepared and opened. One that needs more memory than the phone has free is
@@ -118,7 +119,7 @@ release brings over most of what Zenyth Web had and the app did not.
 * A fresh install starts with a short, newly drawn setup — welcome, language,
   notifications — and follows the phone's light or dark theme. An update skips
   the setup and keeps the theme you had.
-* The APK is about 2 MB larger than 0.16.0's.
+* The APK is about 2.5 MB larger than 0.16.0's (48.5 MB).
 
 ### Licence and source
 
