@@ -126,8 +126,8 @@ class ZdbStore(
         val records = ZdbFiles.recordCount(main) ?: return null
         val packed = ZdbFiles.isPacked(main)
         val repack = !packed && size > REPACK_BYTES
-        // The converter holds the file (packed: a fifth at most) and 22 bytes a record over its base.
-        val input = if (repack) size / 5 else size
+        // The converter holds the file (packed: a third at most) and 22 bytes a record over its base.
+        val input = if (repack) size / 3 else size
         if (input + records * BYTES_PER_RECORD + BASE_BYTES > freeMemory()) return null
         if (app.dir.usableSpace < size * 3 + SPARE_BYTES) return null
 
