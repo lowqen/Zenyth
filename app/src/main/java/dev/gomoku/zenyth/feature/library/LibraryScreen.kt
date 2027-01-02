@@ -434,7 +434,7 @@ fun LibraryHome(
                 )
             }
             LazyVerticalGrid(
-                columns = if (ui.list) GridCells.Fixed(1) else GridCells.Adaptive(if (LocalDensity.current.fontScale > 1.15f) 148.dp else 104.dp),
+                columns = if (ui.list) GridCells.Fixed(1) else GridCells.Adaptive(if (threeAcross()) 104.dp else 148.dp),
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = if (ui.job == null) 24.dp else 96.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -511,6 +511,10 @@ private fun AddKey(enabled: Boolean, actions: LibraryHomeActions) {
     }
 }
 
+/** Small covers, until the font is too large for the names under them. */
+@Composable
+private fun threeAcross(): Boolean = LocalDensity.current.fontScale <= 1.15f
+
 private fun LazyGridScope.full(key: String, content: @Composable () -> Unit) {
     item(key = key, span = { GridItemSpan(maxLineSpan) }) { content() }
 }
@@ -575,7 +579,9 @@ private fun NowCard(now: LibraryCard, onClick: () -> Unit) {
         color = scheme.surfaceContainer,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            DbCover(now.cover, Modifier.size(84.dp), seed = now.seed, corner = 0.dp)
+            // Grows with the words beside it, to stay flush with the tile.
+            val side = 84.dp * (1f + 0.75f * (LocalDensity.current.fontScale - 1f).coerceAtLeast(0f))
+            DbCover(now.cover, Modifier.size(side), seed = now.seed, corner = 0.dp)
             Column(Modifier.weight(1f).padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 Text(tr("지금 붙은 DB", "Attached now", "当前连接的数据库"), style = MaterialTheme.typography.labelMedium, color = scheme.primary)
                 Text(now.title, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -770,10 +776,14 @@ private fun CoverCard(card: LibraryCard, selected: Boolean, picked: Boolean?, on
             }
             if (picked != null) PickMark(picked, Modifier.align(Alignment.TopEnd).padding(8.dp))
         }
-        Row(Modifier.padding(start = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+        // As tall with ▶ as without, so the names of a row stand level.
+        Row(Modifier.padding(start = 2.dp).heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f).padding(bottom = 4.dp)) {
                 Text(card.title, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(card.subtitle, style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    // Three across leave room for the count alone; the rule is on the card's page and in the list.
+                    if (threeAcross()) card.subtitle.substringBefore(" · ") else card.subtitle,
+                    style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             if (onPlay != null) PlayKey(card.title, onPlay, Modifier.size(width = 32.dp, height = 44.dp))
         }

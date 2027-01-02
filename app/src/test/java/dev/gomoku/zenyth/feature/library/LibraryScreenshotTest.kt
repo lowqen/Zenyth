@@ -1,5 +1,11 @@
 package dev.gomoku.zenyth.feature.library
 
+import dev.gomoku.zenyth.navigation.fadeAbove
+import dev.gomoku.zenyth.navigation.ZenythBottomBar
+import dev.gomoku.zenyth.navigation.Destination
+import dev.gomoku.zenyth.core.model.ConnectionState
+import dev.gomoku.zenyth.core.designsystem.component.ShellChrome
+import dev.gomoku.zenyth.core.designsystem.component.LocalShellChrome
 import android.app.Application
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -61,6 +67,26 @@ class LibraryScreenshotTest(private val variant: Variant) {
 
     @Test
     fun home() = screen("library_home", 411.dp, 900.dp) { LibraryHome(homeUi, LibraryHomeActions()) }
+
+    /** The page as the app shows it: the header's own keys above, the floating bar below. */
+    @Test
+    fun homeInShell() {
+        assumeTrue(variant.fontScale == 1f)
+        screen("library_shell", 411.dp, 820.dp) {
+            CompositionLocalProvider(
+                LocalShellChrome provides ShellChrome(ConnectionState.Ready, onStartEngine = {}, onSettings = {}),
+            ) {
+                Column {
+                    LibraryHome(homeUi.copy(cards = homeUi.cards + homeUi.cards.map { it.copy(id = it.id + "2", attached = false) }), LibraryHomeActions(), Modifier.weight(1f))
+                    ZenythBottomBar(
+                        selected = Destination.Library,
+                        onSelect = {},
+                        modifier = Modifier.fadeAbove(MaterialTheme.colorScheme.surface),
+                    )
+                }
+            }
+        }
+    }
 
     @Test
     fun homeList() {
