@@ -117,11 +117,20 @@ class ZdbStoreTest {
 
     private fun names() = app.dir.list()!!.filter { !it.startsWith(".") && it != LibraryEntries.MANIFEST_FILE }.sorted()
 
-    /** A yixindb header that claims [records], in a file of no more than that. */
-    private fun claims(name: String, records: Int) = File(tmp.root, name).apply {
-        writeBytes(byteArrayOf(records.toByte(), (records shr 8).toByte(), (records shr 16).toByte(), (records shr 24).toByte()) + dbPlainTail)
+    /** [recsA] as an uncompressed yixindb. */
+    private fun plainA(): ByteArray {
+        val all = listOf(Yxdb.metaRecord()) + recsA
+        val out = ByteArrayOutputStream()
+        val w = YxdbWriter(all.size.toLong(), { b, o, l -> out.write(b, o, l) }, compress = false)
+        for ((k, v) in all) w.recordKV(k, 0, k.size, v, 0, v.size)
+        w.finish()
+        return out.toByteArray()
     }
-    private val dbPlainTail = ByteArray(64)
+
+    /** The same file with a header that claims [records]. */
+    private fun claims(name: String, records: Int) = File(tmp.root, name).apply {
+        writeBytes(plainA().also { b -> for (i in 0..3) b[i] = (records shr (8 * i)).toByte() })
+    }
 
     @Test
     fun `a try that never ended is given two more, across starts`() = runBlocking<Unit> {
@@ -139,12 +148,7 @@ class ZdbStoreTest {
 
     @Test
     fun `packing keeps every record`() = runBlocking<Unit> {
-        val all = listOf(Yxdb.metaRecord()) + recsA
-        val out = ByteArrayOutputStream()
-        val w = YxdbWriter(all.size.toLong(), { b, o, l -> out.write(b, o, l) }, compress = false)
-        for ((k, v) in all) w.recordKV(k, 0, k.size, v, 0, v.size)
-        w.finish()
-        val plain = File(tmp.root, "plain.db").apply { writeBytes(out.toByteArray()) }
+        val plain = File(tmp.root, "plain.db").apply { writeBytes(plainA()) }
         val packed = File(tmp.root, "packed.db")
         assertThat(ZdbFiles.isPacked(plain)).isFalse()
         ZdbFiles.pack(plain, packed)
