@@ -22,6 +22,7 @@ release brings over most of what Zenyth Web had and the app did not.
   clock, is gone. A game left there is offered on the board with *Back to my
   board*. Settings moved to the gear at the top right, which took the place of
   the light and dark switch; the theme is under Settings ▸ Design.
+* **The tab bar floats**, with the name on the chosen tab only.
 * **Settings are tiles** with a picture of what each holds, a key that changes the
   theme at once, and a search behind the key at the top right.
 
@@ -30,6 +31,8 @@ release brings over most of what Zenyth Web had and the app did not.
 * **A tab for your databases**, with covers, stats and the openings they hold.
   Open one, rename it, merge several or split one by opening. Deleted ones stay
   in a trash for 30 days. The database you had moves in by itself.
+* **Open from the cover:** ▶ puts a database on the board at once. Databases can be
+  found by name.
 * **Connect a folder** on the phone to use the `.db` files in it directly.
 * **A smaller format (ZDB)** for databases kept in the app. A database of 8.17
   million positions went from 79 MB to 9 MB on a Galaxy A16. Each is converted
