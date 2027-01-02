@@ -11,7 +11,7 @@ GPL 앱의 본래 서식지 둘로 간다. **누구의 허락도 필요 없다**
 `https://github.com/lowqen/rapfi` 가 **공개**이고, `android` 브랜치에 탑재 엔진의
 소스가 커밋돼 있다 — upstream `3e4856ad`(0.45.3, `ENGINE_VERSION.txt` 의 `upstream`) 위에
 안드로이드 빌드 커밋, 그리고 `tools/patches/6d448614/` 의 패치를 하나씩 커밋, zstd, `android/` 에
-빌드 옵션과 PGO 프로필. 릴리스마다 태그 `zenyth-v<버전>`(0.15.0 = `8d16fc2c`,
+빌드 옵션과 PGO 프로필. 릴리스 노트가 그 커밋의 주소를 적는다(0.15.0 = `8d16fc2c`,
 0.16.0 = `e1c363e`, 0.17.0 = `d8c1a3ac`). 이 저장소가 비공개이거나 커밋이 어긋나면 APK 배포는 **GPL
 위반**이다. 패치나 프로필을 바꿀 때마다 그 브랜치와 `ENGINE_VERSION.txt` 의
 `source` 를 같이 맞출 것. upstream 을 올릴 때는 새 upstream 을 `android` 에 병합하고 그 위에 패치를 다시 쌓는다
@@ -109,8 +109,8 @@ apksigner lineage --in zenyth.lineage --print-certs
 # 2) 릴리스 노트를 쓴다 — 파일 이름이 태그와 묶여 있다
 #      docs/release-notes-0.18.0.md
 #      (지난 버전의 노트는 GitHub Releases 본문에 남는다 — 다음 릴리스 때 옛 파일은 지운다)
-# 3) 엔진 소스에 같은 버전의 태그를 먼저 단다 (GPL 대응 소스 — 커밋은 ENGINE_VERSION.txt 의 source)
-#      lowqen/rapfi 에서: git tag zenyth-v0.18.0 <source 커밋> && git push origin zenyth-v0.18.0
+# 3) 릴리스 노트의 엔진 소스 주소가 ENGINE_VERSION.txt 의 source 커밋인지 본다 (GPL 대응 소스)
+#      https://github.com/lowqen/rapfi/tree/<source 커밋>
 # 4) 태그를 민다
 git tag -a v0.18.0 -m "Zenyth v0.18.0"
 git push origin v0.18.0
@@ -168,7 +168,7 @@ git push origin v0.18.0
 - [x] `lowqen/rapfi` 공개 · `android` 브랜치 · `ENGINE_VERSION.txt` 커밋과 일치
 - [ ] 서명 키 생성 + Actions 시크릿 4개 (§1)
 - [ ] 태그 push 뒤 승인 요청이 **내가 민 태그**의 것인지 확인하고 승인 (§2-1)
-- [ ] `lowqen/rapfi` 에 `zenyth-v<버전>` 태그를 달았다 (앱 태그보다 먼저)
+- [ ] 릴리스 노트의 엔진 소스 주소가 공개된 `lowqen/rapfi` 의 `source` 커밋을 가리킨다
 - [ ] `versionCode`·`versionName` 을 올렸다
 - [ ] `docs/release-notes-<버전>.md` 를 썼다 (없으면 CI 가 멈춘다). 형식은 0.17.0 을 따른다: What's New(Added · Improved · Fixed) → 접힌 All changes → Full Changelog → Downloads → Installation (2027-01-02 사용자 결정)
 - [ ] `app/src/main/assets/whatsnew/<versionCode>.txt` 를 썼다 — 업데이트 후 첫 실행에 한 번 뜨는 «새로워진 점» 창(ko/en/zh 항목 수가 같아야 한다, 없으면 `WhatsNewTest` 가 멈춘다)

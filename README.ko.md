@@ -395,7 +395,7 @@ Zenyth 자체 소스는 **BSD-2-Clause** 입니다. 배포되는 APK 에는 **GP
 들어 있으므로, 패키지 전체는 GPL-3.0-or-later 로 배포됩니다.
 
 각 릴리스에 든 엔진의 대응 소스는 **[lowqen/rapfi](https://github.com/lowqen/rapfi)** 의 `android`
-브랜치, 태그 `zenyth-v<버전>` 입니다: upstream `3e4856ad`(0.45.3) 위에 안드로이드 빌드용
+브랜치이고, 정확한 커밋은 릴리스 노트와 `ENGINE_VERSION.txt` 에 있습니다: upstream `3e4856ad`(0.45.3) 위에 안드로이드 빌드용
 `Rapfi/CMakeLists.txt` 블록 둘, 결과가 바뀌지 않는 속도 패치들, ZDB 저장소, 각각 커밋 하나씩. 제3자 고지 전체는
 [LICENSES.md](LICENSES.md) 에 있고, GPL-3.0 · BSD-2-Clause 전문은 앱의 설정 ▸ 오픈소스 라이선스에
 들어 있습니다.

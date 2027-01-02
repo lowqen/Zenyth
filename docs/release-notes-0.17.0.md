@@ -136,7 +136,7 @@
 
 #### Source
 
-- **Engine**: [lowqen/rapfi](https://github.com/lowqen/rapfi), tag `zenyth-v0.17.0`, is the corresponding source of the Rapfi engine in this APK (GPL-3.0-or-later)
+- **Engine**: [lowqen/rapfi at `d8c1a3ac`](https://github.com/lowqen/rapfi/tree/d8c1a3acfc4be5b6e667e625e6b2a9368e6a66dd) is the corresponding source of the Rapfi engine in this APK (GPL-3.0-or-later)
 - **App**: BSD-2-Clause. Every notice is in [LICENSES.md](https://github.com/lowqen/Zenyth/blob/main/LICENSES.md)
 
 ### Installation

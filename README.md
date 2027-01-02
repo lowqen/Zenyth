@@ -411,7 +411,7 @@ Zenyth's own source is **BSD-2-Clause**. The distributed APK also contains the R
 which is **GPL-3.0-or-later**, so the package as a whole is conveyed under GPL-3.0-or-later.
 
 The corresponding source for the engine in each release is
-**[lowqen/rapfi](https://github.com/lowqen/rapfi)**, branch `android`, tag `zenyth-v<version>`:
+**[lowqen/rapfi](https://github.com/lowqen/rapfi)**, branch `android`, at the commit named in the release notes and `ENGINE_VERSION.txt`:
 upstream `3e4856ad` (0.45.3), two blocks in `Rapfi/CMakeLists.txt` for the Android build,
 result-invariant speed patches and the ZDB database storage, one commit each. Full third-party notices are in
 [LICENSES.md](LICENSES.md); the GPL-3.0 and BSD-2-Clause texts ship inside the app under
