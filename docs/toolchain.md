@@ -23,7 +23,7 @@ CI 와 빌드가 쓰는 도구는 전부 버전을 고정한다. 저절로 바�
 | androidx lifecycle · activity | 2.11.1 · 1.13.0 | `gradle/libs.versions.toml` | 월간 점검 (Dependabot 이 못 봄) |
 | compileSdk | 37.2 | `app/build.gradle.kts` (`minorApiLevel`) | 월간 점검 |
 | GitHub Actions | 커밋 SHA | 워크플로 `uses:` | Dependabot |
-| Python (engine-repro) | 3.15.2 | `engine-repro.yml` `python-version` | 월간 점검 |
+| Python (engine-repro) | 3.15.3 | `engine-repro.yml` `python-version` | 월간 점검 |
 | CMake · Ninja (엔진 빌드) | 4.5.1 · 1.13.2 | `tools/requirements-engine.txt` | Dependabot (pip) |
 | Android NDK (엔진 탑재본) | r30 (30.0.16248370, LTS) | `tools/build_engine_android.sh` `NDK_REV` · `NDK_SHA1` | 월간 점검 — 올릴 때 엔진 재빌드 · 폰 PGO 재학습 |
 | LLVM clang · lld (arm-bench) | 21 (Ubuntu 패키지) | `arm-bench.yml` `LLVM_MAJOR` | 월간 점검 — 최신 LLVM 이 아니라 탑재 엔진을 빌드한 NDK clang 의 메이저(`ENGINE_VERSION.txt` 의 `ndk` 줄)와 같아야 한다. NDK 를 올리면 같이 올린다 |
