@@ -75,10 +75,6 @@ data class T10State(
     val option: Int? = null,
     /** The ten fifth moves, once all are on offer. */
     val offers: List<Move> = emptyList(),
-    /** The ones the player has put down so far. */
-    val draft: List<Move> = emptyList(),
-    /** What was last decided, for the line under the board. */
-    val note: String? = null,
 ) {
     /** The decision due with [n] stones on the board, or null: then a stone is. */
     fun pending(n: Int): T10Step? = when {
@@ -88,41 +84,4 @@ data class T10State(
         n == 5 && option == 1 && decided < 5 -> T10Step.Swap(5)
         else -> null
     }
-
-    companion object {
-        /**
-         * A line that did not come from the negotiation (undo, a loaded game): what
-         * was settled up to here stays settled, the choice after move 4 is open again.
-         */
-        fun at(n: Int) = T10State(decided = n)
-    }
-}
-
-/** The decision due now with [n] stones on the board, whoever owes it. */
-fun GameState.t10Step(n: Int): T10Step? =
-    if (opening == OpeningProtocol.TARAGUCHI10 && !over) t10.pending(n) else null
-
-private fun colorToMove(n: Int) = if (n % 2 == 0) StoneColor.BLACK else StoneColor.WHITE
-
-/** Is the next step of the negotiation — a decision or a stone — the engine's? */
-fun GameState.t10EngineDue(n: Int): Boolean {
-    if (opening != OpeningProtocol.TARAGUCHI10 || over) return false
-    val step = t10.pending(n)
-    val mover = colorToMove(n)
-    return when {
-        // The one step owed by the side that is not to move: White keeps an offer.
-        step == T10Step.Pick -> engineOwns(mover.other())
-        step != null -> engineOwns(mover)
-        else -> n < Taraguchi10.LAST_PLY && engineOwns(mover)
-    }
-}
-
-/** The decision the player owes now, or null. */
-fun GameState.t10Ask(n: Int): T10Step? = t10Step(n)?.takeIf { !thinking && !t10EngineDue(n) }
-
-/** The square the player's next stone must land in (its half side), or null. */
-fun GameState.t10Zone(n: Int): Int? {
-    if (opening != OpeningProtocol.TARAGUCHI10 || over || thinking) return null
-    if (n >= Taraguchi10.LAST_PLY || t10.pending(n) != null || t10EngineDue(n)) return null
-    return Taraguchi10.zoneRadius(n + 1)
 }

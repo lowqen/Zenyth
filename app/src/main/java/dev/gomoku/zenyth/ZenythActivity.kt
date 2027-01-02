@@ -33,9 +33,12 @@ import androidx.lifecycle.lifecycleScope
 import dagger.hilt.android.AndroidEntryPoint
 import dev.gomoku.zenyth.core.common.IncomingLinks
 import dev.gomoku.zenyth.core.designsystem.component.LocalHapticsEnabled
+import dev.gomoku.zenyth.core.designsystem.component.LocalStoneSound
+import dev.gomoku.zenyth.core.designsystem.component.rememberStoneSound
 import dev.gomoku.zenyth.core.designsystem.component.LocalUiPrefs
 import dev.gomoku.zenyth.core.designsystem.theme.ZenythTheme
 import dev.gomoku.zenyth.core.designsystem.theme.hapticsEnabled
+import dev.gomoku.zenyth.core.designsystem.theme.stoneSound
 import dev.gomoku.zenyth.core.designsystem.theme.themeAmoled
 import dev.gomoku.zenyth.core.designsystem.theme.themeFollowsSystem
 import dev.gomoku.zenyth.core.designsystem.theme.themeWallpaperTone
@@ -122,11 +125,13 @@ class ZenythActivity : ComponentActivity() {
                 enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
             }
             val haptics by uiPrefs.hapticsEnabled.state.collectAsStateWithLifecycle()
+            val stoneSound by uiPrefs.stoneSound.state.collectAsStateWithLifecycle()
             val pro by uiPrefs.proMode.state.collectAsStateWithLifecycle()
             ZenythTheme(darkTheme = dark, amoled = amoled, chromeHue = chromeHue, accent = accent, soft = soft, cupertino = cupertino) {
                 CompositionLocalProvider(
                     LocalUiPrefs provides uiPrefs,
                     LocalHapticsEnabled provides haptics,
+                    LocalStoneSound provides rememberStoneSound(stoneSound),
                     LocalProMode provides pro,
                     LocalMotionPlan provides chosenMotion(uiPrefs),
                 ) {

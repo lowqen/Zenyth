@@ -2,15 +2,12 @@ package dev.gomoku.zenyth.domain.engine
 
 import com.google.common.truth.Truth.assertThat
 import dev.gomoku.zenyth.core.model.AppSettings
-import dev.gomoku.zenyth.core.model.ComputerSide
 import dev.gomoku.zenyth.core.model.Move
 import dev.gomoku.zenyth.core.model.OpeningProtocol
-import dev.gomoku.zenyth.core.model.StoneColor
 import org.junit.Test
 
 /**
- * P5 wire formats and rule decoding, checked against main.c: the game commands
- * (`INFO time_left`, `yxdraw`/`yxresign`, the Swap2 and Soosorv steps) and the
+ * P5 wire formats and rule decoding, checked against main.c: the match budget and the
  * opening messages the engine answers with.
  */
 class GameProtocolTest {
@@ -18,39 +15,14 @@ class GameProtocolTest {
     private val coord = CoordMapper()
     private fun line(text: String) = ResponseParser.parse(text, coord)
 
-    private val path = listOf(Move(x = 7, y = 7), Move(x = 8, y = 6))
-
     // ---- commands -----------------------------------------------------------
 
     @Test
-    fun timeLeftDrawAndResign() {
+    fun timeLeftIsNeverNegative() {
         assertThat(EngineCommand.InfoTimeLeft(295_000).serialize(coord))
             .isEqualTo("INFO time_left 295000")
         // A negative budget would be a protocol error; the desktop never sends one.
         assertThat(EngineCommand.InfoTimeLeft(-1).serialize(coord)).isEqualTo("INFO time_left 0")
-        assertThat(EngineCommand.YxDraw.serialize(coord)).isEqualTo("yxdraw")
-        assertThat(EngineCommand.YxResign.serialize(coord)).isEqualTo("yxresign")
-    }
-
-    @Test
-    fun swap2StepsAreBareCommands() {
-        // The board goes over separately with YXBOARD (main.c:2701).
-        assertThat(EngineCommand.YxSwap2Step(1).serialize(coord)).isEqualTo("yxswap2step1")
-        assertThat(EngineCommand.YxSwap2Step(2).serialize(coord)).isEqualTo("yxswap2step2")
-        assertThat(EngineCommand.YxSwap2Step(3).serialize(coord)).isEqualTo("yxswap2step3")
-    }
-
-    @Test
-    fun soosorvStepsCarryTheirOwnMoveList() {
-        assertThat(EngineCommand.YxSoosorvStep(1).serialize(coord)).isEqualTo("yxsoosorvstep1")
-        assertThat(EngineCommand.YxSoosorvStep(2, moves = path).serialize(coord))
-            .isEqualTo("yxsoosorvstep2\n7,7\n6,8\ndone")
-        assertThat(EngineCommand.YxSoosorvStep(4, fifthCount = 3, moves = path).serialize(coord))
-            .isEqualTo("yxsoosorvstep4 3\n7,7\n6,8\ndone")
-        assertThat(EngineCommand.YxSoosorvStep(5, fifthCount = 1, moves = path).serialize(coord))
-            .isEqualTo("yxsoosorvstep5 1\n7,7\n6,8\ndone")
-        assertThat(EngineCommand.YxSoosorvStep(6, moves = path).serialize(coord))
-            .isEqualTo("yxsoosorvstep6\n7,7\n6,8\ndone")
     }
 
     // ---- opening messages ---------------------------------------------------
@@ -158,29 +130,5 @@ class GameProtocolTest {
         assertThat(AppSettings(rule = 6).allowsOverlineWin).isFalse()   // swap2 = standard base
         assertThat(AppSettings(rule = 0).allowsOverlineWin).isTrue()
         assertThat(AppSettings(rule = 2).allowsOverlineWin).isTrue()
-    }
-
-    @Test
-    fun openingRulesNeedAnOddBoard() {
-        assertThat(AppSettings(rule = 5, boardSize = 15).openingNeedsOddSize).isFalse()
-        assertThat(AppSettings(rule = 5, boardSize = 20).openingNeedsOddSize).isTrue()
-        assertThat(AppSettings(rule = 2, boardSize = 20).openingNeedsOddSize).isFalse()
-    }
-
-    @Test
-    fun computerSideIsTheDesktopBitmask() {
-        assertThat(AppSettings(computerBlack = false, computerWhite = false).computerSide)
-            .isEqualTo(ComputerSide.NONE)
-        assertThat(AppSettings(computerBlack = true, computerWhite = false).computerSide)
-            .isEqualTo(ComputerSide.BLACK)
-        assertThat(AppSettings(computerBlack = false, computerWhite = true).computerSide)
-            .isEqualTo(ComputerSide.WHITE)
-        assertThat(AppSettings(computerBlack = true, computerWhite = true).computerSide)
-            .isEqualTo(ComputerSide.BOTH)
-
-        assertThat(ComputerSide.BOTH.plays(StoneColor.BLACK)).isTrue()
-        assertThat(ComputerSide.WHITE.plays(StoneColor.BLACK)).isFalse()
-        assertThat(ComputerSide.WHITE.swapped()).isEqualTo(ComputerSide.BLACK)
-        assertThat(ComputerSide.BLACK.swapped()).isEqualTo(ComputerSide.WHITE)
     }
 }

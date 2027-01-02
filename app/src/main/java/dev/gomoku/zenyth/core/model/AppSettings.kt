@@ -212,16 +212,6 @@ data class AppSettings(
     /** An overline wins under every rule except standard gomoku (main.c:2236). */
     val allowsOverlineWin: Boolean get() = engineRule != 1
 
-    /**
-     * The opening protocols measure from the exact centre (`boardsize / 2`), so
-     * an even board has no centre point to open on.
-     */
-    val openingNeedsOddSize: Boolean
-        get() = opening != OpeningProtocol.NONE && boardSize % 2 == 0
-
-    /** Which colours the engine plays (settings.txt lines 4-5). */
-    val computerSide: ComputerSide get() = ComputerSide.of(computerBlack, computerWhite)
-
     /** The engine-facing subset, with the file's units converted to the wire's. */
     fun toEngineParams(): EngineParams = EngineParams(
         rule = engineRule,

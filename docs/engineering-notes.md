@@ -240,14 +240,9 @@ Mornye 의 처음 설정 · 둘러보기를 기준으로 했지만 11화면은 �
 ## §9. 타라구치-10 — Zenyth Web 이식 (2027-01-01)
 
 - **규칙 7.** PC 에는 없는 번호다. PC 설정 파일로 내보낼 때는 자유 렌주(2)로 쓴다(`AppSettings.forDesktop`).
-- **규칙.** `core/model/Taraguchi10.kt` = 웹 `core/bots/taraguchi.ts`. 협상 상태는 `GameState.t10`, 다음에 정할 것은
-  `T10State.pending(n)` 하나가 말한다. 무르기 · 불러온 판 · 다시 연 판은 `T10State.at(n)` — 그 수까지의 교환은 끝난 것으로
-  보고, 4수 뒤의 선택만 다시 묻는다.
-- **엔진의 결정.** Rapfi 에는 이 협상 명령이 없다. `Taraguchi10Player` 가 짧은 평가 탐색(`EngineRepository.evaluate`, 1만
-  노드 · 길어야 5초)과 흑 5수 유불리 표로 정한다 = 웹 `opening-bot.ts`. 답이 없어도 규칙에 맞는 수를 둔다.
-- **BestMove 를 거르는 까닭.** 평가가 끝날 때 오는 BestMove 는 대국의 수가 아니다. `GameRepositoryImpl.t10Reads` 가 센다.
-- **묻는 자리.** 창은 판을 가리므로 판 아래 요약 줄 자리에서 묻는다(`Taraguchi10Strip.kt`).
-- **둘이서 둘 때.** 컴퓨터가 두는 색이 없으면 교환은 사람끼리 자리를 바꾸는 것이라 설정은 그대로다.
+- **규칙.** `core/model/Taraguchi10.kt` = 웹 `core/bots/taraguchi.ts`. 다음에 정할 것은 `T10State.pending(n)` 하나가
+  말한다.
+- **보드 쪽은 없앴다 (2027-01-02).** 이 협상은 봇과 대국에만 있다(§10, `BotNegotiator`).
 
 ## §10. 봇과 대국 — Zenyth Web 이식 (2027-01-01 ~)
 
@@ -266,8 +261,7 @@ Mornye 의 처음 설정 · 둘러보기를 기준으로 했지만 11화면은 �
   드러내서 끄고, 두면 알려 준다.
 - **적응형**(`AdaptiveBot`). 엔진 단계를 빌려 쓰고 판세에 따라 한 단계씩, 시작에서 최대 셋까지 옮긴다. 다음 판의 시작
   단계는 기록(`nextLevel`)에 남는다. 내 렌주 레이팅이 확정이면 그 근처 단계에서 시작한다.
-- **봇의 타라구치-10**(`BotNegotiator`). 교환 · 후보 열 개의 비율은 RenjuNet 의 레이팅대별 사람 값이다. 보드 탭의
-  `Taraguchi10Player` 는 늘 가장 센 쪽으로 정하는 다른 코드다. 레이팅대 값을 고칠 일은 여기에만 있다.
+- **봇의 타라구치-10**(`BotNegotiator`). 교환 · 후보 열 개의 비율은 RenjuNet 의 레이팅대별 사람 값이다. 레이팅대 값을 고칠 일은 여기에만 있다.
 - **정책.** `domain/bots/` = 웹 `core/bots/`. 난수를 뽑는 순서까지 같아야 한다. `BotPolicyTest` 는 웹의 `chooseMove` 가 실제
   엔진과 둔 결정 260개를 문답째 다시 돌린다(이식할 때는 4,635개로 견줬다).
   협상 · 말풍선 · 적응형은 지어낸 엔진 답으로 같은 식의 258개를 돌린다(이식할 때는 17,700개). 정책을 고치면 봇을 다시 재야 한다.
@@ -323,8 +317,13 @@ Mornye 의 처음 설정 · 둘러보기를 기준으로 했지만 11화면은 �
 - 보드의 [분석 | 대국]은 없앴다. 저장된 세션이 «대국»이면 분석으로 옮기고,
   남은 판은 `GameRepository.takeParkedGame` 이 한 번 꺼내 «두던 판으로 돌아가기»로
   보인다. 룰은 분석 설정에서 고른다(0 · 1 · 2). 룰을 바꿔도 돌은 남는다.
-- **남은 정리:** `GameRepositoryImpl` 의 엔진 차례 · 시계 · 오프닝 협상은 화면에서
-  닿지 않는다. 사용자 스크립트(`thinking start`)가 엔진 차례를 쓰므로 따로 걷어 낸다.
+- **옛 «엔진과 대국» 코드는 걷어 냈다 (2027-01-02).** `GameRepositoryImpl` 은 이제 분석판뿐이다: 돌 · 판정 · 금수 · 저장.
+  엔진 차례 · 시계 · 오프닝 협상(RIF · 스왑 · Soosorv · 타라구치-10)과 그 창, `evaluate`, `Taraguchi10Player` 가 없다.
+  PC 설정 파일의 컴퓨터 색 · 시간 · 룰 3~7 은 값만 지킨다. 엔진의 `SWAP2` · `SOOSORV` 응답 파서는 통신 골든의 일부라 남겼다.
+- **스크립트.** `thinking start` · `draw` · `resign` 은 봇과 두라고 알린다. `thinking stop` 은 분석을 멈춘다. 착수 콜백과
+  차단 자동 초기화는 엔진이 고른 수가 판에 놓일 때(`GameRepository.enginePlayed`) 돈다.
+- **착수 소리.** `StoneSound` — 내 수와 엔진 · 봇의 수가 놓일 때만. 되짚기 · 불러오기는 조용하다. 시스템 소리라 무음이면 안
+  난다. 음원은 `tools/stone_sound.py` 가 만든다.
 - 보드 화면의 나무색 테마(`WoodTheme`)와 판 뒤의 빛을 없앴다. 바탕은 앱의
   색이고, ▶ 만 돌 색이다(`StoneTheme`).
 

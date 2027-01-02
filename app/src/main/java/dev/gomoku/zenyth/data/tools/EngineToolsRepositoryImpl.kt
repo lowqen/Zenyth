@@ -75,8 +75,6 @@ class EngineToolsRepositoryImpl @Inject constructor(
 
     /** Consecutive 50 % evaluations, for the draw callback (`curdrawingcount`). */
     private var drawingCount = 0
-    private var wasThinking = false
-    private var lastPlies = 0
 
     /** Latest values of the PV block being received (`curmatestep`/`curwinrate`). */
     private var pvMate: Int? = null
@@ -98,12 +96,7 @@ class EngineToolsRepositoryImpl @Inject constructor(
 
         // Auto-reset fires when the engine's move lands, not when a search is
         // merely stopped (main.c:13940 sits in the real-move branch).
-        game.state.onEach { st ->
-            val plies = game.position.value.moves.size
-            if (wasThinking && !st.thinking && plies > lastPlies) onEngineMove(plies)
-            wasThinking = st.thinking
-            lastPlies = plies
-        }.launchIn(scope)
+        game.enginePlayed.onEach { onEngineMove(it) }.launchIn(scope)
     }
 
     fun shutdown() {
@@ -237,8 +230,7 @@ class EngineToolsRepositoryImpl @Inject constructor(
             is ConsoleCommand.ThinkingCmd -> thinking(cmd.action)
             is ConsoleCommand.Undo -> guarded { if (cmd.all) game.toStart() else game.undo() }
             is ConsoleCommand.Redo -> guarded { if (cmd.all) game.toEnd() else game.redo() }
-            ConsoleCommand.Draw -> guarded { game.offerDraw() }
-            ConsoleCommand.Resign -> guarded { game.resign() }
+            ConsoleCommand.Draw, ConsoleCommand.Resign -> err(botsOnly())
             is ConsoleCommand.Symmetry -> guarded {
                 game.replaceLine(
                     BoardTransform.symmetry(game.position.value.moves, size, cmd.symmetry),
@@ -332,13 +324,13 @@ class EngineToolsRepositoryImpl @Inject constructor(
 
     private suspend fun thinking(action: ConsoleCommand.Thinking) {
         busy()?.let { return err(it) }
-        when (action) {
-            ConsoleCommand.Thinking.START -> game.engineMove()
-            ConsoleCommand.Thinking.STOP -> game.stopThinking()
-            ConsoleCommand.Thinking.TOGGLE ->
-                if (game.state.value.thinking) game.stopThinking() else game.engineMove()
-        }
+        val stop = action == ConsoleCommand.Thinking.STOP ||
+            action == ConsoleCommand.Thinking.TOGGLE && engine.analysisRunning.value
+        if (stop) engine.stop() else err(botsOnly())
     }
+
+    /** The PC's commands for a game against the engine, which the board no longer plays. */
+    private fun botsOnly() = tr("보드에서는 엔진과 대국하지 않습니다 — «대국» 탭에서 봇과 두세요", "The board does not play against the engine — play a bot on the Play tab", "棋盘不再与引擎对局，请在「对局」标签与机器人对弈", "盤ではエンジンと対局しません — 「対局」タブでボットと打ってください")
 
     private suspend inline fun guarded(action: () -> Unit) {
         val reason = busy()
@@ -425,8 +417,8 @@ class EngineToolsRepositoryImpl @Inject constructor(
              searchdefend / nbest [k] / search from [깊이] / balance1 [n] / balance2 [n]
              pushpos [0-9] / poppos [0-9] / getpos / putpos [문자열]
              send board / dbrefresh / print features
-             thinking [start,stop,toggle] / undo [one,all] / redo [one,all]
-             draw / resign / rotate [90,180,270] / flip [-,|,\,/] / move [^,v,<,>]
+             thinking stop / undo [one,all] / redo [one,all]
+             rotate [90,180,270] / flip [-,|,\,/] / move [^,v,<,>]
              callback [on,off] / command [on,off] / echo [문장] / sleep [ms] / clear
         """.trimIndent()
 
@@ -442,8 +434,8 @@ class EngineToolsRepositoryImpl @Inject constructor(
              searchdefend / nbest [k] / search from [depth] / balance1 [n] / balance2 [n]
              pushpos [0-9] / poppos [0-9] / getpos / putpos [string]
              send board / dbrefresh / print features
-             thinking [start,stop,toggle] / undo [one,all] / redo [one,all]
-             draw / resign / rotate [90,180,270] / flip [-,|,\,/] / move [^,v,<,>]
+             thinking stop / undo [one,all] / redo [one,all]
+             rotate [90,180,270] / flip [-,|,\,/] / move [^,v,<,>]
              callback [on,off] / command [on,off] / echo [text] / sleep [ms] / clear
         """.trimIndent()
 
@@ -459,8 +451,8 @@ class EngineToolsRepositoryImpl @Inject constructor(
              searchdefend / nbest [k] / search from [深度] / balance1 [n] / balance2 [n]
              pushpos [0-9] / poppos [0-9] / getpos / putpos [代码]
              send board / dbrefresh / print features
-             thinking [start,stop,toggle] / undo [one,all] / redo [one,all]
-             draw / resign / rotate [90,180,270] / flip [-,|,\,/] / move [^,v,<,>]
+             thinking stop / undo [one,all] / redo [one,all]
+             rotate [90,180,270] / flip [-,|,\,/] / move [^,v,<,>]
              callback [on,off] / command [on,off] / echo [文字] / sleep [ms] / clear
         """.trimIndent()
 
@@ -476,8 +468,8 @@ class EngineToolsRepositoryImpl @Inject constructor(
              searchdefend / nbest [k] / search from [深さ] / balance1 [n] / balance2 [n]
              pushpos [0-9] / poppos [0-9] / getpos / putpos [文字列]
              send board / dbrefresh / print features
-             thinking [start,stop,toggle] / undo [one,all] / redo [one,all]
-             draw / resign / rotate [90,180,270] / flip [-,|,\,/] / move [^,v,<,>]
+             thinking stop / undo [one,all] / redo [one,all]
+             rotate [90,180,270] / flip [-,|,\,/] / move [^,v,<,>]
              callback [on,off] / command [on,off] / echo [文] / sleep [ms] / clear
         """.trimIndent()
     }

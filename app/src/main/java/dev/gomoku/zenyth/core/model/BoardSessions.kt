@@ -2,20 +2,7 @@ package dev.gomoku.zenyth.core.model
 
 import kotlinx.serialization.Serializable
 
-/**
- * The board's two tabs (Zenyth Web `BoardMode`).
- *
- *  - [ANALYSIS]: the engine reads the position; the user places stones freely.
- *  - [GAME]: human against the engine, which moves on its own turns.
- *
- * **Each tab has its own board.** Analysis forks from the game record, so every
- * game move is there, but what is explored in analysis never leaks into the
- * game's record (three game moves plus two explored ones used to come back as a
- * five-move game).
- */
-enum class BoardMode { ANALYSIS, GAME }
-
-/** One tab's board as it is written to disk. Cells are `y * size + x`. */
+/** A board as it is written to disk. Cells are `y * size + x`. */
 @Serializable
 data class SavedBoard(
     val size: Int = Move.DEFAULT_SIZE,
@@ -48,11 +35,21 @@ data class SavedBoard(
     }
 }
 
-/** Both tabs, plus the game line the analysis board forked from. */
+/**
+ * What is kept of the board. Until 0.16.0 it had two halves, analysis and a game
+ * against the engine; [mode] says which one was showing and [base] is the game
+ * line the analysis forked from. Only [analysis] is written now, and [game] until
+ * its line has been handed over.
+ */
 @Serializable
 data class BoardSessions(
-    val mode: String = BoardMode.ANALYSIS.name,
+    val mode: String = "ANALYSIS",
     val game: SavedBoard = SavedBoard(),
     val analysis: SavedBoard? = null,
     val base: List<Int>? = null,
-)
+) {
+    companion object {
+        /** [mode] of someone who left 0.16.0 in the middle of a game. */
+        const val OLD_GAME = "GAME"
+    }
+}

@@ -87,28 +87,6 @@ class RefereeTest {
 
     // ---- opening area (RIF / Soosorv) ---------------------------------------
 
-    @Test
-    fun theOpeningAreaMatchesTheDesktopBox() {
-        val c = size / 2
-        val ok = listOf(Move(c, c), Move(c + 1, c - 1), Move(c + 2, c + 2))
-        assertThat(Referee.openingAreaOk(ok, size)).isTrue()
-
-        // move 1 off centre
-        assertThat(Referee.openingAreaOk(listOf(Move(c + 1, c), Move(c, c + 1), Move(c, c + 2)), size))
-            .isFalse()
-        // move 2 two points away
-        assertThat(Referee.openingAreaOk(listOf(Move(c, c), Move(c + 2, c), Move(c, c + 2)), size))
-            .isFalse()
-        // move 3 three points away
-        assertThat(Referee.openingAreaOk(listOf(Move(c, c), Move(c + 1, c), Move(c + 3, c)), size))
-            .isFalse()
-    }
-
-    @Test
-    fun fewerThanThreeMovesIsNotYetJudged() {
-        assertThat(Referee.openingAreaOk(listOf(Move(0, 0)), size)).isTrue()
-    }
-
     // ---- swap after first move ----------------------------------------------
 
     /**

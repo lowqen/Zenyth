@@ -7,7 +7,6 @@ import dev.gomoku.zenyth.core.model.DbPositionValue
 import dev.gomoku.zenyth.core.model.DbState
 import dev.gomoku.zenyth.core.model.FontSpec
 import dev.gomoku.zenyth.core.model.FunctionScripts
-import dev.gomoku.zenyth.core.model.GameClock
 import dev.gomoku.zenyth.core.model.GameState
 import dev.gomoku.zenyth.core.model.LngTable
 import dev.gomoku.zenyth.core.model.Move
@@ -17,8 +16,8 @@ import dev.gomoku.zenyth.core.model.StoneColor
 
 /*
  * What each card of the board screen reads, and nothing else (Phase 4 of
- * docs/engineering-notes.md §3). `uiState` changes with every engine line and
- * every clock tick; a card handed the whole [BoardUiState] was composed again
+ * docs/engineering-notes.md §3). `uiState` changes with every engine line;
+ * a card handed the whole [BoardUiState] was composed again
  * each time, though for nearly every card nothing it shows had changed. Handed
  * its slice, a card is skipped until one of its own values changes: a slice is
  * an immutable value, compared by equality.
@@ -28,11 +27,6 @@ import dev.gomoku.zenyth.core.model.StoneColor
  * its slice lacks does not compile. Derived values come from [BoardUiState]'s
  * own getters, so each rule has one home.
  */
-
-/** The game without its clock, which ticks four times a second. */
-private val NoClock = GameClock()
-
-private val BoardUiState.gameWithoutClock: GameState get() = game.copy(clock = NoClock)
 
 /** The two facts of the board a card prints: its size and its last move. */
 @Immutable
@@ -61,7 +55,7 @@ internal data class PositionCardUi(
 
 internal fun BoardUiState.positionCardUi() = PositionCardUi(
     baseRule = baseRule,
-    game = gameWithoutClock,
+    game = game,
     sideToMove = sideToMove,
     futureCount = futureCount,
     moveCount = moveCount,
@@ -89,7 +83,7 @@ internal data class PositionStripUi(
 
 internal fun BoardUiState.positionStripUi() = PositionStripUi(
     sideToMove = sideToMove,
-    game = gameWithoutClock,
+    game = game,
     moveCount = moveCount,
     render = renderSpot,
     openingNames = openingNames,
@@ -137,7 +131,7 @@ internal data class MoveToolbarUi(
 )
 
 internal fun BoardUiState.moveToolbarUi() = MoveToolbarUi(
-    game = gameWithoutClock,
+    game = game,
     canUndo = canUndo,
     canRedo = canRedo,
     analyzing = analyzing,
@@ -159,7 +153,7 @@ internal data class SummaryUi(
 
 internal fun BoardUiState.summaryUi() = SummaryUi(
     connection = connection,
-    game = gameWithoutClock,
+    game = game,
     sideToMove = sideToMove,
     moveCount = moveCount,
     shown = shown,

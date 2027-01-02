@@ -51,7 +51,7 @@ import dev.gomoku.zenyth.core.i18n.tr
 @Composable
 fun MiniAnalysisBar(viewModel: BoardViewModel, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     val ui by viewModel.uiState.collectAsStateWithLifecycle()
-    val live = ui.analyzing || ui.balancing || ui.game.thinking
+    val live = ui.analyzing || ui.balancing
     AnimatedVisibility(live, modifier = modifier, enter = expandFadeIn, exit = shrinkFadeOut) {
         MiniAnalysisContent(ui, onOpen = onOpen, onPause = viewModel::onStopAnalyze)
     }
@@ -85,7 +85,6 @@ internal fun MiniAnalysisContent(ui: BoardUiState, onOpen: () -> Unit, onPause: 
                 Column(Modifier.weight(1f)) {
                     Text(
                         when {
-                            ui.game.thinking -> tr("엔진이 생각 중", "Engine thinking", "引擎思考中", "エンジンが考え中")
                             best != null -> best.label(ui.render.size)
                             else -> tr("읽는 중", "Reading", "读取中", "読み中")
                         },

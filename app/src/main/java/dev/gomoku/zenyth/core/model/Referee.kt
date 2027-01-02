@@ -91,20 +91,6 @@ object Referee {
     }
 
     /**
-     * The opening area RIF and Soosorv-8 require of the first three moves:
-     * move 1 on the centre, move 2 within one point of it, move 3 within two —
-     * the desktop's bounding-box check before `yxsoosorvstep2` (main.c:2786).
-     */
-    fun openingAreaOk(moves: List<Move>, size: Int): Boolean {
-        if (moves.size < 3) return true
-        val c = size / 2
-        val (m1, m2, m3) = moves
-        return m1.x == c && m1.y == c &&
-            m2.x in (c - 1)..(c + 1) && m2.y in (c - 1)..(c + 1) &&
-            m3.x in (c - 2)..(c + 2) && m3.y in (c - 2)..(c + 2)
-    }
-
-    /**
      * Whether the engine takes over after the human's first move under "swap
      * after 1st move". The desktop decides this itself instead of asking the
      * engine (main.c:2771): it folds the move into the top-left quadrant and

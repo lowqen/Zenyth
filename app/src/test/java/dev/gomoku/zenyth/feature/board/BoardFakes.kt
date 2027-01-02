@@ -5,9 +5,7 @@ import dev.gomoku.zenyth.core.common.IncomingLinks
 import dev.gomoku.zenyth.core.model.AnalysisSnapshot
 import dev.gomoku.zenyth.core.model.AnalyzeParams
 import dev.gomoku.zenyth.core.model.AppSettings
-import dev.gomoku.zenyth.core.model.BoardMode
 import dev.gomoku.zenyth.core.model.CallbackConfig
-import dev.gomoku.zenyth.core.model.ComputerSide
 import dev.gomoku.zenyth.core.model.ConnectionState
 import dev.gomoku.zenyth.core.model.ConsoleLine
 import dev.gomoku.zenyth.core.model.DbDeleteScope
@@ -34,7 +32,6 @@ import dev.gomoku.zenyth.core.model.ReviewBudget
 import dev.gomoku.zenyth.core.model.ReviewCheckpoint
 import dev.gomoku.zenyth.core.model.ReviewProgress
 import dev.gomoku.zenyth.core.model.SettingsFile
-import dev.gomoku.zenyth.core.model.Swap2Choice
 import dev.gomoku.zenyth.core.model.TapResult
 import dev.gomoku.zenyth.core.model.ToolsOutcome
 import dev.gomoku.zenyth.core.model.SavedBoard
@@ -111,7 +108,6 @@ internal class FakeEngine : EngineRepository {
 internal class FakeGame : GameRepository {
     val positionFlow = MutableStateFlow(Position())
     val stateFlow = MutableStateFlow(GameState())
-    val modeFlow = MutableStateFlow(BoardMode.ANALYSIS)
     var oldGame: SavedBoard? = null
     val futureFlow = MutableStateFlow<List<Move>>(emptyList())
     var tapResult: TapResult = TapResult.Placed
@@ -122,12 +118,7 @@ internal class FakeGame : GameRepository {
     override val future: StateFlow<List<Move>> get() = futureFlow
     override val forbidden: StateFlow<List<Move>> = MutableStateFlow(emptyList())
     override val state: StateFlow<GameState> get() = stateFlow
-    override val mode: StateFlow<BoardMode> get() = modeFlow
     override val gameName: StateFlow<String?> = MutableStateFlow(null)
-
-    override suspend fun setMode(mode: BoardMode) {
-        modeFlow.value = mode
-    }
 
     override suspend fun takeParkedGame(): SavedBoard? = oldGame.also { oldGame = null }
 
@@ -137,13 +128,10 @@ internal class FakeGame : GameRepository {
         return tapResult
     }
 
-    override suspend fun engineMove(): TapResult = TapResult.Ignored
-    override suspend fun stopThinking() = Unit
-    override suspend fun newGame(resetClock: Boolean) {
+    override suspend fun newGame() {
         positionFlow.update { it.copy(moves = emptyList()) }
     }
 
-    override suspend fun setComputerSide(side: ComputerSide) = Unit
     override suspend fun undo() {
         undos++
         positionFlow.update { it.copy(moves = it.moves.dropLast(1)) }
@@ -157,13 +145,8 @@ internal class FakeGame : GameRepository {
         positionFlow.update { it.copy(moves = moves) }
     }
 
-    override suspend fun answerSwap(yes: Boolean) = Unit
-    override suspend fun answerSwap2(choice: Swap2Choice) = Unit
-    override suspend fun answerFifthCount(count: Int) = Unit
-    override suspend fun offerDraw() = Unit
-    override suspend fun resign() = Unit
     override fun setAnalyzing(on: Boolean) = Unit
-    override fun dismissPrompt() = Unit
+    override fun dismissForbidden() = Unit
 }
 
 internal class FakeSettings(initial: AppSettings) : SettingsRepository {

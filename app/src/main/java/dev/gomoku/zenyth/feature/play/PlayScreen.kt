@@ -46,6 +46,7 @@ import dev.gomoku.zenyth.core.designsystem.component.GomokuBoard
 import dev.gomoku.zenyth.core.designsystem.component.LocalSnackbarHostState
 import dev.gomoku.zenyth.core.designsystem.component.RoundBackButton
 import dev.gomoku.zenyth.core.designsystem.component.ZenythTopBar
+import dev.gomoku.zenyth.core.designsystem.component.LocalStoneSound
 import dev.gomoku.zenyth.core.designsystem.component.rememberZenythHaptics
 import dev.gomoku.zenyth.core.i18n.tr
 import dev.gomoku.zenyth.core.model.Move
@@ -107,6 +108,16 @@ fun PlayScreen(viewModel: PlayViewModel = hiltViewModel()) {
     }
 
     val haptics = rememberZenythHaptics()
+    // Either side's stone; taking moves back, or a game picked up again, is silent.
+    val stoneSound = LocalStoneSound.current
+    val onBoard = state.game?.let { it.id to it.cells.size }
+    var heard by remember { mutableStateOf(onBoard) }
+    LaunchedEffect(onBoard) {
+        val before = heard?.takeIf { it.first == onBoard?.first }?.second
+        if (onBoard != null && (if (before != null) onBoard.second > before else onBoard.second == 1)) stoneSound.play()
+        heard = onBoard
+    }
+
     val over = state.game?.result != null
     var wasOver by remember { mutableStateOf(over) }
     LaunchedEffect(over) {

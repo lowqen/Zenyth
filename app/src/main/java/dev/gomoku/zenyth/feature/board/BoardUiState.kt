@@ -68,8 +68,6 @@ data class BoardUiState(
     val positionString: String = "",
     // ---- game (P5) ----
     val game: GameState = GameState(),
-    /** Engine move time in ms, for a move a script asked for; 0 has no limit. */
-    val moveTimeMs: Long = 0,
     val sideToMove: StoneColor = StoneColor.BLACK,
     val showForbidden: Boolean = true,
     val isRenju: Boolean = true,
@@ -88,7 +86,7 @@ data class BoardUiState(
     val canAnalyze: Boolean get() = connection.isLive
     val canUndo: Boolean get() = moveCount > 0
     val canRedo: Boolean get() = futureCount > 0
-    val busy: Boolean get() = analyzing || balancing || game.thinking
+    val busy: Boolean get() = analyzing || balancing
 
     /**
      * Shape transforms need stones. A balance search would come back with
@@ -116,16 +114,11 @@ data class EvalView(
     val fromDb: Boolean = false,
 )
 
-/** The analysis time's presets, and the move time read back off the desktop fields. */
+/** The analysis time's presets. */
 object GameLevels {
     /** Analysis time presets, seconds. */
     val ANALYSIS_SECS = listOf(0, 5, 10, 30, 60)
 
-    fun moveTimeOf(level: Int, timeoutTurnSec: Int): Long =
-        if (level == 1 && timeoutTurnSec in 1 until UNLIMITED_TURN_SEC) timeoutTurnSec * 1000L else 0L
-
-    /** The desktop's own «unlimited» turn: 2000 s. */
-    private const val UNLIMITED_TURN_SEC = 2000
 }
 
 /**

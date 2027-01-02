@@ -10,8 +10,7 @@ import kotlin.math.ln
 /**
  * How a bot of any strength negotiates Taraguchi-10: the web's `opening-bot.ts`, draw for
  * draw. The human-like noise — how often players of a strength swap, offer ten moves and
- * how good those are — comes from RenjuNet games. (`Taraguchi10Player` is the board tab's,
- * which always plays like the strongest.)
+ * how good those are — comes from RenjuNet games.
  */
 class BotNegotiator(private val openings: BotOpenings, private val engine: BotEngine) {
 

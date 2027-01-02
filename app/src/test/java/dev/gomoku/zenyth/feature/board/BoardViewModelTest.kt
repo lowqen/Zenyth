@@ -4,13 +4,11 @@ import android.app.Application
 import androidx.lifecycle.viewModelScope
 import com.google.common.truth.Truth.assertThat
 import dev.gomoku.zenyth.core.model.AppSettings
-import dev.gomoku.zenyth.core.model.BoardMode
 import dev.gomoku.zenyth.core.model.SavedBoard
 import dev.gomoku.zenyth.core.model.BoardTransform
 import dev.gomoku.zenyth.core.model.DbPositionValue
 import dev.gomoku.zenyth.core.model.DbState
 import dev.gomoku.zenyth.core.model.GameFileFormat
-import dev.gomoku.zenyth.core.model.GameState
 import dev.gomoku.zenyth.core.model.Move
 import dev.gomoku.zenyth.core.model.OpeningName
 import dev.gomoku.zenyth.core.model.PositionLink
@@ -184,11 +182,10 @@ class BoardViewModelTest {
     }
 
     @Test
-    fun `the old play board's game is offered once, and opens as the board if it was showing`() {
+    fun `the old play board's game is offered once`() {
         val old = SavedBoard(15, listOf(7 * 15 + 7))
-        boardTest(game = FakeGame().apply { oldGame = old; modeFlow.value = BoardMode.GAME }) { h ->
+        boardTest(game = FakeGame().apply { oldGame = old }) { h ->
             h.scope.runCurrent()
-            assertThat(h.game.modeFlow.value).isEqualTo(BoardMode.ANALYSIS)
             assertThat(h.game.oldGame).isNull()
             assertThat(h.ui.linkBackup).isTrue()
             h.act { onRestoreLinkBackup() }
@@ -335,14 +332,6 @@ class BoardViewModelTest {
         assertThat(h.game.positionFlow.value.moves).containsExactly(Move(7, 7))
         assertThat(h.ui.analyzing).isFalse()
         assertThat(h.engine.analyses).hasSize(1)
-    }
-
-    @Test
-    fun `the engine thinking on its game move refuses an analysis`() = boardTest { h ->
-        h.game.stateFlow.value = GameState(thinking = true)
-        h.act { onStartAnalyze() }
-        assertThat(h.engine.analyses).isEmpty()
-        assertThat(h.ui.notice).contains("대국 착수를 계산하는 중")
     }
 
     // ---- the database ------------------------------------------------------

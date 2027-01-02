@@ -6,7 +6,6 @@ import dev.gomoku.zenyth.core.common.IoDispatcher
 import dev.gomoku.zenyth.core.i18n.tr
 import dev.gomoku.zenyth.core.model.OpeningTables
 import dev.gomoku.zenyth.core.model.PackInfo
-import dev.gomoku.zenyth.domain.engine.FifthMoveTable
 import dev.gomoku.zenyth.domain.rif.RenjuPack
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -107,11 +106,6 @@ class ExplorerPackStore @Inject constructor(
             if (bad > 0) append(tr(" (읽지 못한 줄 ${bad}개)", " (${bad} unreadable lines)", " (无法读取的行 ${bad} 个)", " (読めなかった行 ${bad}個)"))
         }
         _tables.value = _tables.value + 1
-    }
-
-    /** The graded fifth moves as lines, for the engine's Taraguchi-10 opening. */
-    suspend fun fifthMoveTable(): FifthMoveTable = withContext(io) {
-        FifthMoveTable(OpeningTables.parseEvalLines(readTable(evalsFile, EVALS).orEmpty()))
     }
 
     /** The imported copy if there is one, else the bundled asset, else null. */

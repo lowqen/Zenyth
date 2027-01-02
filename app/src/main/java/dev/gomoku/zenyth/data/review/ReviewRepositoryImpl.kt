@@ -195,7 +195,6 @@ class ReviewRepositoryImpl @Inject constructor(
         _progress.value.running -> tr("이미 리뷰가 진행 중입니다", "A review is already running", "已在进行复盘", "すでにレビューを実行中です")
         prove.get().progress.value.running -> tr("국면 증명이 진행 중입니다 — 먼저 중지하세요", "A proof is running — stop it first", "正在进行局面证明，请先停止", "局面の証明を実行中です — 先に止めてください")
         !engine.state.value.isLive -> tr("엔진에 연결되어 있지 않습니다", "Not connected to the engine", "未连接引擎", "エンジンに接続していません")
-        game.state.value.thinking -> tr("엔진이 대국 수를 계산 중입니다 — 먼저 중지하세요", "The engine is working on a game move — stop it first", "引擎正在计算对局着法，请先停止", "エンジンが対局の手を計算中です — 先に止めてください")
         else -> null
     }
 
@@ -548,7 +547,7 @@ class ReviewRepositoryImpl @Inject constructor(
     // ---- misc ---------------------------------------------------------------
 
     override suspend fun loadGame(content: GameFileContent) {
-        game.newGame(resetClock = true)
+        game.newGame()
         game.replaceLine(content.moves)
         title = content.name
         note(tr("기보 불러오기: ${content.name} (${content.moves.size}수)", "Game loaded: ${content.name} (${content.moves.size} moves)", "已载入棋谱: ${content.name} (${content.moves.size} 手)", "棋譜を読み込みました: ${content.name} (${content.moves.size}手)"))

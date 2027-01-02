@@ -81,7 +81,7 @@ private val ScrubStep = 28.dp
  * **Scrubbing.** A finger drawn along the toolbar steps through the game, one
  * move per [ScrubStep], with a tick per move — the quick way from move 40 back
  * to move 12. It goes through the same undo and redo as the buttons, and stops
- * where they would stop (the start, the end, an engine thinking on its move).
+ * where they would stop (the start, the end).
  * A tap is still a tap: the drag only begins past the touch slop.
  *
  * On a narrow column (a small phone on its side) the whole group scales down
@@ -98,7 +98,7 @@ internal fun MoveToolbar(
     onLast: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val blocked = ui.game.thinking || ui.game.prompt != null
+    val blocked = ui.game.forbiddenTap != null
     val canBack = ui.canUndo
     val canForward = ui.canRedo && !blocked
     val haptics = rememberZenythHaptics()

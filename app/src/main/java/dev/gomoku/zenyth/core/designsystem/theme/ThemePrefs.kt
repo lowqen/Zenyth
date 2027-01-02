@@ -93,6 +93,9 @@ val UiPrefs.effectBlur: UiPrefs.BoolPref get() = bool("effect.blur", false)
  */
 val UiPrefs.hapticsEnabled: UiPrefs.BoolPref get() = bool("haptics.enabled", true)
 
+/** «착수 소리»: a stone is heard when it lands, unless the phone is muted. */
+val UiPrefs.stoneSound: UiPrefs.BoolPref get() = bool("sound.stone", true)
+
 /** See [UiPrefs.proMode]. True outside the activity (previews, tests): show everything. */
 val LocalProMode = androidx.compose.runtime.staticCompositionLocalOf { true }
 

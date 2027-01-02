@@ -10,7 +10,6 @@ import dev.gomoku.zenyth.core.i18n.tr
 import dev.gomoku.zenyth.core.model.AnalysisSnapshot
 import dev.gomoku.zenyth.core.model.AnalyzeParams
 import dev.gomoku.zenyth.core.model.BeforeSearch
-import dev.gomoku.zenyth.core.model.BoardMode
 import dev.gomoku.zenyth.core.model.BoardShift
 import dev.gomoku.zenyth.core.model.BoardSymmetry
 import dev.gomoku.zenyth.core.model.BoardTransform
@@ -250,11 +249,10 @@ class BoardViewModel @Inject constructor(
 
     /**
      * The board had a second half, «대국», with a game of its own (until 0.16.0).
-     * Whoever was playing there comes back to that game here; a game waiting
+     * Whoever was playing there comes back to that game; one that was waiting
      * behind the analysis is offered with «두던 판으로 돌아가기».
      */
     private suspend fun leaveOldGameTab() {
-        if (game.mode.value == BoardMode.GAME) game.setMode(BoardMode.ANALYSIS)
         // One board can wait at a time; the game stays where it is until then.
         if (linkBackup.value != null) return
         val old = game.takeParkedGame() ?: return
@@ -268,7 +266,7 @@ class BoardViewModel @Inject constructor(
         if (analyzing.value) stopAnalysis()
         records.value = emptyList()
         reading.value = null
-        game.newGame(resetClock = true)
+        game.newGame()
     }
 
     // ---- board -------------------------------------------------------------
@@ -290,6 +288,9 @@ class BoardViewModel @Inject constructor(
         }
     }
 
+    /** A move the engine chose has landed; see [GameRepository.enginePlayed]. */
+    val enginePlayed get() = game.enginePlayed
+
     fun onUndo() = inGame { game.undo() }
     fun onRedo() = inGame { game.redo() }
     fun onFirst() = inGame { game.toStart() }
@@ -298,17 +299,13 @@ class BoardViewModel @Inject constructor(
     /** Straight to the position after [ply] stones — the evaluation graph's tap and drag. */
     fun onJumpTo(ply: Int) = inGame { game.jumpTo(ply) }
 
-    /** Discard the board (`clear`), clocks and opening protocol included. */
+    /** Discard the board (`clear`). */
     fun onReset() = onNewBoard()
 
     fun onStartAnalyze() {
         if (analyzing.value) return
         researchBusy()?.let {
             _notice.value = it
-            return
-        }
-        if (game.state.value.thinking) {
-            _notice.value = tr("대국 착수를 계산하는 중입니다", "The engine is working on its game move", "引擎正在计算对局着法", "対局の手を計算しています")
             return
         }
         startAnalysis()
@@ -321,10 +318,6 @@ class BoardViewModel @Inject constructor(
             return
         }
         if (!repository.state.value.isLive) return
-        if (game.state.value.thinking) {
-            _notice.value = tr("대국 착수를 계산하는 중입니다", "The engine is working on its game move", "引擎正在计算对局着法", "対局の手を計算しています")
-            return
-        }
         startAnalysis(defend = true)
     }
 
@@ -339,7 +332,7 @@ class BoardViewModel @Inject constructor(
             val pos = position.value
             if (pos.moves.isEmpty() && playBestPref.value) {
                 stopAnalysis()
-                viewModelScope.launch { game.replaceLine(listOf(Move(pos.size / 2, pos.size / 2))) }
+                viewModelScope.launch { game.playEngineMoves(listOf(Move(pos.size / 2, pos.size / 2))) }
                 return
             }
             stopRequested = true
@@ -355,7 +348,6 @@ class BoardViewModel @Inject constructor(
             }
         }
         if (balancing.value) viewModelScope.launch { runCatching { repository.stop() } }
-        if (game.state.value.thinking) viewModelScope.launch { game.stopThinking() }
     }
 
     /**
@@ -364,7 +356,7 @@ class BoardViewModel @Inject constructor(
      * stays on the card.
      */
     private fun onSearchSettled(moves: List<Move>) {
-        if (!analyzing.value || balancing.value || game.state.value.thinking) return
+        if (!analyzing.value || balancing.value) return
         searchLive = false
         if (omitSettles > 0) {
             omitSettles--
@@ -379,7 +371,7 @@ class BoardViewModel @Inject constructor(
         val instant = read == null || read.pvs.isEmpty()
         if (!stopRequested && instant && legal.isNotEmpty()) {
             stopAnalysis()
-            viewModelScope.launch { game.replaceLine(target.moves + legal.first()) }
+            viewModelScope.launch { game.playEngineMoves(legal.take(1)) }
             return
         }
         val play = stopRequested && playBestPref.value
@@ -390,7 +382,7 @@ class BoardViewModel @Inject constructor(
                 runCatching { database.refresh() }
                 return@launch
             }
-            game.replaceLine(target.moves + legal.first())
+            game.playEngineMoves(legal.take(1))
         }
     }
 
@@ -558,14 +550,14 @@ class BoardViewModel @Inject constructor(
                 _notice.value = tr("균형점을 찾지 못했습니다", "No balancing move was found", "未找到平衡点", "均衡点が見つかりませんでした")
                 return@launch
             }
-            game.replaceLine(target.moves + legal)
+            game.playEngineMoves(legal)
             _notice.value = tr("균형점: ", "Balance: ", "平衡点:", "均衡点: ") + legal.joinToString(" ") { it.label(target.size) }
         }
     }
 
     // ---- game --------------------------------------------------------------
 
-    fun onDismissPrompt() = game.dismissPrompt()
+    fun onDismissForbidden() = game.dismissForbidden()
 
     /**
      * settings.txt line 3. The engine starts over on a new rule, so an analysis

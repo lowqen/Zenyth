@@ -27,6 +27,8 @@ release brings over most of what Zenyth Web had and the app did not.
   official joseki courses are shown in English until they have a Japanese text.
 * **Settings are tiles** with a picture of what each holds, a key that changes the
   theme at once, and a search behind the key at the top right.
+* **Stones are heard.** A short wooden click when you, the engine or a bot plays.
+  It is silent when the phone is. Settings ▸ General turns it off.
 
 ### Design
 

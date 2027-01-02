@@ -83,7 +83,6 @@ internal class BoardUiMapper(private val liveRecords: () -> List<PositionRecord>
             balancing = p.balancing,
             positionString = positionString(BoardKey(pos.moves, pos.size)),
             game = p.game,
-            moveTimeMs = GameLevels.moveTimeOf(config.level, config.timeoutTurnSec),
             sideToMove = pos.sideToMove,
             showForbidden = config.showForbidden,
             isRenju = config.isRenju,
@@ -235,7 +234,7 @@ internal class BoardUiMapper(private val liveRecords: () -> List<PositionRecord>
         val ghosts = pv.filterNot { pos.moves.contains(it) }.take(GHOST_LIMIT)
         val bestMark = shown?.realtimeBest ?: shown?.best?.head
         val overlay = config.showAnalysis && shown != null
-        val dbShown = review == null && config.useDatabase && !panel.game.thinking
+        val dbShown = review == null && config.useDatabase
         val dbLabels = if (dbShown) {
             dbLabelsOf(DbLabelsKey(panel.db.snapshot.cells, config.showBoardText))
         } else {

@@ -35,6 +35,7 @@ import dev.gomoku.zenyth.core.designsystem.component.Hint
 import dev.gomoku.zenyth.core.designsystem.component.ZenythSwitch
 import dev.gomoku.zenyth.core.designsystem.theme.RowTitleStyle
 import dev.gomoku.zenyth.core.designsystem.theme.hapticsEnabled
+import dev.gomoku.zenyth.core.designsystem.theme.stoneSound
 import dev.gomoku.zenyth.core.designsystem.theme.themeFollowsSystem
 import dev.gomoku.zenyth.core.designsystem.theme.wallpaperToneAvailable
 import dev.gomoku.zenyth.core.i18n.AppLocales
@@ -181,7 +182,7 @@ private fun SectionsBuilder.rootSections(ui: SettingsUiState, actions: SettingsA
         TilePair(
             HalfTile(
                 SettingsPage.General.title,
-                tr("언어 · 진동", "Language, vibration", "语言 · 振动", "言語・振動").let { if (language == null || language.tag.isEmpty()) it else language.label },
+                tr("언어 · 소리", "Language, sound", "语言 · 声音", "言語・音").let { if (language == null || language.tag.isEmpty()) it else language.label },
                 { actions.onOpen(SettingsPage.General) },
             ) { LanguageArt() },
             HalfTile(
@@ -263,6 +264,7 @@ private fun appEntries(pro: Boolean): List<AppEntry> = buildList {
     design(1, tr("블러 효과", "Blur", "模糊效果", "ぼかし効果"), "블러 흐림 반투명 blur glass")
     add(AppEntry(SettingsPage.General, tr("언어", "Language", "语言", "言語"), "언어 language 한국어 English 中文"))
     add(AppEntry(SettingsPage.General, tr("진동", "Vibration", "振动", "振動"), "진동 haptic vibration"))
+    add(AppEntry(SettingsPage.General, tr("착수 소리", "Stone sound", "落子声", "着手音"), "소리 효과음 sound 돌"))
     add(AppEntry(SettingsPage.General, tr("앱을 열면 엔진 시작", "Start the engine with the app", "打开应用时启动引擎", "アプリを開いたらエンジンを起動"), "auto start 자동"))
     add(AppEntry(SettingsPage.Engine, tr("스레드 수", "Threads", "线程数", "スレッド数"), "스레드 threads"))
     if (pro) {
@@ -307,9 +309,11 @@ private fun SectionsBuilder.generalSections(prefs: UiPrefs?) {
     if (prefs == null) return
     section("behaviour") {
         val haptics by prefs.hapticsEnabled.state.collectAsStateWithLifecycle()
+        val sound by prefs.stoneSound.state.collectAsStateWithLifecycle()
         val auto by prefs.autoStartEngine.state.collectAsStateWithLifecycle()
         ConnectedGroup(title = tr("동작", "Behaviour", "行为", "動作")) {
             row { SwitchRow(tr("진동", "Vibration", "振动", "振動"), null, haptics) { prefs.hapticsEnabled.set(it) } }
+            row { SwitchRow(tr("착수 소리", "Stone sound", "落子声", "着手音"), null, sound) { prefs.stoneSound.set(it) } }
             row { SwitchRow(tr("앱을 열면 엔진 시작", "Start the engine with the app", "打开应用时启动引擎", "アプリを開いたらエンジンを起動"), null, auto) { prefs.autoStartEngine.set(it) } }
         }
     }

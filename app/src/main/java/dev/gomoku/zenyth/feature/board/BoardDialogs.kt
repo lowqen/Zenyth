@@ -27,7 +27,6 @@ import dev.gomoku.zenyth.core.designsystem.component.ZenythSheet
 import dev.gomoku.zenyth.core.i18n.tr
 import dev.gomoku.zenyth.core.model.DbCellKind
 import dev.gomoku.zenyth.core.model.FontSpec
-import dev.gomoku.zenyth.core.model.GamePrompt
 import dev.gomoku.zenyth.core.model.Move
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalClipboard
@@ -36,36 +35,18 @@ import dev.gomoku.zenyth.core.common.plainTextClip
 import kotlinx.coroutines.launch
 
 /*
- * The board screen's dialogs: the desktop's game prompts, balance, position
+ * The board screen's dialogs: a forbidden point, balance, position
  * string, board text and comment, plus the research badge drawn over the board.
  */
 
-/** What a tap or a script can be told on the analysis board; openings are negotiated on the bots' tab. */
+/** Why Black may not play where the user just tapped. */
 @Composable
-internal fun GamePromptDialog(
-    prompt: GamePrompt,
-    size: Int,
-    onDismiss: () -> Unit,
-) {
-    when (prompt) {
-        is GamePrompt.Forbidden -> InfoDialog(
-            tr("금수", "Forbidden", "禁手", "禁手"),
-            tr("${prompt.cell.label(size)}는 흑의 금수입니다.", "${prompt.cell.label(size)} is forbidden for Black.", "${prompt.cell.label(size)} 是黑棋的禁手。", "${prompt.cell.label(size)} は黒の禁手です。"),
-            onDismiss,
-        )
-        GamePrompt.Timeout -> InfoDialog(tr("시간 초과", "Time out", "超时", "時間切れ"), tr("제한 시간을 모두 사용했습니다.", "The time limit has run out.", "限定时间已用完。", "制限時間を使い切りました。"), onDismiss)
-        is GamePrompt.Info -> InfoDialog(tr("보드", "Board", "棋盘", "盤"), prompt.text, onDismiss)
-        else -> Unit
-    }
-}
-
-@Composable
-private fun InfoDialog(title: String, text: String, onDismiss: () -> Unit) {
+internal fun ForbiddenDialog(cell: Move, size: Int, onDismiss: () -> Unit) {
     AlertDialog(
         modifier = Modifier.dialogIn(),
         onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = { Text(text) },
+        title = { Text(tr("금수", "Forbidden", "禁手", "禁手")) },
+        text = { Text(tr("${cell.label(size)}는 흑의 금수입니다.", "${cell.label(size)} is forbidden for Black.", "${cell.label(size)} 是黑棋的禁手。", "${cell.label(size)} は黒の禁手です。")) },
         confirmButton = { Button(onClick = onDismiss) { Text(tr("확인", "OK", "确定", "OK")) } },
     )
 }

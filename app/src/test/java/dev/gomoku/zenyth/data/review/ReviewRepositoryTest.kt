@@ -4,7 +4,6 @@ import com.google.common.truth.Truth.assertThat
 import dev.gomoku.zenyth.core.model.AnalysisSnapshot
 import dev.gomoku.zenyth.core.model.AnalyzeParams
 import dev.gomoku.zenyth.core.model.AppSettings
-import dev.gomoku.zenyth.core.model.ComputerSide
 import dev.gomoku.zenyth.core.model.ConnectionState
 import dev.gomoku.zenyth.core.model.ConsoleLine
 import dev.gomoku.zenyth.core.model.EngineCapabilities
@@ -28,7 +27,6 @@ import dev.gomoku.zenyth.core.model.QueueStatus
 import dev.gomoku.zenyth.core.model.ReviewBudget
 import dev.gomoku.zenyth.core.model.ReviewCheckpoint
 import dev.gomoku.zenyth.core.model.SettingsFile
-import dev.gomoku.zenyth.core.model.Swap2Choice
 import dev.gomoku.zenyth.core.model.TapResult
 import dev.gomoku.zenyth.domain.engine.CoordMapper
 import dev.gomoku.zenyth.domain.engine.EngineCommand
@@ -118,14 +116,11 @@ class ReviewRepositoryTest {
         override val state: StateFlow<GameState> get() = stateFlow
 
         override suspend fun tap(cell: Move) = TapResult.Ignored
-        override suspend fun engineMove() = TapResult.Ignored
-        override suspend fun stopThinking() = Unit
-        override suspend fun newGame(resetClock: Boolean) {
+        override suspend fun newGame() {
             positionFlow.value = positionFlow.value.copy(moves = emptyList())
             futureFlow.value = emptyList()
         }
 
-        override suspend fun setComputerSide(side: ComputerSide) = Unit
         override suspend fun undo() = Unit
         override suspend fun redo() = Unit
         override suspend fun toStart() = Unit
@@ -139,13 +134,8 @@ class ReviewRepositoryTest {
             futureFlow.value = emptyList()
         }
 
-        override suspend fun answerSwap(yes: Boolean) = Unit
-        override suspend fun answerSwap2(choice: Swap2Choice) = Unit
-        override suspend fun answerFifthCount(count: Int) = Unit
-        override suspend fun offerDraw() = Unit
-        override suspend fun resign() = Unit
         override fun setAnalyzing(on: Boolean) = Unit
-        override fun dismissPrompt() = Unit
+        override fun dismissForbidden() = Unit
     }
 
     private class FakeSettings(initial: AppSettings) : SettingsRepository {
@@ -247,13 +237,6 @@ class ReviewRepositoryTest {
     fun `a disconnected engine refuses the run`() = reviewTest { h ->
         h.game.replaceLine(listOf(h8))
         h.engine.stateFlow.value = ConnectionState.Disconnected
-        assertThat(h.review.start(ReviewBudget())).isInstanceOf(ReviewStart.Refused::class.java)
-    }
-
-    @Test
-    fun `a game search blocks the review, like the desktop`() = reviewTest { h ->
-        h.game.replaceLine(listOf(h8))
-        h.game.stateFlow.value = GameState(thinking = true)
         assertThat(h.review.start(ReviewBudget())).isInstanceOf(ReviewStart.Refused::class.java)
     }
 

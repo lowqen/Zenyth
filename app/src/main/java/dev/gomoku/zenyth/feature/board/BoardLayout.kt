@@ -337,15 +337,11 @@ internal fun BoardPaneTabs(showLog: Boolean, onSelect: (Boolean) -> Unit, modifi
 internal data class TimedRun(val fraction: Float, val perSecond: Float, val run: Any)
 
 /**
- * A timed analysis (the engine's own reported time against the limit) or, in a
- * game with a time control, the engine thinking on its move. The game has no
- * reported time to read, so its wave starts when the move does and runs on the
- * clock — one run per move.
+ * A timed analysis: the engine's own reported time against the limit.
  */
 internal fun BoardUiState.timedRun(): TimedRun? = when {
     analyzing && analysisSec > 0 && !stale ->
         TimedRun((shown?.stats?.timeMs ?: 0L) / (analysisSec * 1000f), 1f / analysisSec, "analysis")
-    game.thinking && moveTimeMs > 0 -> TimedRun(0f, 1000f / moveTimeMs, moveCount)
     else -> null
 }
 

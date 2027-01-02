@@ -87,7 +87,7 @@ class PlayViewModel @Inject constructor(
         viewModelScope.launch {
             if (request.changesRule) {
                 settings.set("rule", FREE_RENJU)
-                game.newGame(resetClock = true)
+                game.newGame()
             }
             game.loadLine(request.moves, request.title)
             val s = settings.settings.value

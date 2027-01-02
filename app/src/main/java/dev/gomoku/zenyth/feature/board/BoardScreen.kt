@@ -35,6 +35,7 @@ import dev.gomoku.zenyth.core.designsystem.component.LocalUiPrefs
 import dev.gomoku.zenyth.feature.connection.ConnectionViewModel
 import dev.gomoku.zenyth.feature.connection.EngineLogPane
 import kotlinx.coroutines.flow.MutableStateFlow
+import dev.gomoku.zenyth.core.designsystem.component.LocalStoneSound
 import dev.gomoku.zenyth.core.designsystem.component.rememberZenythHaptics
 import dev.gomoku.zenyth.core.designsystem.component.renderBoardPng
 import dev.gomoku.zenyth.core.designsystem.component.renderShareCardPng
@@ -168,17 +169,22 @@ fun BoardScreen(
     }
 
     // Haptics at the thresholds (UI overhaul P3): the user's own stone landing,
-    // a tap that did nothing, a game decided. The engine's moves are silent —
-    // the hand did nothing. The view model is not asked: a tap is matched to
+    // a tap that did nothing, a game decided. The engine's moves do not buzz —
+    // the hand did nothing — but every stone that lands is heard. The view model is not asked: a tap is matched to
     // what the state does next (a stone on that point, or a notice) within a
     // second and a half, and forgotten after that.
     val haptics = rememberZenythHaptics()
+    val stoneSound = LocalStoneSound.current
+    LaunchedEffect(stoneSound) { viewModel.enginePlayed.collect { stoneSound.play() } }
     var pendingTap by remember { mutableStateOf<PendingTap?>(null) }
     fun takeTap(): PendingTap? = pendingTap?.takeIf { SystemClock.uptimeMillis() - it.at < 1_500 }.also { pendingTap = null }
     LaunchedEffect(ui.moveCount, ui.render.lastMove) {
         val tap = pendingTap ?: return@LaunchedEffect
         if (ui.moveCount > tap.moves) {
-            if (takeTap()?.cell == ui.render.lastMove) haptics.stonePlaced()
+            if (takeTap()?.cell == ui.render.lastMove) {
+                haptics.stonePlaced()
+                stoneSound.play()
+            }
         }
     }
     var lastResult by remember { mutableStateOf(ui.game.result) }
@@ -341,11 +347,11 @@ fun BoardScreen(
             },
         )
     }
-    ui.game.prompt?.let { prompt ->
-        GamePromptDialog(
-            prompt = prompt,
+    ui.game.forbiddenTap?.let { cell ->
+        ForbiddenDialog(
+            cell = cell,
             size = ui.render.size,
-            onDismiss = viewModel::onDismissPrompt,
+            onDismiss = viewModel::onDismissForbidden,
         )
     }
 }
