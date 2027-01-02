@@ -13,8 +13,8 @@
 - «라이브러리»에서 열고, 합치고, 나눠 보세요. 처음 한 번은 여는 데 잠시 걸릴 수 있어요.
 ## 리뷰가 사라지지 않아요
 - 멈춘 곳부터 이어 하고, 결과는 카드 한 장으로 자랑해 보세요.
-## 설정 자리가 바뀌었어요
-- 오른쪽 위 톱니바퀴를 눌러 보세요.
+## 내 마음대로 꾸며 보세요
+- 오른쪽 위 톱니바퀴 ▸ «디자인»에서 색, 글꼴, 앱 아이콘, 움직임까지 골라 보세요.
 
 [en]
 > You have someone to play now, and analysis is faster.
@@ -26,8 +26,8 @@
 - Open, merge and split them in the Library. The first opening can take a moment.
 ## Reviews that stay
 - Pick up where you stopped, and share the result as a card.
-## Settings have moved
-- Tap the gear at the top right.
+## Make it yours
+- Tap the gear at the top right, then Design: colours, fonts, the app icon and motion.
 
 [zh]
 > 现在有了对手，分析也更快了。
@@ -39,5 +39,5 @@
 - 在“资料库”里打开、合并、拆分。第一次打开可能需要稍等片刻。
 ## 复盘不会丢失
 - 可以从停下的地方继续，还能把结果做成一张卡片分享。
-## 设置换了位置
-- 点一下右上角的齿轮。
+## 换上你喜欢的样子
+- 点右上角的齿轮 ▸ “外观”，颜色、字体、应用图标和动效都能自己选。

@@ -236,7 +236,7 @@ private fun SectionsBuilder.rootSections(ui: SettingsUiState, actions: SettingsA
 }
 
 /** «테마» writes settings.txt line 27 or hands it to the phone (D4). */
-private fun chooseTheme(choice: Int, prefs: UiPrefs?, actions: SettingsActions) {
+internal fun chooseTheme(choice: Int, prefs: UiPrefs?, actions: SettingsActions) {
     prefs?.themeFollowsSystem?.set(choice == 0)
     if (choice != 0) actions.onDark(choice == 2)
 }

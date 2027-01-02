@@ -26,6 +26,17 @@ release brings over most of what Zenyth Web had and the app did not.
 * **Settings are tiles** with a picture of what each holds, a key that changes the
   theme at once, and a search behind the key at the top right.
 
+### Design
+
+* **Your colour.** Nine accents, your own by hue and strength, or the
+  wallpaper's (Android 12+), in four palettes: calm, vivid, colourful, faithful.
+  The board and the colours that carry a value do not change.
+* **Nine app icons**, picked by hand or matched to the colour.
+* **Your font.** The phone's own, or a TTF or OTF file up to 10 MB.
+* **Motion.** Tabs, pages and library covers move smoothly now. What moves, how
+  fast (50 to 200 %) and a higher refresh rate while it does are yours to set.
+* A softer light background, a blurred tab bar, and an iOS-like style (beta).
+
 ### Library
 
 * **A tab for your databases**, with covers, stats and the openings they hold.
