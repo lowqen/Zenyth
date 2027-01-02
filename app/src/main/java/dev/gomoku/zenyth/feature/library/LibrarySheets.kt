@@ -185,14 +185,17 @@ private fun CoverGrid(from: Int, draft: LibraryCover, onPick: (Int) -> Unit) {
                                 corner = 8.dp,
                             )
                             if (on) {
+                                // Top left: the one corner no opening puts a stone in.
                                 Box(
                                     Modifier
-                                        .size(20.dp)
+                                        .align(Alignment.TopStart)
+                                        .padding(2.dp)
+                                        .size(18.dp)
                                         .clip(CircleShape)
                                         .background(MaterialTheme.colorScheme.primary),
                                     contentAlignment = Alignment.Center,
                                 ) {
-                                    Icon(Icons.Filled.Check, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onPrimary)
+                                    Icon(Icons.Filled.Check, null, Modifier.size(12.dp), tint = MaterialTheme.colorScheme.onPrimary)
                                 }
                             }
                         }

@@ -151,7 +151,7 @@ class LibraryScreenshotTest(private val variant: Variant) {
     fun pickMode() = screen("library_select", 411.dp, 900.dp) { LibraryHome(homeUi.copy(picked = listOf("b", "a")), LibraryHomeActions()) }
 
     private val mergeRows = listOf(
-        MergeRow("b", "화월 연구", CoverKey(1), 0, "4,210 국면 · 렌주 15", "renju-15"),
+        MergeRow("b", "화월 연구", CoverKey(3), 0, "4,210 국면 · 렌주 15", "renju-15"),
         MergeRow("a", "연습 DB", CoverKey(4), 0, "렌주 · 12,840 국면", "renju-15"),
         MergeRow("e", "자유룰 메모", CoverKey.E0, 2, "자유 · 310 국면", "freestyle-15"),
     )
@@ -227,12 +227,12 @@ class LibraryScreenshotTest(private val variant: Variant) {
         }
     }
 
-    /** The 26 openings at the size a shelf shows them, with code and name. */
+    /** The indirect openings, the eclipses and the ring at the size a shelf shows them, with code and name. */
     @Test
     fun coversFull() {
         assumeTrue(variant.fontScale == 1f)
         shot("library_covers_full") {
-            CoverKey.ALL.chunked(3).forEach { row ->
+            CoverKey.ALL.drop(13).chunked(3).forEach { row ->
                 androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     row.forEach { k -> dev.gomoku.zenyth.core.designsystem.cover.DbCover(k, Modifier.size(112.dp), seed = k.code, corner = 20.dp) }
                 }
@@ -252,10 +252,10 @@ class LibraryScreenshotTest(private val variant: Variant) {
         now = LibraryCard("a", "연습 DB", CoverKey(4), 0, "12,840 국면 · 렌주 15", attached = true),
         cards = listOf(
             LibraryCard("a", "연습 DB", CoverKey(4), 0, "12,840 국면 · 렌주 15", attached = true),
-            LibraryCard("b", "화월 연구", CoverKey(1), 0, "4,210 국면 · 렌주 15"),
+            LibraryCard("b", "화월 연구", CoverKey(3), 0, "4,210 국면 · 렌주 15"),
             LibraryCard("c", "새 DB", CoverKey.EMPTY, 3, "비어 있음", hasFile = false),
-            LibraryCard("d", "포월 정석", CoverKey(16), 0, "세는 중 42%", working = true),
-            LibraryCard("e", "우월 · 직접 20", CoverKey(10), 0, "1.2만 국면 · 렌주 15"),
+            LibraryCard("d", "포월 정석", CoverKey(19), 0, "세는 중 42%", working = true),
+            LibraryCard("e", "우월 · 직접 20", CoverKey(5), 0, "1.2만 국면 · 렌주 15"),
         ),
         trash = listOf(TrashRow("t", "옛 DB", "2026. 11. 20.")),
     )

@@ -772,8 +772,10 @@ private fun CoverCard(card: LibraryCard, selected: Boolean, picked: Boolean?, on
                     .then(if (ring) Modifier.border(3.dp, scheme.primary, RoundedCornerShape(20.dp)) else Modifier),
                 seed = card.seed,
                 corner = 20.dp,
+                // While picking, the code's corner holds the check: the others can hold a stone.
+                marks = picked == null,
             )
-            if (picked != null) PickMark(picked, Modifier.align(Alignment.TopEnd).padding(8.dp))
+            if (picked != null) PickMark(picked, Modifier.align(Alignment.TopStart).padding(8.dp))
         }
         // As tall with ▶ as without, so the names of a row stand level.
         Row(Modifier.padding(start = 2.dp).heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {

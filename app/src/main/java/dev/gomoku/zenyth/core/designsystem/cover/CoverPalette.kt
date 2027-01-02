@@ -79,9 +79,9 @@ object CoverPalette {
         val dark = base.surface.luminance() < 0.5f
         val black = base.surface.luminance() < 0.001f
         val h = if (Opening26.isDirect(i)) SAGE else LAVENDER
-        val paper = TonalRamp(h, if (dark) 0.012f else 0.014f)
-        val ink = TonalRamp(h, 0.018f)
-        val pale = TonalRamp(h, 0.035f)
+        val paper = TonalRamp(h, if (dark) 0.007f else 0.006f)
+        val ink = TonalRamp(h, 0.012f)
+        val pale = TonalRamp(h, 0.018f)
         val accents = if (dark) {
             base.copy(
                 primary = paper.tone(92), onPrimary = ink.tone(12),

@@ -289,9 +289,9 @@ private fun TourPage.head(): Triple<ImageVector, String, String> = when (this) {
         Icons.Filled.Inventory2,
         tr("라이브러리", "Library", "资料库"),
         tr(
-            "DB 를 커버로 모아 두고, 고른 DB 를 엔진에 붙입니다. 커버의 색은 그 DB 에 가장 많은 주형입니다",
-            "Your DBs as covers; the one you open is the engine's. A cover's colour is the DB's most frequent opening",
-            "数据库以封面陈列，打开的那个交给引擎。封面颜色是该数据库中最多的开局",
+            "DB 를 커버로 모아 두고, 고른 DB 를 엔진에 붙입니다. 커버에는 그 DB 에 가장 많은 주형이 나옵니다",
+            "Your DBs as covers; the one you open is the engine's. A cover shows the DB's most frequent opening",
+            "数据库以封面陈列，打开的那个交给引擎。封面显示该数据库中最多的开局",
         ),
     )
     TourPage.Engine -> Triple(
