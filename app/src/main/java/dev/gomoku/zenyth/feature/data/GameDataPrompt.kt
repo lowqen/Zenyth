@@ -50,6 +50,8 @@ import dev.gomoku.zenyth.core.designsystem.component.LocalSnackbarHostState
 import dev.gomoku.zenyth.core.designsystem.component.QuietSwitch
 import dev.gomoku.zenyth.core.designsystem.component.aboveBar
 import dev.gomoku.zenyth.core.designsystem.component.rememberCalmFling
+import dev.gomoku.zenyth.core.designsystem.theme.RowNoteStyle
+import dev.gomoku.zenyth.core.designsystem.theme.RowTitleStyle
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
