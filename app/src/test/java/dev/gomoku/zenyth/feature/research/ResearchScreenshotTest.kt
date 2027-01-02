@@ -23,6 +23,8 @@ import dev.gomoku.zenyth.core.model.ExplorerNext
 import dev.gomoku.zenyth.core.model.ExplorerPosition
 import dev.gomoku.zenyth.core.model.ExplorerStatus
 import dev.gomoku.zenyth.core.model.Move
+import dev.gomoku.zenyth.core.model.ResultSplit
+import dev.gomoku.zenyth.feature.rankings.OpeningCard
 import dev.gomoku.zenyth.feature.explorer.MoveOrderActions
 import dev.gomoku.zenyth.feature.explorer.MoveOrderPage
 import dev.gomoku.zenyth.feature.explorer.MoveOrderRow
@@ -79,9 +81,9 @@ class ResearchScreenshotTest(private val variant: Variant) {
                 headline = "가능한 수순 12가지",
                 openingLabel = "화월",
                 rows = listOf(Move(7, 7), Move(8, 6), Move(6, 8)).mapIndexed { i, m ->
-                    MoveOrderRow(m.y * 15 + m.x, m, m.label(), isBlack = true, count = 12.0 - i * 4, countText = "${12 - i * 4}", sharePercent = 60 - i * 20, actual = i == 0)
+                    MoveOrderRow(m.y * 15 + m.x, m, m.label(), isBlack = false, count = 12.0 - i * 4, countText = "${12 - i * 4}", sharePercent = 60 - i * 20, actual = i == 0)
                 },
-                canApply = true,
+                prefix = listOf(6 * 15 + 7), canApply = true,
                 canBack = true,
             ),
             MoveOrderActions(),
@@ -111,7 +113,13 @@ class ResearchScreenshotTest(private val variant: Variant) {
 
     @Test
     fun rankings() = shot("research_rankings", 3) {
-        RankingsPage(RankingsUiState(freqLoaded = true, freqGameCount = 151_204, threeTotalGames = 151_204), RankingsActions())
+        RankingsPage(
+            RankingsUiState(
+                freqLoaded = true, freqGameCount = 151_204, threeTotalGames = 151_204,
+                openingCards = listOf("화월" to Move(8, 6), "포월" to Move(8, 8), "운월" to Move(8, 7), "우월" to Move(8, 9)).mapIndexed { i, (name, third) ->
+                    OpeningCard(i, "D${i + 4}", name, name, direct = true, moves = listOf(Move(7, 7), Move(7, 6), third), split = ResultSplit(9_000 - i * 1_500, 4_200 - i * 800, 4_000 - i * 600, 800 - i * 100))
+                },
+            ), RankingsActions())
     }
 
     private fun shot(name: String, tab: Int, content: @Composable () -> Unit) {

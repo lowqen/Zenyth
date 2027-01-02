@@ -167,6 +167,8 @@ private fun Lead(ui: RankingsUiState, actions: RankingsActions) {
             onSelect = actions.onTab,
             fill = true,
         )
+        // The chips carry 48dp of touch room: rows of them need no more between.
+        Column {
         if (ui.tab == RankTab.THREE_MOVE) {
             ChipRow {
                 DirectFilter.entries.forEach { df ->
@@ -188,6 +190,7 @@ private fun Lead(ui: RankingsUiState, actions: RankingsActions) {
             SortChips(ui.sortOptions(RankTab.THREE_MOVE), ui.threeSort, ui.scoringSide, actions.onThreeSort)
         } else {
             SortChips(ui.sortOptions(RankTab.FIVE_MOVE), ui.fiveSort, ui.scoringSide, actions.onFiveSort)
+        }
         }
     }
 }
@@ -391,7 +394,7 @@ private fun SortChips(
     onSort: (RankSort) -> Unit,
 ) {
     if (options.size < 2) return
-    ChipRow(Modifier.padding(vertical = 2.dp)) {
+    ChipRow {
         options.forEach { sort ->
             ZenythFilterChip(
                 selected = current == sort,

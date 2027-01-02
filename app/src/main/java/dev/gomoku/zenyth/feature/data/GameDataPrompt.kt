@@ -184,7 +184,8 @@ internal fun GameDataGuide(
         HeroIcon(Icons.Outlined.QueryStats)
         Spacer(Modifier.height(20.dp))
         Text(
-            tr("실전 대국 데이터를 추가해 주세요", "Add the real-game data", "请添加实战对局数据", "実戦データを追加してください"),
+            if (build is PackBuildState.Running || build is PackBuildState.Done) tr("데이터를 만들고 있어요", "Building the data", "正在生成数据", "データを作っています")
+            else tr("실전 대국 데이터를 추가해 주세요", "Add the real-game data", "请添加实战对局数据", "実戦データを追加してください"),
             style = stepTitleStyle().copy(fontSize = 22.sp, lineHeight = 30.sp),
             textAlign = TextAlign.Center,
         )
@@ -217,7 +218,7 @@ private fun Steps(onPick: () -> Unit, onOpenSite: () -> Unit, failure: String? =
             row(onClick = onOpenSite) {
                 Step(
                     1,
-                    tr("renju.net에서 «XML» 파일 받기", "Download the «XML» file from renju.net", "从 renju.net 下载 «XML» 文件", "renju.net で「XML」ファイルを入手"),
+                    tr("renju.net에서 XML 받기", "Get the XML from renju.net", "从 renju.net 下载 XML", "renju.net で XML を入手"),
                     tr("약 43MB · 눌러서 열기", "About 43 MB · tap to open", "约 43MB · 点按打开", "約43MB・タップで開く"),
                 ) {
                     Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))

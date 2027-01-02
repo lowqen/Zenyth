@@ -77,7 +77,7 @@ internal fun ResearchLead(
     trailing: @Composable RowScope.() -> Unit = {},
     content: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
-    CalmCard(modifier, spacing = 12.dp) {
+    CalmCard(modifier, contentPadding = PaddingValues(16.dp), spacing = 12.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconTile(icon, size = 44.dp)
             Spacer(Modifier.width(14.dp))

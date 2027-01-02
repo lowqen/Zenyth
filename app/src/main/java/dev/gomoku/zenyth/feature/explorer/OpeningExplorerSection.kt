@@ -61,7 +61,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -303,7 +302,7 @@ private fun Lead(ui: OpeningExplorerUiState) {
  */
 @Composable
 private fun StatsCard(pos: ExplorerPosition, total: Int) {
-    CalmCard {
+    CalmCard(contentPadding = PaddingValues(16.dp)) {
         Row {
             val colors = ZenythTheme.colors
             Kpi(tr("대국", "Games", "对局", "対局"), pos.games, null, null, Modifier.weight(1f))
@@ -333,7 +332,7 @@ private fun StatsCard(pos: ExplorerPosition, total: Int) {
  */
 @Composable
 private fun TranspositionCard(rows: List<Transposition>) {
-    CalmCard {
+    CalmCard(contentPadding = PaddingValues(16.dp)) {
         Column(Modifier.fillMaxWidth()) {
             Text(
                 tr("환원 · 같은 돌에 이르는 다른 수순 ${rows.size}가지",
@@ -355,7 +354,6 @@ private fun TranspositionCard(rows: List<Transposition>) {
                     Text(
                         r.line,
                         style = MaterialTheme.typography.labelSmall,
-                        fontFamily = FontFamily.Monospace,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -406,7 +404,6 @@ private fun NextRow(index: Int, count: Int, row: ExplorerNext, scale: Int, paren
                 Text(
                     row.move.label(),
                     style = MaterialTheme.typography.titleSmall,
-                    fontFamily = FontFamily.Monospace,
                     // A minimum, not a width: at 200 % font scale a fixed 52dp
                     // clipped the coordinate it exists to show.
                     modifier = Modifier.widthIn(min = 52.dp),
@@ -424,7 +421,7 @@ private fun NextRow(index: Int, count: Int, row: ExplorerNext, scale: Int, paren
                 }
                 Spacer(Modifier.weight(1f))
                 if (row.games > 0) {
-                    Text(tr("${row.games}판", "${row.games} games", "${row.games} 盘", "${row.games}局"), style = MaterialTheme.typography.bodySmall.tabular())
+                    Text(tr("%,d판", "%,d games", "%,d 盘", "%,d局").format(row.games), style = MaterialTheme.typography.bodySmall.tabular())
                     if (parentGames > 0) {
                         Text(
                             "  %.1f%%".format(100.0 * row.games / parentGames),
@@ -462,7 +459,7 @@ private fun Bar(count: Int, scale: Int, color: Color, modifier: Modifier = Modif
     Box(modifier.padding(end = 4.dp)) {
         val fraction = if (scale > 0) (count.toFloat() / scale).coerceIn(0f, 1f) else 0f
         Box(
-            Modifier.fillMaxWidth(fraction.coerceAtLeast(if (count > 0) 0.18f else 0f))
+            Modifier.fillMaxWidth(fraction.coerceAtLeast(if (count >= 1000) 0.34f else if (count > 0) 0.28f else 0f))
                 .height(18.dp)
                 .background(color, MaterialTheme.shapes.extraSmall),
             contentAlignment = Alignment.Center,
@@ -473,6 +470,8 @@ private fun Bar(count: Int, scale: Int, color: Color, modifier: Modifier = Modif
                     style = MaterialTheme.typography.labelSmall.tabular(),
                     color = ZenythTheme.colors.onResult,
                     textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    softWrap = false,
                 )
             }
         }
@@ -505,7 +504,6 @@ private fun GameRow(
             Text(
                 row.result,
                 style = MaterialTheme.typography.titleSmall,
-                fontFamily = FontFamily.Monospace,
             )
             TextButton(onClick = onLoad) { Text(tr("올리기", "Put it on", "放上", "並べる")) }
         }
@@ -519,7 +517,7 @@ private fun GameRow(
 private fun GameDetail(g: RjGame, rule: String?, opening: String?) {
     fun useful(v: String) = v.isNotBlank() && v != "?" && v.any { it != '-' }
 
-    CalmCard {
+    CalmCard(contentPadding = PaddingValues(16.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(tr("대국 #${g.id}", "Game #${g.id}", "对局 #${g.id}", "対局 #${g.id}"), style = MaterialTheme.typography.titleSmall)
             Text("● ${mark(g.result, 0)} ${g.black}${country(g.blackCountry)}")

@@ -1,5 +1,10 @@
 package dev.gomoku.zenyth.feature.explorer
 
+import dev.gomoku.zenyth.core.designsystem.component.PillBadge
+import androidx.compose.runtime.remember
+import dev.gomoku.zenyth.core.model.Move
+import dev.gomoku.zenyth.core.designsystem.component.GomokuBoard
+import dev.gomoku.zenyth.core.designsystem.component.BoardRender
 import dev.gomoku.zenyth.feature.research.ResearchLead
 import dev.gomoku.zenyth.feature.research.ResearchTitle
 import dev.gomoku.zenyth.feature.research.ResearchEdges
@@ -21,7 +26,6 @@ import dev.gomoku.zenyth.core.designsystem.component.ZenythFilterChip
 import dev.gomoku.zenyth.core.designsystem.component.rememberCalmFling
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -55,8 +59,6 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -69,7 +71,6 @@ import dev.gomoku.zenyth.core.designsystem.theme.ZenythTheme
 import dev.gomoku.zenyth.core.designsystem.theme.tabular
 import dev.gomoku.zenyth.core.i18n.tr
 import dev.gomoku.zenyth.core.model.MoveOrderFormat
-import kotlin.math.roundToInt
 
 /**
  * 수순 탐색기 — the DAG of move orders that end in exactly these stones
@@ -163,7 +164,6 @@ internal fun MoveOrderPage(ui: MoveOrderUiState, actions: MoveOrderActions, modi
                     ui.breadcrumb + (ui.orientation?.let { "  [$it]" } ?: ""),
                     modifier = Modifier.weight(1f).padding(start = 6.dp, end = 8.dp),
                     style = MaterialTheme.typography.bodySmall,
-                    fontFamily = FontFamily.Monospace,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -233,15 +233,18 @@ private fun CandidateRow(
                     .background(if (row.isBlack) skin.blackLow else skin.whiteHigh, CircleShape),
             )
             Column(Modifier.weight(1f).padding(start = 14.dp)) {
-                Text(
-                    row.label + if (row.actual) tr("  ← 실제 대국", "  ← this game", "  ← 实战对局", "  ← 実際の対局") else "",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        row.label,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                    )
+                    if (row.actual) PillBadge(tr("실제 대국", "This game", "实战对局", "実際の対局"), accent = true)
+                }
                 Text(
                     tr("수순 ${row.countText}가지 · ${row.sharePercent}%", "${row.countText} orders · ${row.sharePercent}%", "手顺 ${row.countText} 种 · ${row.sharePercent}%", "手順 ${row.countText}通り · ${row.sharePercent}%"),
                     style = MaterialTheme.typography.labelSmall.tabular(),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             Box(
@@ -265,39 +268,19 @@ private fun CandidateRow(
 @Composable
 private fun MiniBoard(ui: MoveOrderUiState, onTapCell: (Int) -> Unit) {
     val size = ui.boardSize
-    val onSurface = MaterialTheme.colorScheme.onSurface
-    // The explorer's board is the same wood as the real one: two boards on the
-    // same screen in different materials looked like two programs.
     val skin: BoardSkin = ZenythTheme.board
     val plies = MaterialTheme.colorScheme.error
     val selectedRing = MaterialTheme.colorScheme.primary
-    Canvas(
-        Modifier.fillMaxWidth().aspectRatio(1f)
-            .background(skin.wood, MaterialTheme.shapes.medium)
-            .pointerInput(size, ui.rows) {
-                detectTapGestures { offset ->
-                    val g = BoardGeometry(kotlin.math.min(this.size.width, this.size.height).toFloat(), size)
-                    val x = ((offset.x - g.origin) / g.step).roundToInt()
-                    val y = ((offset.y - g.origin) / g.step).roundToInt()
-                    if (x in 0 until size && y in 0 until size) onTapCell(y * size + x)
-                }
-            },
-    ) {
+    val render = remember(ui.prefix, size) {
+        BoardRender(size = size, stones = ui.prefix.map { Move(it % size, it / size) })
+    }
+    // The app's own board with the drilled moves on it, as the openings tab
+    // has; only the stones still to come are drawn over it, on its geometry.
+    Box(Modifier.fillMaxWidth()) {
+    GomokuBoard(render = render, modifier = Modifier.fillMaxWidth(), onTap = { onTapCell(it.y * size + it.x) })
+    Canvas(Modifier.fillMaxWidth().aspectRatio(1f)) {
         val g = BoardGeometry(kotlin.math.min(this.size.width, this.size.height), size)
-        // Widths scale with the grid, like the main board: fixed pixels are what
-        // made every line here a hairline on a tablet.
         val hair = (g.step / 45f).coerceAtLeast(1f)
-        val grid = skin.line
-        for (i in 0 until size) {
-            drawLine(grid, Offset(g.origin, g.cy(i)), Offset(g.cx(size - 1), g.cy(i)), hair)
-            drawLine(grid, Offset(g.cx(i), g.origin), Offset(g.cx(i), g.cy(size - 1)), hair)
-        }
-        if (size == 15) {
-            for ((sy, sx) in listOf(3 to 3, 3 to 11, 7 to 7, 11 to 3, 11 to 11)) {
-                drawCircle(grid, g.step * 0.10f, Offset(g.cx(sx), g.cy(sy)))
-            }
-        }
-
         val candidates = ui.rows.associateBy { it.cell }
         val inPrefix = ui.prefix.toSet()
 
@@ -317,19 +300,6 @@ private fun MiniBoard(ui: MoveOrderUiState, onTapCell: (Int) -> Unit) {
             drawCircle(skin.blackRim, g.radius, Offset(cx, cy), alpha = 0.4f, style = Stroke(hair))
             val text = MoveOrderFormat.plies(ghost.plies)
             if (text.isNotEmpty()) label(text, cx, cy, g.step * 0.30f, plies)
-        }
-
-        // the drilled prefix: solid stones with their move numbers
-        for ((i, cell) in ui.prefix.withIndex()) {
-            val black = i % 2 == 0
-            val cx = g.cx(cell % size)
-            val cy = g.cy(cell / size)
-            drawCircle(if (black) skin.blackLow else skin.whiteHigh, g.radius, Offset(cx, cy))
-            drawCircle(
-                if (black) skin.blackRim else skin.whiteRim,
-                g.radius, Offset(cx, cy), alpha = 0.8f, style = Stroke(hair),
-            )
-            label("${i + 1}", cx, cy, g.step * 0.42f, if (black) skin.whiteHigh else skin.blackLow)
         }
 
         // candidates: translucent next stone + a ring graded by share
@@ -355,9 +325,7 @@ private fun MiniBoard(ui: MoveOrderUiState, onTapCell: (Int) -> Unit) {
                 if (row.isBlack) skin.whiteHigh else skin.blackLow,
             )
         }
-        if (ui.rows.isEmpty() && ui.prefix.isEmpty() && ui.ghosts.isEmpty()) {
-            label("—", g.cx(size / 2), g.cy(size / 2), g.step, onSurface)
-        }
+    }
     }
 }
 
