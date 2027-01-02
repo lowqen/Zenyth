@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -50,17 +51,18 @@ import kotlin.math.sin
 
 private val HeroShape = RoundedCornerShape(30.dp)
 
-/** A closed curve of [lobes] soft bumps: a scalloped seal, or with four of them a clover. */
-internal fun lobed(center: Offset, radius: Float, lobes: Int, depth: Float, turn: Float = 0f): Path = Path().apply {
-    val steps = 144
-    for (i in 0..steps) {
-        val angle = (2 * PI * i / steps).toFloat()
-        val r = radius * (1f - depth + depth * cos(lobes * angle))
-        val x = center.x + r * cos(angle + turn)
-        val y = center.y + r * sin(angle + turn)
-        if (i == 0) moveTo(x, y) else lineTo(x, y)
+/**
+ * A disc edged with [lobes] round bumps: a scalloped seal, or with four of them
+ * a clover. [bump] is their share of the radius; at 1 it is the plain disc.
+ */
+internal fun lobed(center: Offset, radius: Float, lobes: Int, bump: Float, turn: Float = 0f): Path = Path().apply {
+    val r = radius * bump
+    val out = radius - r
+    addOval(Rect(center, out))
+    for (i in 0 until lobes) {
+        val angle = (2 * PI * i / lobes).toFloat() + turn
+        addOval(Rect(center + Offset(out * cos(angle), out * sin(angle)), r))
     }
-    close()
 }
 
 /** The board's screen in the colours just picked, light on the left and dark on the right. */
@@ -75,7 +77,7 @@ internal fun ThemeHero() {
     Canvas(Modifier.fillMaxSize().clip(HeroShape).background(now.primaryContainer).clearAndSetSemantics {}) {
         val shrink = (size.height / 198.dp.toPx()).coerceIn(0.72f, 1f)
         val soft = lerp(now.primaryContainer, now.primary, 0.16f)
-        drawPath(lobed(Offset(size.width * 0.17f, size.height * 0.62f), 74.dp.toPx() * shrink, 10, 0.06f), soft)
+        drawPath(lobed(Offset(size.width * 0.17f, size.height * 0.62f), 74.dp.toPx() * shrink, 10, 0.27f), soft)
         drawCircle(lerp(now.primaryContainer, now.surface, 0.45f), 44.dp.toPx() * shrink, Offset(size.width * 0.87f, size.height * 0.30f))
         val width = 152.dp.toPx()
         val top = 20.dp.toPx()
@@ -86,7 +88,7 @@ internal fun ThemeHero() {
                 drawBothThemes(light, BoardSkin.Light, night, BoardSkin.Dark)
                 // The one key that stands for the accent.
                 val at = Offset(size.width - 25.dp.toPx(), 158.dp.toPx())
-                drawPath(lobed(at, 19.dp.toPx(), 9, 0.07f), night.primary)
+                drawPath(lobed(at, 19.dp.toPx(), 9, 0.29f), night.primary)
                 drawPath(playSign(at, 6.5.dp.toPx()), night.onPrimary)
             }
         }
@@ -122,8 +124,8 @@ private fun DrawScope.drawTrack(track: androidx.compose.ui.graphics.Color, ink: 
     val r = size.height * 0.38f
     val x = size.height / 2 + (size.width - size.height) * at
     // Round at the ends, a clover on the way, turning as it goes.
-    val depth = 0.05f + 0.13f * sin(at * PI.toFloat())
-    drawPath(lobed(Offset(x, size.height / 2), r, 4, depth, turn = at * PI.toFloat()), ink)
+    val bump = 0.94f - 0.40f * sin(at * PI.toFloat())
+    drawPath(lobed(Offset(x, size.height / 2), r, 4, bump, turn = at * PI.toFloat()), ink)
 }
 
 /** Still in a screenshot, with animations removed, and with the springs switched off. */

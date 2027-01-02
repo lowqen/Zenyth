@@ -32,8 +32,8 @@ import androidx.compose.ui.platform.LocalContext
 private fun darkColors(c: ChromeRamps, a: Accent = Accent.Default) = darkColorScheme(
     primary = a.primary.tone(80),
     onPrimary = a.primary.tone(20),
-    primaryContainer = a.primary.tone(30),
-    onPrimaryContainer = a.primary.tone(92),
+    primaryContainer = a.container.tone(30),
+    onPrimaryContainer = a.container.tone(92),
     inversePrimary = a.primary.tone(40),
 
     secondary = a.secondary.tone(80),
@@ -77,8 +77,8 @@ private fun darkColors(c: ChromeRamps, a: Accent = Accent.Default) = darkColorSc
 private fun lightColors(c: ChromeRamps, a: Accent = Accent.Default) = lightColorScheme(
     primary = a.primary.tone(40),
     onPrimary = c.neutral.tone(100),
-    primaryContainer = a.primary.tone(90),
-    onPrimaryContainer = a.primary.tone(20),
+    primaryContainer = a.container.tone(90),
+    onPrimaryContainer = a.container.tone(20),
     inversePrimary = a.primary.tone(80),
 
     secondary = a.secondary.tone(40),

@@ -1,5 +1,6 @@
 package dev.gomoku.zenyth.core.designsystem
 
+import dev.gomoku.zenyth.core.model.AppSettings
 import androidx.compose.ui.Alignment
 import dev.gomoku.zenyth.core.designsystem.component.rememberFrost
 import dev.gomoku.zenyth.core.designsystem.component.frostSource
@@ -454,6 +455,13 @@ class DesignSystemScreenshotTest(private val variant: Variant) {
     @Test
     fun settingsDesignMotion() = shot("settings_design_motion") { DesignPageShot(1) }
 
+    /** The groups below the fold of the two tabs. */
+    @Test
+    fun settingsDesignBelow() {
+        shot("settings_design_colour") { DesignPageShot(0, only = setOf("colour", "icon")) }
+        shot("settings_design_speed") { DesignPageShot(2, only = setOf("motion", "effects")) }
+    }
+
     /** The same page in a green accent on soft paper, and as «쿠퍼티노» with its tab bar. */
     @Test
     fun settingsDesignLooks() {
@@ -466,7 +474,7 @@ class DesignSystemScreenshotTest(private val variant: Variant) {
     }
 
     @Composable
-    private fun DesignPageShot(tab: Int) {
+    private fun DesignPageShot(tab: Int, only: Set<String>? = null) {
         val context = LocalContext.current
         val prefs = remember {
             UiPrefs(context.applicationContext).apply {
@@ -475,11 +483,14 @@ class DesignSystemScreenshotTest(private val variant: Variant) {
             }
         }
         CompositionLocalProvider(LocalUiPrefs provides prefs) {
-            DesignHeader({}, {})
-            Box(Modifier.fillMaxWidth().height(198.dp)) { if (tab == 0) ThemeHero() else MotionHero() }
-            DesignTabs(tab, {})
-            val sections = if (tab == 0) themeSections(SettingsUiState(), SettingsActions(), prefs) else motionSections(prefs) {}
-            sections.forEach { it.content() }
+            if (only == null) {
+                DesignHeader({}, {})
+                Box(Modifier.fillMaxWidth().height(198.dp)) { if (tab == 0) ThemeHero() else MotionHero() }
+                DesignTabs(tab, {})
+            }
+            val state = SettingsUiState(settings = AppSettings(darkMode = variant.dark))
+            val sections = if (tab == 0) themeSections(state, SettingsActions(), prefs) else motionSections(prefs) {}
+            sections.forEach { if (only == null || it.key in only) it.content() }
         }
     }
 

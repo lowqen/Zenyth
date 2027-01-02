@@ -27,6 +27,10 @@ data class Accent(val hue: Float, val chroma: Float, val style: PaletteStyle = P
             PaletteStyle.FAITHFUL -> TonalRamp(hue, chroma.coerceAtMost(0.2f))
         }
 
+    /** The large faces (`primaryContainer`): a strong accent over a whole card glows, so they stay pastel. */
+    internal val container: TonalRamp
+        get() = if (isDefault) primary else TonalRamp(hue, primary.chroma.coerceAtMost(0.062f))
+
     internal val secondary: TonalRamp
         get() = when (style) {
             PaletteStyle.CALM -> TonalRamp(hue, Lilac.chroma * body)
