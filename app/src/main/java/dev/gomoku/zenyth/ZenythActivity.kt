@@ -6,9 +6,6 @@ import android.graphics.Color
 import android.os.Bundle
 import android.view.KeyEvent
 import android.view.MotionEvent
-import androidx.compose.ui.ExperimentalComposeUiApi
-import androidx.compose.ui.platform.compositionContext
-import androidx.compose.ui.platform.createLifecycleAwareWindowRecomposer
 import dev.gomoku.zenyth.core.common.AppIcon
 import dev.gomoku.zenyth.core.common.FastDisplay
 import dev.gomoku.zenyth.core.designsystem.theme.AppFont
@@ -90,15 +87,12 @@ class ZenythActivity : ComponentActivity() {
 
     private val display by lazy { FastDisplay(this) }
 
-    @OptIn(ExperimentalComposeUiApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         AppFont.apply(this, uiPrefs)
         // Every animation in this window runs on one clock, the user's speed included.
-        AppMotionScale.readSystem(this)
-        AppMotionScale.speed = uiPrefs.motionSpeed.value / 100f
-        window.decorView.compositionContext = window.decorView.createLifecycleAwareWindowRecomposer(AppMotionScale, lifecycle)
+        AppMotionScale.install(this, uiPrefs.motionSpeed.value)
         lifecycleScope.launch { appearance.restore() }
         debugLog.start()
         if (savedInstanceState == null) takeLink(intent)

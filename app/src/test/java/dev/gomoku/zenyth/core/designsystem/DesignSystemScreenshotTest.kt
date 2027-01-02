@@ -1,5 +1,8 @@
 package dev.gomoku.zenyth.core.designsystem
 
+import androidx.compose.ui.Alignment
+import dev.gomoku.zenyth.core.designsystem.component.rememberFrost
+import dev.gomoku.zenyth.core.designsystem.component.frostSource
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Box
 import dev.gomoku.zenyth.feature.settings.motionSections
@@ -454,7 +457,7 @@ class DesignSystemScreenshotTest(private val variant: Variant) {
     /** The same page in a green accent on soft paper, and as «쿠퍼티노» with its tab bar. */
     @Test
     fun settingsDesignLooks() {
-        if (variant.tag != null && variant.tag != "dark") return
+        assumeTrue(variant.fontScale == 1f)
         shot("settings_design_green", accent = Accent(150f, 0.10f, PaletteStyle.VIVID), soft = true) { DesignPageShot(0) }
         shot("settings_design_cupertino", accent = Accent(240f, 0.10f), cupertino = true) {
             DesignPageShot(0)
@@ -539,6 +542,18 @@ class DesignSystemScreenshotTest(private val variant: Variant) {
             // A phone on its side: only the selected tab keeps its label.
             ZenythRail(selected = Destination.Research, onSelect = {}, showLabels = false)
             ZenythRail(selected = Destination.Library, onSelect = {})
+        }
+    }
+
+    /** «블러 효과»: what is behind the bar shows through it, out of focus (2027-01-02). */
+    @Test
+    fun frostedBar() = shot("frosted_bar") {
+        val frost = rememberFrost()
+        Box(Modifier.fillMaxWidth().height(160.dp)) {
+            Column(Modifier.frostSource(frost)) {
+                repeat(6) { Text("목록의 글줄 $it · 흑 5수 화월 · 국면 12,480", style = MaterialTheme.typography.titleMedium) }
+            }
+            ZenythBottomBar(Destination.Library, {}, Modifier.align(Alignment.BottomCenter), frost = frost)
         }
     }
 

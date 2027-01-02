@@ -6,7 +6,11 @@ import android.os.PowerManager
 import android.provider.Settings
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.MotionDurationScale
+import androidx.compose.ui.platform.compositionContext
+import androidx.compose.ui.platform.createLifecycleAwareWindowRecomposer
 
 /** «애니메이션»: what the phone moves well, everything, or the user's own pick. */
 enum class MotionMode(val key: String) {
@@ -67,6 +71,15 @@ object AppMotionScale : MotionDurationScale {
     var speed = 1f
 
     override val scaleFactor: Float get() = system / speed.coerceIn(0.25f, 4f)
+
+    /** Before `setContent`: the window's compositions run on this clock, at [percent]. */
+    @OptIn(ExperimentalComposeUiApi::class)
+    fun install(activity: ComponentActivity, percent: Int) {
+        readSystem(activity)
+        speed = percent / 100f
+        val root = activity.window.decorView
+        root.compositionContext = root.createLifecycleAwareWindowRecomposer(this, activity.lifecycle)
+    }
 
     /** The system's own scale, read again whenever the app comes back to the front. */
     fun readSystem(context: Context) {
