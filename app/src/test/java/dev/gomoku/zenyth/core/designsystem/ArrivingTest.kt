@@ -35,6 +35,8 @@ class ArrivingTest {
             page = 1
             name = "second"
         }
+        // The change reaches the composition here; the clock is ours and stands still.
+        compose.waitForIdle()
         // Inside the 130 ms the old pane takes to leave.
         compose.mainClock.advanceTimeBy(80)
         compose.onNodeWithText("0 first").assertExists()
