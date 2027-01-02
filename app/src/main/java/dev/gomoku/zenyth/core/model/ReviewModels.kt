@@ -29,8 +29,6 @@ data class ReviewProgress(
     val index: Int = 0,
     val total: Int = 0,
     val budget: ReviewBudget = ReviewBudget(),
-    /** Queue position when the run came from the queue, else null. */
-    val queue: QueueProgress? = null,
     /**
      * The line under review and its board size: the board finds where the
      * engine is in it, and shows it there (2026-10-31, in place of the badge).
@@ -77,19 +75,6 @@ data class ReviewCheckpoint(
             this.budget.byDepth == budget.byDepth &&
             (if (budget.byDepth) this.budget.depth == budget.depth else this.budget.seconds == budget.seconds)
 }
-
-data class QueueProgress(val index: Int, val total: Int, val name: String)
-
-/** One game waiting in the analysis queue. */
-data class QueueEntry(
-    val uri: String,
-    val name: String,
-    val status: QueueStatus = QueueStatus.PENDING,
-    /** Summary line once the game has been reviewed or has failed. */
-    val result: String = "",
-)
-
-enum class QueueStatus { PENDING, RUNNING, DONE, FAILED }
 
 /**
  * A finished review: the graded line plus everything the report screen and the

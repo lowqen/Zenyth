@@ -1,9 +1,7 @@
 package dev.gomoku.zenyth.domain.repository
 
-import dev.gomoku.zenyth.core.model.GameFileContent
 import dev.gomoku.zenyth.core.model.GameReport
 import dev.gomoku.zenyth.core.model.GradingPreset
-import dev.gomoku.zenyth.core.model.QueueEntry
 import dev.gomoku.zenyth.core.model.ReviewBudget
 import dev.gomoku.zenyth.core.model.ReviewCheckpoint
 import dev.gomoku.zenyth.core.model.ReviewProgress
@@ -16,7 +14,7 @@ sealed interface ReviewStart {
 }
 
 /**
- * Game review and the analysis queue (main.c `game_review` / `analysis_queue`):
+ * Game review (main.c `game_review`):
  * search every position of the line on a fixed budget, grade the moves from
  * what came back, and hand out a report.
  *
@@ -35,11 +33,6 @@ interface ReviewRepository {
     /** The review that was stopped or cut off, if any. [start] goes on from it. */
     val checkpoint: StateFlow<ReviewCheckpoint?>
 
-    /** Reports of every game a queue run has finished, newest last. */
-    val queueReports: StateFlow<List<GameReport>>
-
-    val queue: StateFlow<List<QueueEntry>>
-
     /** Status lines, the desktop's `printf_log` output for these runs. */
     val log: StateFlow<List<String>>
 
@@ -49,23 +42,11 @@ interface ReviewRepository {
      */
     suspend fun start(budget: ReviewBudget): ReviewStart
 
-    /** Review every queued game in turn, unattended. */
-    suspend fun startQueue(budget: ReviewBudget): ReviewStart
-
-    /** Stop the run; a queued run stops the whole queue, as the desktop does. */
+    /** Stop the run; what it has read so far stays in [checkpoint]. */
     suspend fun cancel()
-
-    fun enqueue(entries: List<QueueEntry>)
-    fun removeQueued(uri: String)
-    fun clearQueue()
-
-    /** Put a parsed game file on the board (`load_game_file`). */
-    suspend fun loadGame(content: GameFileContent)
 
     /** Re-grade the current report with another preset (settings_dev line 3). */
     fun setPreset(preset: GradingPreset)
-
-    fun clearReport()
 
     /** Show a saved review. */
     fun selectReport(id: String)
@@ -74,9 +55,4 @@ interface ReviewRepository {
 
     /** Forget the unfinished review, so the next [start] begins at the first move. */
     suspend fun discardCheckpoint()
-}
-
-/** Reads a queued game file; SAF in the app, a map in tests. */
-fun interface GameFileReader {
-    suspend fun read(uri: String): ByteArray?
 }

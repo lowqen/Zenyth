@@ -23,7 +23,6 @@ import dev.gomoku.zenyth.core.model.OpeningName
 import dev.gomoku.zenyth.core.model.OpeningTables
 import dev.gomoku.zenyth.core.model.Position
 import dev.gomoku.zenyth.core.model.PositionRecord
-import dev.gomoku.zenyth.core.model.ProvePhase
 import dev.gomoku.zenyth.core.model.ReviewProgress
 import dev.gomoku.zenyth.core.model.StoneColor
 import dev.gomoku.zenyth.feature.board.BoardViewModel.Panel
@@ -87,7 +86,7 @@ internal class BoardUiMapper(private val liveRecords: () -> List<PositionRecord>
             showForbidden = config.showForbidden,
             isRenju = config.isRenju,
             baseRule = config.engineRule,
-            research = researchRun(pos, p),
+            research = researchRun(p),
             toolbar = toolbar(p.toolbar),
             language = p.language,
             toolbarStyle = config.toolbarStyle,
@@ -117,16 +116,12 @@ internal class BoardUiMapper(private val liveRecords: () -> List<PositionRecord>
         return EvalView(rate * 100, evalCp = cp, mate = mate)
     }
 
-    /** The bar over the tabs while a review or a proof runs; see [ResearchRun]. */
-    private fun researchRun(pos: Position, panel: Panel): ResearchRun? = when {
-        panel.proveProgress.running -> proveRun(pos, panel)
-        panel.reviewProgress.running -> reviewRun(panel.reviewProgress)
-        else -> null
-    }
+    /** The bar over the tabs while a review runs; see [ResearchRun]. */
+    private fun researchRun(panel: Panel): ResearchRun? =
+        panel.reviewProgress.takeIf { it.running }?.let(::reviewRun)
 
     private fun reviewRun(r: ReviewProgress): ResearchRun {
         val positions = r.total + 1
-        val queue = r.queue?.let { tr("큐 ${it.index}/${it.total} · ", "Queue ${it.index}/${it.total} · ", "队列 ${it.index}/${it.total} · ", "キュー ${it.index}/${it.total} · ") }.orEmpty()
         val reading = r.best?.let { best ->
             listOfNotNull(
                 tr("최선 ${best.label(r.size)}", "Best ${best.label(r.size)}", "最佳 ${best.label(r.size)}", "最善 ${best.label(r.size)}"),
@@ -135,8 +130,7 @@ internal class BoardUiMapper(private val liveRecords: () -> List<PositionRecord>
             ).joinToString(" · ")
         } ?: tr("읽는 중", "Reading", "读取中", "読み中")
         return ResearchRun(
-            prove = false,
-            title = queue + tr("게임 리뷰 · 국면 ${r.index}/$positions", "Game review · position ${r.index}/$positions", "对局复盘 · 局面 ${r.index}/$positions", "棋譜レビュー · 局面 ${r.index}/${positions}"),
+            title = tr("게임 리뷰 · 국면 ${r.index}/$positions", "Game review · position ${r.index}/$positions", "对局复盘 · 局面 ${r.index}/$positions", "棋譜レビュー · 局面 ${r.index}/${positions}"),
             detail = reading,
             stones = r.line.take(r.index),
             fraction = r.fraction,
@@ -148,56 +142,17 @@ internal class BoardUiMapper(private val liveRecords: () -> List<PositionRecord>
         )
     }
 
-    private fun proveRun(pos: Position, panel: Panel): ResearchRun {
-        val p = panel.proveProgress
-        val searching = p.phase == ProvePhase.SEARCH
-        val detail = if (searching) {
-            listOfNotNull(
-                if (p.attack) tr("공격", "Attack", "进攻", "攻め") else tr("방어", "Defence", "防守", "防御"),
-                p.candTotal.takeIf { it > 0 }?.let { tr("후보 ${p.candIndex}/$it", "candidate ${p.candIndex}/$it", "候选 ${p.candIndex}/$it", "候補 ${p.candIndex}/${it}") },
-                p.depth.takeIf { it > 0 }?.let { tr("깊이 $it", "depth $it", "深度 $it", "深さ ${it}") },
-                // Bare: this line carries five readings and the bar has one.
-                mateOrRate(p.mate, p.winRatePct, compact = true),
-                if (p.byDepth) {
-                    tr("${p.elapsedSec}초", "${p.elapsedSec}s", "${p.elapsedSec} 秒", "${p.elapsedSec}秒")
-                } else {
-                    tr("${p.elapsedSec}/${p.budget / 1000}초", "${p.elapsedSec}/${p.budget / 1000}s", "${p.elapsedSec}/${p.budget / 1000} 秒", "${p.elapsedSec}/${p.budget / 1000}秒")
-                },
-            ).joinToString(" · ")
-        } else {
-            tr("탐색 ${p.searches}회 · 트리 ${p.nodes}개", "${p.searches} searches · ${p.nodes} nodes", "搜索 ${p.searches} 次 · 树 ${p.nodes} 个节点", "探索 ${p.searches}回 · ツリー ${p.nodes}個")
-        }
-        val line = panel.prove.ghost.entries.sortedBy { it.value }.map { it.key }
-        // The wave is the search under way: its depth against the budget's,
-        // or its time running on towards the budget's seconds.
-        val budget = p.budget.coerceAtLeast(1)
-        return ResearchRun(
-            prove = true,
-            title = tr("국면 증명 · 해결 ${p.resolved} · 미결 ${p.open}", "Proof · ${p.resolved} settled · ${p.open} open", "局面证明 · 已定 ${p.resolved} · 未定 ${p.open}", "局面の証明 · 解決 ${p.resolved} · 未解決 ${p.open}"),
-            detail = detail,
-            stones = pos.moves.take(panel.prove.rootLen.coerceAtMost(pos.moves.size)) + line,
-            fraction = when {
-                !searching -> 0f
-                p.byDepth -> p.depth.toFloat() / budget
-                else -> p.elapsedSec * 1000f / budget
-            }.coerceIn(0f, 1f),
-            perSecond = if (searching && !p.byDepth) 1000f / budget else 0f,
-            wave = p.searches,
-        )
-    }
-
     /** A mate as «M5» («-M5» when the mover is the one mated), else the win rate. */
-    private fun mateOrRate(mate: Int, winRatePct: Int?, compact: Boolean = false): String? = when {
+    private fun mateOrRate(mate: Int, winRatePct: Int?): String? = when {
         mate > 0 -> "M$mate"
         mate < 0 -> "-M${-mate}"
-        compact -> winRatePct?.let { "$it%" }
         else -> winRatePct?.let { tr("승률 $it%", "win $it%", "胜率 $it%", "勝率 ${it}%") }
     }
 
     /**
      * Where a running review is reading, when the board shows its line — the
-     * line itself or the start of it. A queued game, or a board moved off the
-     * line, gets nothing drawn: the bar still says where the review is.
+     * line itself or the start of it. A board moved off the line gets nothing
+     * drawn: the bar still says where the review is.
      */
     private fun reviewFocus(pos: Position, r: ReviewProgress): ReviewFocus? {
         if (!r.running || r.size != pos.size) return null
@@ -263,7 +218,6 @@ internal class BoardUiMapper(private val liveRecords: () -> List<PositionRecord>
             } else {
                 emptyMap()
             },
-            prove = panel.prove.takeIf { it.active },
             review = review,
             blocked = panel.blocked,
             showNumbers = config.showNumber,

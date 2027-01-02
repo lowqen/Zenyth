@@ -19,7 +19,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -151,14 +150,12 @@ internal fun ResearchMiniContent(run: ResearchRun, onOpen: () -> Unit, onStop: (
         color = scheme.surfaceContainerHigh,
     ) {
         Column {
-            key(run.wave) {
-                WavyProgress(
-                    fraction = run.fraction,
-                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 6.dp),
-                    perSecond = run.perSecond,
-                    ceiling = run.ceiling,
-                )
-            }
+            WavyProgress(
+                fraction = run.fraction,
+                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 6.dp),
+                perSecond = run.perSecond,
+                ceiling = run.ceiling,
+            )
             Row(
                 Modifier.padding(start = 10.dp, end = 10.dp, top = 4.dp, bottom = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -190,7 +187,7 @@ internal fun ResearchMiniContent(run: ResearchRun, onOpen: () -> Unit, onStop: (
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             Icons.Filled.Stop,
-                            contentDescription = if (run.prove) tr("증명 중지", "Stop the proof", "停止证明", "証明を中止") else tr("리뷰 중지", "Stop the review", "停止复盘", "レビューを中止"),
+                            contentDescription = tr("리뷰 중지", "Stop the review", "停止复盘", "レビューを中止"),
                         )
                     }
                 }

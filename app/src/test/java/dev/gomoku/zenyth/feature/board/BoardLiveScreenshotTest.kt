@@ -35,8 +35,6 @@ import dev.gomoku.zenyth.core.model.DbCellKind
 import dev.gomoku.zenyth.core.model.Move
 import dev.gomoku.zenyth.core.model.MoveQuality
 import dev.gomoku.zenyth.core.model.OpeningEval
-import dev.gomoku.zenyth.core.model.ProveMark
-import dev.gomoku.zenyth.core.model.ProveOverlay
 import dev.gomoku.zenyth.core.model.TagKind
 import dev.gomoku.zenyth.domain.engine.CoordMapper
 import dev.gomoku.zenyth.domain.engine.ResponseParser
@@ -113,7 +111,6 @@ class BoardLiveScreenshotTest(private val variant: Variant) {
         assumeTrue(variant.fontScale == 1f)
         shot("board_dense") {
             GomokuBoard(render = denseRender, modifier = Modifier.width(396.dp))
-            GomokuBoard(render = proveRender, modifier = Modifier.width(396.dp))
         }
     }
 
@@ -230,25 +227,5 @@ class BoardLiveScreenshotTest(private val variant: Variant) {
         blocked = setOf(Move(0, 14), Move(14, 0)),
         marks = mapOf(Move(1, 8) to BoardMark("A", BoardMarkColors.Good), Move(13, 8) to BoardMark("B", BoardMarkColors.Bad)),
         gradeMarks = mapOf(Move(0, 7) to OpeningEval.ladder.first(), Move(14, 7) to OpeningEval.ladder.last()),
-    )
-
-    private val proveRender = BoardRender(
-        stones = stones,
-        lastMove = stones.last(),
-        showNumbers = false,
-        textScale = 1.3f,
-        tags = mapOf(Move(11, 7) to CellTag("58%", TagKind.RATE, depth = 18, winRatePct = 58)),
-        prove = ProveOverlay(
-            ghost = mapOf(Move(6, 9) to 1, Move(5, 10) to 2),
-            marks = mapOf(
-                Move(12, 3) to ProveMark.WIN,
-                Move(13, 2) to ProveMark.LOSS,
-                Move(12, 12) to ProveMark.OPEN,
-                Move(2, 2) to ProveMark.EXH,
-                Move(2, 12) to ProveMark.LATENT,
-            ),
-            budgets = mapOf(Move(12, 12) to 40),
-            ghostLen = 2,
-        ),
     )
 }

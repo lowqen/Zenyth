@@ -45,7 +45,7 @@ import androidx.compose.material.icons.outlined.PlayCircle
 import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material.icons.outlined.Thermostat
-import androidx.compose.material.icons.outlined.Verified
+import androidx.compose.material.icons.outlined.Leaderboard
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -223,8 +223,8 @@ private fun TourPageBody(page: TourPage) {
                             tr("끝난 판을 되짚으며 평가가 뒤집힌 지점을 짚어 줍니다", "Walks a finished game back and marks where the evaluation turned", "回顾已结束的对局，指出评估翻转的地方", "終わった対局を振り返り、形勢が入れ替わった場所を示します")),
                         Triple(Icons.Outlined.Explore, tr("오프닝 익스플로러", "Opening explorer", "开局浏览器", "開局エクスプローラー"),
                             tr("주형 이름 249개와 흑 5수 유불리를 판 위에 보여 줍니다", "249 opening names and the 5th-move verdicts, on the board", "249 个开局名称与黑第 5 手优劣", "珠型の名称249個と黒5手目の優劣を盤の上に表示します")),
-                        Triple(Icons.Outlined.Verified, tr("국면 증명 · 랭킹", "Prove position · Rankings", "局面证明 · 排行", "局面の証明・ランキング"),
-                            tr("평가가 아니라 증명을 시키고, 26주형을 견줘 봅니다", "Asks for a proof, not an evaluation, and compares the 26 openings", "让引擎证明而不只是评估，并比较 26 种开局", "評価ではなく証明をさせ、26珠型を見比べます")),
+                        Triple(Icons.Outlined.Leaderboard, tr("랭킹", "Rankings", "排行", "ランキング"),
+                            tr("26주형의 성적과 선수 순위를 견줘 봅니다", "Compares the 26 openings and the players", "比较 26 种开局的战绩和棋手排名", "26珠型の成績と選手の順位を見比べます")),
                     )
                     TourPage.Joseki -> Rows(
                         Triple(Icons.Outlined.School, tr("공식 커리큘럼", "Curriculum", "官方课程", "公式カリキュラム"),

@@ -1,6 +1,7 @@
 package dev.gomoku.zenyth.feature.research
 
 import android.app.Application
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,14 +16,18 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
-import dev.gomoku.zenyth.core.designsystem.component.DisclosureCard
 import dev.gomoku.zenyth.core.designsystem.component.LocalWaveFrames
 import dev.gomoku.zenyth.core.designsystem.component.ZenythSegmented
 import dev.gomoku.zenyth.core.designsystem.theme.ZenythTheme
 import dev.gomoku.zenyth.core.model.ExplorerNext
 import dev.gomoku.zenyth.core.model.ExplorerPosition
 import dev.gomoku.zenyth.core.model.ExplorerStatus
+import dev.gomoku.zenyth.core.model.GameReport
+import dev.gomoku.zenyth.core.model.GradingPreset
 import dev.gomoku.zenyth.core.model.Move
+import dev.gomoku.zenyth.core.model.PositionRecord
+import dev.gomoku.zenyth.core.model.ReviewBudget
+import dev.gomoku.zenyth.core.model.ReviewData
 import dev.gomoku.zenyth.core.model.ResultSplit
 import dev.gomoku.zenyth.feature.rankings.OpeningCard
 import dev.gomoku.zenyth.feature.explorer.MoveOrderActions
@@ -36,6 +41,8 @@ import dev.gomoku.zenyth.feature.rankings.RankingsActions
 import dev.gomoku.zenyth.feature.rankings.RankingsPage
 import dev.gomoku.zenyth.feature.rankings.RankingsUiState
 import dev.gomoku.zenyth.feature.review.ReviewActions
+import dev.gomoku.zenyth.feature.review.MoveRow
+import dev.gomoku.zenyth.feature.review.MovesSwitch
 import dev.gomoku.zenyth.feature.review.ReviewPage
 import dev.gomoku.zenyth.feature.review.ReviewUiState
 import org.junit.Test
@@ -69,9 +76,39 @@ class ResearchScreenshotTest(private val variant: Variant) {
 
     @Test
     fun review() = shot("research_review", 0) {
-        ReviewPage(ReviewUiState(lineLength = 42, connected = true), ReviewActions()) {
-            DisclosureCard(id = "prove", title = "국면 증명", summary = "이 국면이 이긴 국면인지 확인") {}
+        ReviewPage(ReviewUiState(lineLength = 42, connected = true), ReviewActions())
+    }
+
+    @Test
+    fun report() = shot("research_report", 0) {
+        val report = reviewed()
+        ReviewPage(ReviewUiState(lineLength = report.moveCount, connected = true, report = report, reports = listOf(report)), ReviewActions())
+    }
+
+    /** Every move, as the switch over the list shows them. */
+    @Test
+    fun reportMoves() = shot("research_report_moves", 0) {
+        val report = reviewed()
+        Column(Modifier.padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(RowGap)) {
+            MovesSwitch(5, report.moveCount, everyMove = true) {}
+            report.moves.forEachIndexed { i, move ->
+                JoinedRow(i, report.moveCount, onClick = {}) { MoveRow(move, 15, told = false) }
+            }
         }
+    }
+
+    /** Twenty moves with something of most grades in them. */
+    private fun reviewed(): GameReport {
+        val moves = listOf(
+            7 to 7, 7 to 6, 8 to 6, 6 to 8, 8 to 8, 9 to 7, 6 to 6, 5 to 5, 8 to 5, 8 to 7,
+            10 to 8, 9 to 9, 7 to 9, 10 to 6, 11 to 7, 5 to 7, 4 to 8, 9 to 5, 11 to 9, 12 to 10,
+        ).map { (x, y) -> Move(x, y) }
+        val rates = listOf(.52, .53, .52, .54, .53, .55, .54, .66, .65, .67, .57, .58, .30, .31, .30, .50, .49, .70, .69, .97, .96)
+        return GameReport.of(
+            title = "h8-h9-i9", data = ReviewData(moves, 15, rates.mapIndexed { i, r -> PositionRecord(r, best = if (i % 3 == 0) moves.getOrNull(i) else Move(3, 10), gap = 0.05) }),
+            budget = ReviewBudget(), preset = GradingPreset.DEFAULT, skipOpening = true, createdAt = 0, ruleName = "Renju", id = "a",
+            engineLog = List(21) { "$it: d18 52.0%" },
+        )
     }
 
     @Test
@@ -133,7 +170,7 @@ class ResearchScreenshotTest(private val variant: Variant) {
                     Surface(Modifier.size(411.dp, 1100.dp), color = MaterialTheme.colorScheme.background) {
                         Column {
                             ZenythSegmented(
-                                options = listOf("리뷰·증명", "수순", "오프닝", "랭킹").mapIndexed { i, t -> i to t },
+                                options = listOf("리뷰", "수순", "오프닝", "랭킹").mapIndexed { i, t -> i to t },
                                 selection = tab,
                                 onSelect = {},
                                 modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),

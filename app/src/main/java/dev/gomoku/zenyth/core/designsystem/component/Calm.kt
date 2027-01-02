@@ -402,7 +402,7 @@ fun ConnectedGroup(
 ) {
     val rows = ConnectedGroupScope().apply(content).rows
     val outer = MaterialTheme.shapes.large.topStart
-    // «쿠퍼티노»: one face with hairlines, as an iOS grouped list.
+    // «Cupertino»: one face with hairlines, as an iOS grouped list.
     val joined = LocalLook.current.cupertino
     val hair = MaterialTheme.colorScheme.outlineVariant
     val inner = androidx.compose.foundation.shape.CornerSize(if (joined) 0.dp else 4.dp)

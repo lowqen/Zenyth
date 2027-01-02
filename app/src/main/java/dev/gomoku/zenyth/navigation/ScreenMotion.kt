@@ -22,7 +22,7 @@ import dev.gomoku.zenyth.core.designsystem.theme.MOTION_QUICK
  *  - **Tab to tab**: only the leaving is here. The new page brings itself in
  *    from the side its tab is on ([Arriving]), once it has been built.
  *  - **A page over another**: it comes from the right, and going back is the
- *    same the other way. «쿠퍼티노» pushes the whole width, as iOS does.
+ *    same the other way. «Cupertino» pushes the whole width, as iOS does.
  *
  * With that movement off, the old crossfade.
  */

@@ -157,7 +157,7 @@ class ZenythActivity : ComponentActivity() {
         super.onStop()
         display.stop()
         // Android may close the activity whose launcher entry goes off: never under a file picker.
-        if (!picking) AppIcon.apply(this, uiPrefs.icon)
+        if (!picking) AppIcon.apply(this, uiPrefs.icon(this))
     }
 
     private var picking = false

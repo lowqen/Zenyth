@@ -80,7 +80,7 @@ class DesignPageTest {
                 }
             }
         }
-        compose.onNodeWithText("쿠퍼티노").performClick()
+        compose.onNodeWithText("Cupertino").performClick()
         assertThat(prefs.styleCupertino.value).isTrue()
         // Down the list: the hero folds on the way and the rows go under the tabs.
         compose.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("선명함"))

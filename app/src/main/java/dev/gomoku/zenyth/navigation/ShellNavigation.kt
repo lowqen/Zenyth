@@ -214,7 +214,7 @@ private fun BarTab(dest: Destination, selected: Boolean, side: Dp, share: State<
     }
 }
 
-/** «쿠퍼티노»: the whole width, a hairline on top, every tab named, the chosen one in the accent. */
+/** «Cupertino»: the whole width, a hairline on top, every tab named, the chosen one in the accent. */
 @Composable
 private fun CupertinoBar(
     selected: Destination?,

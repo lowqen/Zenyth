@@ -537,6 +537,12 @@ object DesktopSettings {
 
     val ALL: List<SettingSpec> get() = tables().let { (main, dev) -> main + dev }
 
+    /**
+     * What the settings page lists. The desktop's position prove is not in the
+     * app, so its lines are only read from the files and written back.
+     */
+    val SHOWN: List<SettingSpec> get() = ALL.filterNot { it.id.startsWith("prove") }
+
     fun spec(id: String): SettingSpec? = ALL.firstOrNull { it.id == id }
 
     fun of(file: SettingsFile): List<SettingSpec> =

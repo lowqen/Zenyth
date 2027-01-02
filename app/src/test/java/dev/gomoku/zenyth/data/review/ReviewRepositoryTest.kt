@@ -11,19 +11,12 @@ import dev.gomoku.zenyth.core.model.EngineBusy
 import dev.gomoku.zenyth.core.model.EngineTarget
 import dev.gomoku.zenyth.core.model.EngineParams
 import dev.gomoku.zenyth.core.model.LinkHealth
-import dev.gomoku.zenyth.core.model.GameFile
 import dev.gomoku.zenyth.core.model.GameState
 import dev.gomoku.zenyth.core.model.Move
 import dev.gomoku.zenyth.core.model.MoveQuality
 import dev.gomoku.zenyth.core.model.Position
-import dev.gomoku.zenyth.core.model.ProveOptions
-import dev.gomoku.zenyth.core.model.ProveOutcome
-import dev.gomoku.zenyth.core.model.ProveOverlay
-import dev.gomoku.zenyth.core.model.ProveProgress
 import dev.gomoku.zenyth.core.model.GameReport
 import dev.gomoku.zenyth.core.model.GradingPreset
-import dev.gomoku.zenyth.core.model.QueueEntry
-import dev.gomoku.zenyth.core.model.QueueStatus
 import dev.gomoku.zenyth.core.model.ReviewBudget
 import dev.gomoku.zenyth.core.model.ReviewCheckpoint
 import dev.gomoku.zenyth.core.model.SettingsFile
@@ -33,10 +26,7 @@ import dev.gomoku.zenyth.domain.engine.EngineCommand
 import dev.gomoku.zenyth.domain.engine.EngineResponse
 import dev.gomoku.zenyth.domain.engine.ResponseParser
 import dev.gomoku.zenyth.domain.repository.EngineRepository
-import dev.gomoku.zenyth.domain.repository.GameFileReader
 import dev.gomoku.zenyth.domain.repository.GameRepository
-import dev.gomoku.zenyth.domain.repository.ProveRepository
-import dev.gomoku.zenyth.domain.repository.ProveStart
 import dev.gomoku.zenyth.domain.repository.ReviewStart
 import dev.gomoku.zenyth.domain.repository.SettingsRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -52,7 +42,6 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
-import javax.inject.Provider
 
 /**
  * The review pipeline against the desktop's loop (main.c:7098 onwards): what it
@@ -103,7 +92,7 @@ class ReviewRepositoryTest {
         }
     }
 
-    /** Just the board: the review only reads the line and replaces it for a queue. */
+    /** Just the board: the review only reads the line. */
     private class FakeGame(size: Int = 15) : GameRepository {
         val positionFlow = MutableStateFlow(Position(size = size))
         val futureFlow = MutableStateFlow<List<Move>>(emptyList())
@@ -152,28 +141,9 @@ class ReviewRepositoryTest {
         override suspend fun import(text: String, file: SettingsFile): Int = 0
     }
 
-    private class FakeFiles(val contents: MutableMap<String, ByteArray> = mutableMapOf()) :
-        GameFileReader {
-        override suspend fun read(uri: String): ByteArray? = contents[uri]
-    }
-
-    /** Only the run flag matters: a review refuses to start while a prove runs. */
-    private class FakeProve : ProveRepository {
-        val progressFlow = MutableStateFlow(ProveProgress())
-        override val progress: StateFlow<ProveProgress> get() = progressFlow
-        override val overlay: StateFlow<ProveOverlay> = MutableStateFlow(ProveOverlay.EMPTY)
-        override val outcome: StateFlow<ProveOutcome?> = MutableStateFlow(null)
-        override val log: StateFlow<List<String>> = MutableStateFlow(emptyList())
-        override suspend fun start(options: ProveOptions) = ProveStart.Started
-        override suspend fun cancel() = Unit
-        override fun clearOutcome() = Unit
-    }
-
     private class Harness(
         val engine: FakeEngine,
         val game: FakeGame,
-        val files: FakeFiles,
-        val prove: FakeProve,
         val review: ReviewRepositoryImpl,
     ) {
         suspend fun receive(line: String) {
@@ -206,13 +176,11 @@ class ReviewRepositoryTest {
     ) = runTest {
         val engine = FakeEngine()
         val game = FakeGame()
-        val files = FakeFiles()
-        val prove = FakeProve()
         val repository = ReviewRepositoryImpl(
-            engine, game, FakeSettings(settings), files, Provider { prove }, EngineBusy(),
+            engine, game, FakeSettings(settings), EngineBusy(),
             StandardTestDispatcher(testScheduler), store,
         )
-        val h = Harness(engine, game, files, prove, repository)
+        val h = Harness(engine, game, repository)
         try {
             runCurrent()
             body(h)
@@ -238,15 +206,6 @@ class ReviewRepositoryTest {
         h.game.replaceLine(listOf(h8))
         h.engine.stateFlow.value = ConnectionState.Disconnected
         assertThat(h.review.start(ReviewBudget())).isInstanceOf(ReviewStart.Refused::class.java)
-    }
-
-    /** main.c:7195 — the two pipelines would fight over the same engine. */
-    @Test
-    fun `a running prove blocks the review`() = reviewTest { h ->
-        h.game.replaceLine(listOf(h8))
-        h.prove.progressFlow.value = ProveProgress(running = true)
-        val refusal = h.review.start(ReviewBudget()) as ReviewStart.Refused
-        assertThat(refusal.reason).contains("증명")
     }
 
     // ---- the loop -----------------------------------------------------------
@@ -516,39 +475,6 @@ class ReviewRepositoryTest {
         h.review.start(ReviewBudget(seconds = 1))
         runCurrent()
         assertThat(h.review.progress.value.index).isEqualTo(0)
-    }
-
-    // ---- queue --------------------------------------------------------------
-
-    @Test
-    fun `the queue reviews each readable game and skips the rest`() = reviewTest { h ->
-        h.files.contents["good"] = GameFile.writePsq(listOf(h8, i9), 15)
-        h.files.contents["broken"] = "not a game".toByteArray()
-        h.review.enqueue(
-            listOf(
-                QueueEntry(uri = "broken", name = "broken.psq"),
-                QueueEntry(uri = "good", name = "good.psq"),
-            ),
-        )
-        assertThat(h.review.startQueue(ReviewBudget(seconds = 1))).isEqualTo(ReviewStart.Started)
-        runCurrent()
-
-        // The unreadable file is marked and the second game is on the board.
-        assertThat(h.review.queue.value[0].status).isEqualTo(QueueStatus.FAILED)
-        assertThat(h.game.positionFlow.value.moves).containsExactly(h8, i9).inOrder()
-
-        repeat(3) {
-            h.answer("7,7", winRate = 0.5)
-            runCurrent()
-        }
-        assertThat(h.review.queue.value[1].status).isEqualTo(QueueStatus.DONE)
-        assertThat(h.review.queueReports.value).hasSize(1)
-        assertThat(h.review.progress.value.running).isFalse()
-    }
-
-    @Test
-    fun `an empty queue is refused`() = reviewTest { h ->
-        assertThat(h.review.startQueue(ReviewBudget())).isInstanceOf(ReviewStart.Refused::class.java)
     }
 
     // ---- grading ------------------------------------------------------------

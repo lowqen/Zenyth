@@ -85,7 +85,7 @@ data class ZenythTokens(
             minTouchTarget = 48.dp,
         )
 
-        /** «쿠퍼티노»: tighter corners, as an iOS grouped list has them. */
+        /** «Cupertino»: tighter corners, as an iOS grouped list has them. */
         val Cupertino = Standard.copy(radiusInset = 10.dp, radiusCard = 12.dp, radiusSheet = 14.dp)
     }
 }

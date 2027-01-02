@@ -5,7 +5,6 @@ import android.net.Uri
 import dev.gomoku.zenyth.core.common.IoDispatcher
 import dev.gomoku.zenyth.core.common.ReadLimits
 import dev.gomoku.zenyth.core.common.readAtMost
-import dev.gomoku.zenyth.domain.repository.GameFileReader
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.gomoku.zenyth.core.i18n.tr
 import kotlinx.coroutines.CoroutineDispatcher
@@ -27,10 +26,10 @@ import javax.inject.Singleton
 class GameFileIo @Inject constructor(
     @ApplicationContext private val context: Context,
     @IoDispatcher private val io: CoroutineDispatcher,
-) : GameFileReader {
+) {
 
     /** Null when the document cannot be read — or is too large to be a game or joseki file. */
-    override suspend fun read(uri: String): ByteArray? = withContext(io) {
+    suspend fun read(uri: String): ByteArray? = withContext(io) {
         runCatching {
             context.contentResolver.openInputStream(Uri.parse(uri))!!.use { it.readAtMost(ReadLimits.DOCUMENT) }
         }.getOrNull()
@@ -41,7 +40,7 @@ class GameFileIo @Inject constructor(
             ?: error(tr("파일을 열 수 없습니다", "Could not open the file", "无法打开文件", "ファイルを開けません"))
     }
 
-    /** The display name of a picked document, for report titles and the queue. */
+    /** The display name of a picked document, for titles. */
     suspend fun displayName(uri: Uri): String = withContext(io) {
         runCatching {
             context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->

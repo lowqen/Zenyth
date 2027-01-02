@@ -35,9 +35,6 @@ enum class GameFileFormat(val extension: String, private val ko: String, private
     }
 }
 
-/** A loaded game: the line itself plus the name reports are titled with. */
-data class GameFileContent(val moves: List<Move>, val name: String)
-
 object GameFile {
 
     /** `.pos` packs a 15x15 board into one byte per move, whatever the setting. */

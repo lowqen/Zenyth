@@ -15,7 +15,6 @@ import dev.gomoku.zenyth.core.model.Opening26
 import dev.gomoku.zenyth.core.model.Position
 import dev.gomoku.zenyth.domain.repository.ExplorerRepository
 import dev.gomoku.zenyth.domain.repository.GameRepository
-import dev.gomoku.zenyth.domain.repository.ProveRepository
 import dev.gomoku.zenyth.domain.repository.ReviewRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -87,7 +86,6 @@ data class MoveOrderUiState(
 class MoveOrderViewModel @Inject constructor(
     private val game: GameRepository,
     private val review: ReviewRepository,
-    private val prove: ProveRepository,
     @Suppress("unused") private val explorer: ExplorerRepository,
 ) : ViewModel() {
 
@@ -351,11 +349,9 @@ class MoveOrderViewModel @Inject constructor(
         _ui.update { it.copy(notice = null) }
     }
 
-    /** Board writes are refused while a research run owns the engine
-     *  (main.c:6225 — `reviewactive || proveactive || queueactive`). */
+    /** Board writes are refused while a review owns the engine (main.c:6225). */
     private fun busy(): String? = when {
         review.progress.value.running -> tr("게임 리뷰가 진행 중입니다 — 먼저 중지하세요", "A game review is running — stop it first", "正在进行对局复盘，请先停止", "棋譜レビューの実行中です — 先に止めてください")
-        prove.progress.value.running -> tr("국면 증명이 진행 중입니다 — 먼저 중지하세요", "A proof is running — stop it first", "正在进行局面证明，请先停止", "局面の証明を実行中です — 先に止めてください")
         else -> null
     }
 }

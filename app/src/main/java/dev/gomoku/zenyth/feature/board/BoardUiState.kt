@@ -122,24 +122,18 @@ object GameLevels {
 }
 
 /**
- * A game review or a proof at work, for the bar over the tabs (2026-10-31) —
- * the mini analysis bar's twin: the job in one line, the engine's reading in
- * a second, the position in small, and a wave for how far it has got.
- *
- * It replaced a coloured badge painted on the board (the desktop's counters,
- * `prove_badge_lines`). The board now shows the job itself — a proof's line,
- * a review's place in the game — and the counting moved here.
+ * A game review at work, for the bar over the tabs (2026-10-31) — the mini
+ * analysis bar's twin: the job in one line, the engine's reading in a second,
+ * the position in small, and a wave for how far it has got. The board shows the
+ * review's place in the game; the counting is here.
  */
 data class ResearchRun(
-    val prove: Boolean,
     val title: String,
     val detail: String,
-    /** The position in small: a review's current one, a proof's root and its line. */
+    /** The position in small: the one being read. */
     val stones: List<dev.gomoku.zenyth.core.model.Move>,
     val fraction: Float,
     /** Wave speed for a time budget (fraction per second); 0 eases to [fraction]. */
     val perSecond: Float = 0f,
     val ceiling: Float = 1f,
-    /** A new value starts a new wave: each search of a proof is a run of its own. */
-    val wave: Any = Unit,
 )

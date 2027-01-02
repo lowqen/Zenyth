@@ -15,7 +15,7 @@ Description: |-
     Zenyth (formerly RapfiDroid) is a gomoku and renju board with the Rapfi
     engine running on the device itself: no server, no account, works offline.
 
-    * Analysis: the principal variations, the evaluation bar and graph, renju forbidden points, balance search and proofs, by an engine and neural network weights that are bundled (arm64 only).
+    * Analysis: the principal variations, the evaluation bar and graph, renju forbidden points and balance search, by an engine and neural network weights that are bundled (arm64 only).
     * Bots: 36 characters and 25 engine levels to play, with hints, blindfold, the Taraguchi-10 opening and an estimate of your own Renju rating.
     * Game review: a graded report of every move, kept and resumable, and a share card.
     * Library: position databases the engine builds on your phone; open, merge and split them, or use the .db files of a folder.

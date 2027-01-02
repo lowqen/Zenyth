@@ -26,10 +26,8 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.AutoAwesomeMotion
 import androidx.compose.material.icons.outlined.BlurOn
 import androidx.compose.material.icons.outlined.Bolt
-import androidx.compose.material.icons.outlined.BrightnessAuto
 import androidx.compose.material.icons.outlined.ColorLens
 import androidx.compose.material.icons.outlined.Contrast
-import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.FontDownload
 import androidx.compose.material.icons.outlined.FormatSize
 import androidx.compose.material.icons.outlined.Image
@@ -86,6 +84,7 @@ import dev.gomoku.zenyth.core.designsystem.theme.PaletteStyle
 import dev.gomoku.zenyth.core.designsystem.theme.RowNoteStyle
 import dev.gomoku.zenyth.core.designsystem.theme.RowTitleStyle
 import dev.gomoku.zenyth.core.designsystem.theme.accentDynamic
+import dev.gomoku.zenyth.core.designsystem.theme.chosenAccent
 import dev.gomoku.zenyth.core.designsystem.theme.accentOwn
 import dev.gomoku.zenyth.core.designsystem.theme.accentSeed
 import dev.gomoku.zenyth.core.designsystem.theme.accentStyle
@@ -123,16 +122,12 @@ private fun DesignRow(
     icon: ImageVector,
     title: String,
     note: String? = null,
-    badge: String? = null,
     end: @Composable () -> Unit = {},
 ) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(title, modifier = Modifier.weight(1f, fill = false), style = RowTitleStyle)
-                badge?.let { PillBadge(it) }
-            }
+            Text(title, style = RowTitleStyle)
             note?.let { Text(it, style = RowNoteStyle, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
         end()
@@ -183,10 +178,10 @@ private fun StyleGroup(prefs: UiPrefs) {
     val cupertino by prefs.styleCupertino.state.collectAsStateWithLifecycle()
     ConnectedGroup(title = tr("앱 스타일", "App style", "应用风格", "アプリのスタイル")) {
         row(onClick = { prefs.styleCupertino.set(false) }, selected = !cupertino) {
-            DesignRow(Icons.Outlined.Palette, tr("머티리얼", "Material", "Material", "マテリアル")) { CheckMark(!cupertino) }
+            DesignRow(Icons.Outlined.Palette, "Material") { CheckMark(!cupertino) }
         }
         row(onClick = { prefs.styleCupertino.set(true) }, selected = cupertino) {
-            DesignRow(Icons.Outlined.PhoneIphone, tr("쿠퍼티노", "Cupertino", "Cupertino", "クパティーノ"), badge = tr("베타", "Beta", "测试", "ベータ")) { CheckMark(cupertino) }
+            DesignRow(Icons.Outlined.PhoneIphone, "Cupertino") { CheckMark(cupertino) }
         }
     }
 }
@@ -232,6 +227,8 @@ private fun ColourGroup(prefs: UiPrefs) {
     val ownCodes by prefs.accentOwn.state.collectAsStateWithLifecycle()
     val style = PaletteStyle.of(styleKey)
     val chosen = Accent.parse(seed) ?: Accent.Default
+    // What the app wears now: the palettes are shown in it, wallpaper or not.
+    val shown = chosenAccent(prefs) ?: Accent.Default
     val own = Accent.parseList(ownCodes)
     // null: shut · a fresh colour · one of the user's own, to change or delete
     var editing by remember { mutableStateOf<Accent?>(null) }
@@ -274,7 +271,7 @@ private fun ColourGroup(prefs: UiPrefs) {
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        Swatch(chosen.copy(style = each), on)
+                        Swatch(shown.copy(style = each), on)
                         Text(
                             each.label,
                             style = MaterialTheme.typography.labelMedium,
@@ -427,8 +424,8 @@ internal val AppIcon.label: String
 private fun IconGroup(prefs: UiPrefs) {
     val matches by prefs.iconMatches.state.collectAsStateWithLifecycle()
     val key by prefs.iconKey.state.collectAsStateWithLifecycle()
-    val seed by prefs.accentSeed.state.collectAsStateWithLifecycle()
-    val shown = if (matches) AppIcon.near(Accent.parse(seed) ?: Accent.Default) else AppIcon.of(key)
+    val accent = chosenAccent(prefs) ?: Accent.Default
+    val shown = if (matches) AppIcon.near(accent) else AppIcon.of(key)
     ConnectedGroup(title = tr("앱 아이콘", "App icon", "应用图标", "アプリのアイコン")) {
         row {
             DesignSwitch(

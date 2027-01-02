@@ -7,12 +7,8 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.gomoku.zenyth.core.i18n.tr
-import dev.gomoku.zenyth.core.model.GameFile
-import dev.gomoku.zenyth.core.model.GameFileContent
-import dev.gomoku.zenyth.core.model.GameFileFormat
 import dev.gomoku.zenyth.core.model.GameReport
 import dev.gomoku.zenyth.core.model.GradingPreset
-import dev.gomoku.zenyth.core.model.QueueEntry
 import dev.gomoku.zenyth.core.model.Move
 import dev.gomoku.zenyth.core.model.ReviewBudget
 import dev.gomoku.zenyth.core.model.ReviewCheckpoint
@@ -50,9 +46,7 @@ class ReviewViewModel @Inject constructor(
     private val confirmJump = MutableStateFlow<Int?>(null)
 
     private data class Panel(
-        val queue: List<QueueEntry>,
         val log: List<String>,
-        val queueReports: List<GameReport>,
         val budget: ReviewBudget,
         val notice: String?,
     )
@@ -61,11 +55,7 @@ class ReviewViewModel @Inject constructor(
 
     private data class Board(val line: List<Move>, val size: Int, val live: Boolean)
 
-    private val panel = combine(
-        review.queue, review.log, review.queueReports, budget, notice,
-    ) { queue, log, reports, budget, notice ->
-        Panel(queue, log, reports, budget, notice)
-    }
+    private val panel = combine(review.log, budget, notice) { log, budget, notice -> Panel(log, budget, notice) }
 
     private val board = combine(game.position, game.future, engine.state) { position, future, state ->
         Board(position.moves + future, position.size, state.isLive)
@@ -83,8 +73,6 @@ class ReviewViewModel @Inject constructor(
             progress = progress,
             budget = panel.budget,
             report = report,
-            queueReports = panel.queueReports,
-            queue = panel.queue,
             log = panel.log,
             preset = GradingPreset.of(settings.mqPreset),
             skipOpening = settings.skipOpening,
@@ -102,7 +90,7 @@ class ReviewViewModel @Inject constructor(
 
     init {
         // The review budget is session state in the desktop too (`reviewseconds`
-        // lives in memory and in queue_state.txt), but the unit and the depth
+        // lives in memory), but the unit and the depth
         // are settings_dev lines 14/15, so they seed it.
         viewModelScope.launch {
             val settings = settingsRepository.settings.value
@@ -130,8 +118,6 @@ class ReviewViewModel @Inject constructor(
         review.discardCheckpoint()
         review.start(budget.value)
     }
-
-    fun onStartQueue() = launchStart { review.startQueue(budget.value) }
 
     fun onCancel() {
         viewModelScope.launch { review.cancel() }
@@ -209,67 +195,6 @@ class ReviewViewModel @Inject constructor(
         }
     }
 
-    // ---- files -------------------------------------------------------------
-
-    fun onLoadGame(uri: Uri) {
-        viewModelScope.launch {
-            val name = fileIo.displayName(uri)
-            val format = GameFileFormat.of(name)
-            if (format == null) {
-                notice.value = tr("지원하지 않는 형식입니다 (.psq / .sav / .pos)", "Unsupported format (.psq / .sav / .pos)", "不支持的格式 (.psq / .sav / .pos)", "対応していない形式です (.psq / .sav / .pos)")
-                return@launch
-            }
-            val bytes = fileIo.read(uri.toString())
-            val moves = bytes?.let {
-                GameFile.parse(it, format, settingsRepository.settings.value.boardSize)
-            }
-            if (moves.isNullOrEmpty()) {
-                notice.value = tr("기보를 읽을 수 없습니다", "The game file could not be read", "无法读取棋谱", "棋譜を読み取れません")
-                return@launch
-            }
-            review.loadGame(GameFileContent(moves, GameFile.baseName(name)))
-            notice.value = tr("${moves.size}수를 불러왔습니다", "Loaded ${moves.size} moves", "已载入 ${moves.size} 手", "${moves.size}手を読み込みました")
-        }
-    }
-
-    fun onEnqueue(uris: List<Uri>) {
-        viewModelScope.launch {
-            val entries = uris.map { uri ->
-                QueueEntry(uri = uri.toString(), name = fileIo.displayName(uri))
-            }.filter { GameFileFormat.of(it.name) != null }
-            if (entries.isEmpty()) {
-                notice.value = tr("큐에 넣을 수 있는 기보가 없습니다", "No game file could be queued", "没有可加入队列的棋谱", "キューに入れられる棋譜がありません")
-                return@launch
-            }
-            review.enqueue(entries)
-            notice.value = tr("${entries.size}개를 큐에 넣었습니다", "Queued ${entries.size}", "已加入队列 ${entries.size} 个", "${entries.size}個をキューに入れました")
-        }
-    }
-
-    /** `queue_add_current`: park the board's line in the queue as a .psq. */
-    fun onEnqueueCurrent() {
-        viewModelScope.launch {
-            val moves = game.position.value.moves + game.future.value
-            if (moves.isEmpty()) {
-                notice.value = tr("보드에 수가 없습니다", "The board is empty", "棋盘上没有棋子", "盤に手がありません")
-                return@launch
-            }
-            val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
-            val name = "g_$stamp.psq"
-            val path = fileIo.writeLocal(
-                QUEUE_GAMES,
-                name,
-                String(GameFile.writePsq(moves, game.position.value.size)),
-            )
-            review.enqueue(listOf(QueueEntry(uri = Uri.fromFile(java.io.File(path)).toString(), name = name)))
-            notice.value = tr("현재 대국을 큐에 넣었습니다 ($name)", "This game is queued ($name)", "已将当前对局加入队列 ($name)", "今の対局をキューに入れました (${name})")
-        }
-    }
-
-    fun onRemoveQueued(uri: String) = review.removeQueued(uri)
-
-    fun onClearQueue() = review.clearQueue()
-
     // ---- exports -----------------------------------------------------------
 
     fun onExport(uri: Uri, format: ExportFormat) {
@@ -325,16 +250,10 @@ class ReviewViewModel @Inject constructor(
         notice.value = null
     }
 
-    /** Snackbar for a section that shares this screen (the prove card). */
-    fun onExternalNotice(text: String) {
-        notice.value = text
-    }
-
     private var cachedShell: ReportShell? = null
 
     private companion object {
         const val REPORTS = "reports"
-        const val QUEUE_GAMES = "queue_games"
     }
 }
 

@@ -129,11 +129,11 @@
           <source media="(prefers-color-scheme: dark)" srcset="docs/readme/features/review-dark.svg">
           <img src="docs/readme/features/review-light.svg" width="56" height="56" alt="">
         </picture>
-        <br><b>리뷰와 증명</b>
+        <br><b>리뷰</b>
       </p>
       <p>
         끝난 판을 한 수씩 되짚으며 평가가 실제로 뒤집힌 지점을 엔진이 짚어 줍니다.
-        평가만이 아니라 국면 증명도 시킬 수 있고, 깊이 예산은 직접 정합니다.
+        눈여겨볼 수만 모아 보여 주고, 한 수에 쓸 깊이나 시간은 직접 정합니다.
       </p>
     </td>
     <td width="50%" valign="top">

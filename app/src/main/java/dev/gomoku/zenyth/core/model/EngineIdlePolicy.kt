@@ -29,7 +29,7 @@ object EngineIdlePolicy {
     /**
      * How long to let an analysis run before stopping it, or null when it is left
      * alone: the app is in sight, nothing is analysing, or the limit is off. Game
-     * moves, reviews and proofs are not analyses and are never cut short here.
+     * moves, reviews are not analyses and are never cut short here.
      */
     fun backgroundStopAfterMs(foreground: Boolean, analysing: Boolean, limitMin: Int): Long? =
         if (foreground || !analysing || limitMin <= 0) null else limitMin * 60_000L

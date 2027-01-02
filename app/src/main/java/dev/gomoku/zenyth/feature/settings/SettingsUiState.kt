@@ -59,7 +59,7 @@ data class SettingsUiState(
     /**
      * The specs to show, always in file order so line numbers read top-down.
      *
-     * `by lazy`, not `get()`: this walks all 67 specs and does up to four
+     * `by lazy`, not `get()`: this walks every spec and does up to four
      * case-insensitive `contains` on each, and the screen reads it twice per
      * composition — once for the count in the subtitle, once for the list
      * itself. As a getter that was the whole filter run twice on every
@@ -69,7 +69,7 @@ data class SettingsUiState(
      */
     val visible: List<SettingSpec> by lazy {
         val q = query.trim()
-        DesktopSettings.ALL.filter { spec ->
+        DesktopSettings.SHOWN.filter { spec ->
             // A search looks through everything: hiding a setting the user
             // is explicitly asking for by name would be worse than a long list.
             // Zenyth Web: the desktop entries are the advanced layer; the common
@@ -86,12 +86,12 @@ data class SettingsUiState(
         }
     }
 
-    val total: Int get() = DesktopSettings.ALL.size
+    val total: Int get() = DesktopSettings.SHOWN.size
 
     /** How many entries the advanced switch would add right now. */
     val hidden: Int
         get() = if (advanced || query.isNotBlank()) 0 else
-            DesktopSettings.ALL.count { category == null || it.category == category }
+            DesktopSettings.SHOWN.count { category == null || it.category == category }
 
     /**
      * What the on-device engine uses **instead of** this desktop value, or null

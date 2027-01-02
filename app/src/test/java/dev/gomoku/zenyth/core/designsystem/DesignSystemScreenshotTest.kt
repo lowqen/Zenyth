@@ -293,28 +293,16 @@ class DesignSystemScreenshotTest(private val variant: Variant) {
     )
 
     /**
-     * A review and a proof at work (2026-10-31): the bar over the tabs that
+     * A review at work (2026-10-31): the bar over the tabs that
      * took over from the badge on the board.
      */
     @Test
     fun researchBar() = shot("research_bar") {
         ResearchMiniContent(
             ResearchRun(
-                prove = false,
                 title = "게임 리뷰 · 국면 12/41",
                 detail = "최선 J10 · 승률 62% · 깊이 18",
                 stones = stones.take(4),
-                fraction = 0.3f,
-            ),
-            onOpen = {},
-            onStop = {},
-        )
-        ResearchMiniContent(
-            ResearchRun(
-                prove = true,
-                title = "국면 증명 · 해결 3 · 미결 5",
-                detail = "공격 · 후보 2/4 · 깊이 14 · 71% · 12/40초",
-                stones = stones,
                 fraction = 0.3f,
             ),
             onOpen = {},
@@ -335,7 +323,7 @@ class DesignSystemScreenshotTest(private val variant: Variant) {
                 render = BoardRender(
                     stones = stones,
                     review = ReviewFocus(reached = 4, focus = stones[3], best = Move(9, 7)),
-                    provePulse = true,
+                    reviewPulse = true,
                 ),
                 modifier = Modifier.width(396.dp),
             )
@@ -611,7 +599,7 @@ class DesignSystemScreenshotTest(private val variant: Variant) {
             ZenythCollapsingTopBar("설정", TopAppBarDefaults.exitUntilCollapsedScrollBehavior())
         }
         ZenythSegmented(
-            options = listOf(0 to "리뷰·증명", 1 to "오프닝", 2 to "수순", 3 to "랭킹"),
+            options = listOf(0 to "리뷰", 1 to "수순", 2 to "오프닝", 3 to "랭킹"),
             selection = 0,
             onSelect = {},
             fill = true,

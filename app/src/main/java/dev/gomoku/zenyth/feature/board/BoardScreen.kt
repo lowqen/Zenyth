@@ -105,15 +105,14 @@ fun BoardScreen(
     var showBalance by remember { mutableStateOf(false) }
     var showPosition by remember { mutableStateOf(false) }
 
-    // `prove_pulse_tick` (main.c:9206): the focus stone blinks twice a second
-    // while a proof runs — and a review's, which the board shows the same way.
-    var provePulse by remember { mutableStateOf(false) }
-    val proving = ui.render.prove != null || ui.render.review != null
-    LaunchedEffect(proving) {
-        provePulse = false
-        while (proving) {
+    // The stone a review is reading blinks twice a second (main.c:9206).
+    var reviewPulse by remember { mutableStateOf(false) }
+    val reviewing = ui.render.review != null
+    LaunchedEffect(reviewing) {
+        reviewPulse = false
+        while (reviewing) {
             kotlinx.coroutines.delay(500)
-            provePulse = !provePulse
+            reviewPulse = !reviewPulse
         }
     }
 
@@ -214,7 +213,7 @@ fun BoardScreen(
                 render = ui.render,
                 // Read where the board is drawn: the blink redraws the board
                 // and composes nothing.
-                provePulse = { provePulse },
+                reviewPulse = { reviewPulse },
                 scale = ui.boardScale,
                 onTap = { cell ->
                     pendingTap = PendingTap(cell, ui.moveCount, SystemClock.uptimeMillis())
@@ -363,7 +362,7 @@ fun BoardScreen(
 @Composable
 private fun ZoomableBoard(
     render: BoardRender,
-    provePulse: () -> Boolean,
+    reviewPulse: () -> Boolean,
     scale: Float,
     onTap: (Move) -> Unit,
     onLongPress: (Move) -> Unit,
@@ -375,7 +374,7 @@ private fun ZoomableBoard(
                 modifier = Modifier.fillMaxWidth(scale),
                 onTap = onTap,
                 onLongPress = onLongPress,
-                provePulse = provePulse,
+                reviewPulse = reviewPulse,
             )
         }
         return
@@ -398,7 +397,7 @@ private fun ZoomableBoard(
                 modifier = Modifier.width(width),
                 onTap = onTap,
                 onLongPress = onLongPress,
-                provePulse = provePulse,
+                reviewPulse = reviewPulse,
             )
         }
     }

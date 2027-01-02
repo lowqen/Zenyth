@@ -25,8 +25,6 @@ import dev.gomoku.zenyth.core.model.LngTable
 import dev.gomoku.zenyth.core.model.Move
 import dev.gomoku.zenyth.core.model.PositionLink
 import dev.gomoku.zenyth.core.model.PositionRecord
-import dev.gomoku.zenyth.core.model.ProveOverlay
-import dev.gomoku.zenyth.core.model.ProveProgress
 import dev.gomoku.zenyth.core.model.ReviewProgress
 import dev.gomoku.zenyth.core.model.ShareCard
 import dev.gomoku.zenyth.core.model.TapResult
@@ -40,7 +38,6 @@ import dev.gomoku.zenyth.domain.repository.DatabaseRepository
 import dev.gomoku.zenyth.domain.repository.EngineRepository
 import dev.gomoku.zenyth.domain.repository.EngineToolsRepository
 import dev.gomoku.zenyth.domain.repository.GameRepository
-import dev.gomoku.zenyth.domain.repository.ProveRepository
 import dev.gomoku.zenyth.domain.repository.ReviewRepository
 import dev.gomoku.zenyth.domain.repository.SettingsRepository
 import kotlinx.coroutines.Job
@@ -66,7 +63,6 @@ class BoardViewModel @Inject constructor(
     private val database: DatabaseRepository,
     private val game: GameRepository,
     private val review: ReviewRepository,
-    private val prove: ProveRepository,
     private val tools: EngineToolsRepository,
     private val appearance: AppearanceRepository,
     private val imageIo: BoardImageIo,
@@ -150,8 +146,6 @@ class BoardViewModel @Inject constructor(
         val balancing: Boolean,
         val game: GameState,
         val report: GameReport?,
-        val prove: ProveOverlay,
-        val proveProgress: ProveProgress,
         val reviewProgress: ReviewProgress,
         val blocked: Set<Move>,
         val toolbar: List<FunctionScripts.ToolbarItem>,
@@ -169,7 +163,7 @@ class BoardViewModel @Inject constructor(
     private val panel = combine(
         listOf(
             repository.state, previewPv, analyzing, game.forbidden, database.state, _notice,
-            game.future, balancing, game.state, review.report, prove.overlay, prove.progress,
+            game.future, balancing, game.state, review.report,
             tools.state, review.progress, appearance.toolbar, appearance.language, defending,
             game.gameName, analysisSecPref.state, playBestPref.state, linkBackup,
             dbWaypointsPref.state,
@@ -187,19 +181,17 @@ class BoardViewModel @Inject constructor(
             balancing = values[7] as Boolean,
             game = values[8] as GameState,
             report = values[9] as GameReport?,
-            prove = values[10] as ProveOverlay,
-            proveProgress = values[11] as ProveProgress,
-            blocked = (values[12] as ToolsState).blocked,
-            reviewProgress = values[13] as ReviewProgress,
-            toolbar = values[14] as List<FunctionScripts.ToolbarItem>,
-            language = values[15] as LngTable,
-            defending = values[16] as Boolean,
-            gameName = values[17] as String?,
-            analysisSec = values[18] as Int,
-            playBest = values[19] as Boolean,
-            linkBackup = values[20] != null,
-            linkBackupTitle = (values[20] as LinkBackup?)?.title,
-            dbWaypoints = values[21] as Boolean,
+            blocked = (values[10] as ToolsState).blocked,
+            reviewProgress = values[11] as ReviewProgress,
+            toolbar = values[12] as List<FunctionScripts.ToolbarItem>,
+            language = values[13] as LngTable,
+            defending = values[14] as Boolean,
+            gameName = values[15] as String?,
+            analysisSec = values[16] as Int,
+            playBest = values[17] as Boolean,
+            linkBackup = values[18] != null,
+            linkBackupTitle = (values[18] as LinkBackup?)?.title,
+            dbWaypoints = values[19] as Boolean,
         )
     }
 
@@ -700,9 +692,7 @@ class BoardViewModel @Inject constructor(
     }
 
     fun onStopResearch() {
-        viewModelScope.launch {
-            if (prove.progress.value.running) prove.cancel() else review.cancel()
-        }
+        viewModelScope.launch { review.cancel() }
     }
 
     // ---- database actions (P7) ---------------------------------------------
@@ -724,13 +714,12 @@ class BoardViewModel @Inject constructor(
     }
 
     /**
-     * Board actions are locked while a review or a proof runs — main.c returns
+     * Board actions are locked while a review runs — main.c returns
      * early from the board click and from every navigation callback while
-     * `reviewactive || proveactive` (main.c:2661, 4524).
+     * `reviewactive` (main.c:2661, 4524).
      */
     private fun researchBusy(): String? = when {
         review.progress.value.running -> tr("게임 리뷰가 진행 중입니다. 먼저 중지하세요", "A game review is running. Stop it first", "正在进行对局复盘，请先停止", "棋譜レビューの実行中です。先に止めてください")
-        prove.progress.value.running -> tr("국면 증명이 진행 중입니다. 먼저 중지하세요", "A proof is running. Stop it first", "正在进行局面证明，请先停止", "局面の証明を実行中です。先に止めてください")
         else -> null
     }
 

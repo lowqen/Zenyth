@@ -29,7 +29,7 @@ class ZenythHaptics internal constructor(
     /** A tap that does nothing: a forbidden point, an occupied one, not your turn. */
     fun refused() = perform(HapticFeedbackType.Reject)
 
-    /** Five in a row, a resignation accepted, a proof finished. */
+    /** Five in a row, a resignation accepted. */
     fun decided() = perform(HapticFeedbackType.Confirm)
 
     /** A long press took — the board-text dialog, a context action. */

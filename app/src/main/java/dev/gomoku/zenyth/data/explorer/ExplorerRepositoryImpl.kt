@@ -11,7 +11,6 @@ import dev.gomoku.zenyth.core.model.Position
 import dev.gomoku.zenyth.core.model.RjGame
 import dev.gomoku.zenyth.domain.repository.ExplorerRepository
 import dev.gomoku.zenyth.domain.repository.GameRepository
-import dev.gomoku.zenyth.domain.repository.ProveRepository
 import dev.gomoku.zenyth.domain.repository.ReviewRepository
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -25,7 +24,6 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
-import javax.inject.Provider
 import javax.inject.Singleton
 
 /**
@@ -42,9 +40,6 @@ class ExplorerRepositoryImpl @Inject constructor(
     private val store: ExplorerPackStore,
     private val game: GameRepository,
     private val review: ReviewRepository,
-    // Lazy: prove takes ReviewRepository, review resolves prove — the explorer
-    // only needs both to refuse while either runs, so it resolves them late.
-    private val prove: Provider<ProveRepository>,
     @IoDispatcher private val io: CoroutineDispatcher,
 ) : ExplorerRepository {
 
@@ -155,11 +150,10 @@ class ExplorerRepositoryImpl @Inject constructor(
         return null
     }
 
-    /** Board writes are refused while a research run owns the engine
-     *  conversation (main.c:5434/5465 — the same pair of flags). */
+    /** Board writes are refused while a review owns the engine
+     *  conversation (main.c:5434/5465). */
     private fun busy(): String? = when {
         review.progress.value.running -> tr("게임 리뷰가 진행 중입니다 — 먼저 중지하세요", "A game review is running — stop it first", "正在进行对局复盘，请先停止", "棋譜レビューの実行中です — 先に止めてください")
-        prove.get().progress.value.running -> tr("국면 증명이 진행 중입니다 — 먼저 중지하세요", "A proof is running — stop it first", "正在进行局面证明，请先停止", "局面の証明を実行中です — 先に止めてください")
         else -> null
     }
 }

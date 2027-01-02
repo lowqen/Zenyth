@@ -23,12 +23,12 @@ import dev.gomoku.zenyth.feature.rankings.RankingsScreen
 import dev.gomoku.zenyth.feature.review.ReviewScreen
 
 /**
- * 연구 — everything that studies a position instead of playing one: the review
- * and prove pipeline, the two openings explorers, and the rankings dashboard.
+ * 연구 — everything that studies a position instead of playing one: the review,
+ * the two openings explorers, and the rankings dashboard.
  *
  * They were four bottom-bar entries; the desktop keeps all of them under one
- * Analysis menu. In order: what needs only the board (the review with the
- * proof, the move orders), then what RenjuNet's games fill (the openings, the
+ * Analysis menu. In order: what needs only the board (the review, the move
+ * orders), then what RenjuNet's games fill (the openings, the
  * rankings). Each tab keeps its own view model and state, so switching costs
  * nothing and a running review is unaffected.
  */
@@ -48,7 +48,7 @@ fun ResearchScreen(
     }
     val titles = remember {
         listOf(
-            tr("리뷰·증명", "Review", "复盘·证明", "レビュー・証明"),
+            tr("리뷰", "Review", "复盘", "レビュー"),
             tr("수순", "Move order", "手顺", "手順"),
             tr("오프닝", "Openings", "开局", "開局"),
             tr("랭킹", "Rankings", "排行", "ランキング"),

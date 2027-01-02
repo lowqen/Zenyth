@@ -12,7 +12,6 @@ import dev.gomoku.zenyth.core.model.GameFileFormat
 import dev.gomoku.zenyth.core.model.Move
 import dev.gomoku.zenyth.core.model.OpeningName
 import dev.gomoku.zenyth.core.model.PositionLink
-import dev.gomoku.zenyth.core.model.ProveProgress
 import dev.gomoku.zenyth.core.model.ReviewProgress
 import dev.gomoku.zenyth.core.designsystem.component.ReviewFocus
 import dev.gomoku.zenyth.core.model.TapResult
@@ -42,7 +41,7 @@ import org.robolectric.annotation.Config
  * performance work (docs/engineering-notes.md §3, Phase 0): when a stopped
  * search plays its move and when it does not, how a restart swallows the
  * cancelled search's reply, what the card and the board show, and which actions
- * a running review or proof locks.
+ * a running review locks.
  *
  * The fakes are in `BoardFakes.kt`; the engine one runs the real
  * [SearchAggregator], so a snapshot here is the one the app would build.
@@ -70,7 +69,6 @@ class BoardViewModelTest {
         val settings = rig.settings
         val database = rig.database
         val review = rig.review
-        val prove = rig.prove
         val links = rig.links
 
         val ui: BoardUiState get() = vm.uiState.value
@@ -381,17 +379,6 @@ class BoardViewModelTest {
         assertThat(h.ui.research).isNotNull()
     }
 
-    @Test
-    fun `a running proof locks navigation`() = boardTest { h ->
-        h.board(h8)
-        h.prove.progressFlow.value = ProveProgress(running = true)
-        h.scope.runCurrent()
-        h.act { onUndo() }
-        assertThat(h.game.undos).isEqualTo(0)
-        assertThat(h.ui.notice).contains("국면 증명")
-        assertThat(h.ui.research!!.prove).isTrue()
-    }
-
     /**
      * A review over the line on the board shows itself there (2026-10-31): the
      * stones after the position being read fade, the stone it ends on is the
@@ -408,11 +395,10 @@ class BoardViewModelTest {
         assertThat(h.ui.render.review).isEqualTo(ReviewFocus(reached = 2, focus = g7, best = i9))
         assertThat(h.ui.render.lastMove).isNull()
         assertThat(h.ui.render.ghosts).isEmpty()
-        assertThat(h.ui.research!!.prove).isFalse()
         assertThat(h.ui.research!!.title).contains("2/4")
     }
 
-    /** A queued game, or a board off the reviewed line, draws nothing; the bar still counts. */
+    /** A board off the reviewed line, draws nothing; the bar still counts. */
     @Test
     fun `a review of another line leaves the board alone`() = boardTest { h ->
         h.board(h8, i9)

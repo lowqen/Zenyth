@@ -92,7 +92,7 @@ data class Look(
     val chromeHue: Float? = null,
     val accent: Accent? = null,
     val soft: Boolean = false,
-    /** «쿠퍼티노»: iOS-like groups, switches, tab bar and page pushes. */
+    /** «Cupertino»: iOS-like groups, switches, tab bar and page pushes. */
     val cupertino: Boolean = false,
 )
 

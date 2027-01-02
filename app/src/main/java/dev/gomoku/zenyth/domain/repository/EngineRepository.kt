@@ -61,7 +61,7 @@ interface EngineRepository {
 
     /**
      * An analysis ([analyze]) is searching right now — not a game move, a
-     * balance, a review or a proof. What the background auto-stop watches.
+     * balance, or a review. What the background auto-stop watches.
      */
     val analysisRunning: StateFlow<Boolean> get() = NO_SESSION
 

@@ -53,7 +53,7 @@ fun GomokuBoard(
     skin: BoardSkin = ZenythTheme.board,
     onTap: ((Move) -> Unit)? = null,
     onLongPress: ((Move) -> Unit)? = null,
-    provePulse: (() -> Boolean)? = null,
+    reviewPulse: (() -> Boolean)? = null,
 ) {
     val n = render.size
     BoardType.ensure(androidx.compose.ui.platform.LocalContext.current)
@@ -117,7 +117,7 @@ fun GomokuBoard(
                     },
                 ),
         ) {
-            drawBoard(render, skin, provePulse?.invoke() ?: render.provePulse)
+            drawBoard(render, skin, reviewPulse?.invoke() ?: render.reviewPulse)
             // Only for a keyboard: a finger on the board needs no cursor.
             if (focused && inputMode.inputMode == InputMode.Keyboard) drawCursor(at(), n)
         }

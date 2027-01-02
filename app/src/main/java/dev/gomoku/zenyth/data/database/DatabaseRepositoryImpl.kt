@@ -573,7 +573,7 @@ class DatabaseRepositoryImpl @Inject constructor(
 
     /**
      * Is a search running? `Thinking` covers an analysis or a balance search;
-     * [EngineBusy] covers a review or a proof, which drive the engine directly
+     * [EngineBusy] covers a review, which drives the engine directly
      * and would otherwise look idle for their whole run.
      */
     private fun engineBusy(): Boolean =

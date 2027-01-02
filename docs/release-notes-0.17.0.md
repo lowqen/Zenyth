@@ -32,14 +32,15 @@ release brings over most of what Zenyth Web had and the app did not.
 
 ### Design
 
-* **Your colour.** Nine accents, your own by hue and strength, or the
-  wallpaper's (Android 12+), in four palettes: calm, vivid, colourful, faithful.
+* **Your colour.** The app takes its accent from your wallpaper on Android 12+.
+  Or pick one of nine accents or your own by hue and strength, in four palettes:
+  calm, vivid, colourful, faithful.
   The board and the colours that carry a value do not change.
 * **Nine app icons**, picked by hand or matched to the colour.
 * **Your font.** The phone's own, or a TTF or OTF file up to 10 MB.
 * **Motion.** Tabs, pages and library covers move smoothly now. What moves, how
   fast (50 to 200 %) and a higher refresh rate while it does are yours to set.
-* A softer light background, a blurred tab bar, and an iOS-like style (beta).
+* A softer light background, a blurred tab bar, and an iOS-like style, Cupertino.
 
 ### Library
 
@@ -65,14 +66,18 @@ release brings over most of what Zenyth Web had and the app did not.
   the HTML file.
 * A redrawn evaluation graph. Gold points mark the moves that swung the game;
   drag along it to go to a move.
-* A review or a proof shows its work on the board and its progress in a bar.
+* The report opens on one table of both sides and the moves that mattered, each
+  with its advice. Every move is one tap away.
+* A review shows its work on the board and its progress in a bar.
 * A new joseki home: a learning path, an opening atlas and all courses. Your
   own joseki can be tagged, classed and searched, saved one at a time, and
   opened in the move-order explorer.
 * The opening explorer shows the game count of every next move. Without the
   RenjuNet data, openings and rankings show only how to add it.
-* The four research tabs share one look, in the order review and proof, move
-  order, openings, rankings.
+* The four research tabs share one look, in the order review, move order,
+  openings, rankings.
+* Removed: the position proof and the queue that reviewed several game files in
+  a row.
 
 ### Engine
 

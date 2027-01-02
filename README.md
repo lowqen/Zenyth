@@ -133,12 +133,12 @@
           <source media="(prefers-color-scheme: dark)" srcset="docs/readme/features/review-dark.svg">
           <img src="docs/readme/features/review-light.svg" width="56" height="56" alt="">
         </picture>
-        <br><b>Review and proof</b>
+        <br><b>Review</b>
       </p>
       <p>
         Walk a finished game move by move with the engine marking where the
-        evaluation actually turned. Ask it to prove a position rather than only
-        evaluate it, with a depth budget you control.
+        evaluation actually turned. The report opens on the moves that mattered,
+        and you set the depth or time spent on each.
       </p>
     </td>
     <td width="50%" valign="top">

@@ -75,7 +75,7 @@ sealed interface EngineCommand {
     }
 
     /**
-     * The remaining match budget; a review or a proof sets it so high that it
+     * The remaining match budget; a review sets it so high that it
      * never cuts a search short.
      */
     data class InfoTimeLeft(val ms: Long) : EngineCommand {

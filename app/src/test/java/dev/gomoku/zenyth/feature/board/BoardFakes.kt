@@ -15,7 +15,6 @@ import dev.gomoku.zenyth.core.model.EngineCapabilities
 import dev.gomoku.zenyth.core.model.EngineParams
 import dev.gomoku.zenyth.core.model.EngineTarget
 import dev.gomoku.zenyth.core.model.FunctionScripts
-import dev.gomoku.zenyth.core.model.GameFileContent
 import dev.gomoku.zenyth.core.model.GameReport
 import dev.gomoku.zenyth.core.model.GameState
 import dev.gomoku.zenyth.core.model.GradingPreset
@@ -23,11 +22,6 @@ import dev.gomoku.zenyth.core.model.LinkHealth
 import dev.gomoku.zenyth.core.model.LngTable
 import dev.gomoku.zenyth.core.model.Move
 import dev.gomoku.zenyth.core.model.Position
-import dev.gomoku.zenyth.core.model.ProveOptions
-import dev.gomoku.zenyth.core.model.ProveOutcome
-import dev.gomoku.zenyth.core.model.ProveOverlay
-import dev.gomoku.zenyth.core.model.ProveProgress
-import dev.gomoku.zenyth.core.model.QueueEntry
 import dev.gomoku.zenyth.core.model.ReviewBudget
 import dev.gomoku.zenyth.core.model.ReviewCheckpoint
 import dev.gomoku.zenyth.core.model.ReviewProgress
@@ -47,8 +41,6 @@ import dev.gomoku.zenyth.domain.repository.DatabaseRepository
 import dev.gomoku.zenyth.domain.repository.EngineRepository
 import dev.gomoku.zenyth.domain.repository.EngineToolsRepository
 import dev.gomoku.zenyth.domain.repository.GameRepository
-import dev.gomoku.zenyth.domain.repository.ProveRepository
-import dev.gomoku.zenyth.domain.repository.ProveStart
 import dev.gomoku.zenyth.domain.repository.ReviewRepository
 import dev.gomoku.zenyth.domain.repository.ReviewStart
 import dev.gomoku.zenyth.domain.repository.SettingsRepository
@@ -222,34 +214,15 @@ internal class FakeReview : ReviewRepository {
     val progressFlow = MutableStateFlow(ReviewProgress())
     override val progress: StateFlow<ReviewProgress> get() = progressFlow
     override val report: StateFlow<GameReport?> = MutableStateFlow(null)
-    override val queueReports: StateFlow<List<GameReport>> = MutableStateFlow(emptyList())
-    override val queue: StateFlow<List<QueueEntry>> = MutableStateFlow(emptyList())
     override val log: StateFlow<List<String>> = MutableStateFlow(emptyList())
     override suspend fun start(budget: ReviewBudget) = ReviewStart.Started
-    override suspend fun startQueue(budget: ReviewBudget) = ReviewStart.Started
     override suspend fun cancel() = Unit
-    override fun enqueue(entries: List<QueueEntry>) = Unit
-    override fun removeQueued(uri: String) = Unit
-    override fun clearQueue() = Unit
-    override suspend fun loadGame(content: GameFileContent) = Unit
     override fun setPreset(preset: GradingPreset) = Unit
-    override fun clearReport() = Unit
     override val reports: StateFlow<List<GameReport>> = MutableStateFlow(emptyList())
     override val checkpoint: StateFlow<ReviewCheckpoint?> = MutableStateFlow(null)
     override fun selectReport(id: String) = Unit
     override suspend fun deleteReport(id: String) = Unit
     override suspend fun discardCheckpoint() = Unit
-}
-
-internal class FakeProve : ProveRepository {
-    val progressFlow = MutableStateFlow(ProveProgress())
-    override val progress: StateFlow<ProveProgress> get() = progressFlow
-    override val overlay: StateFlow<ProveOverlay> = MutableStateFlow(ProveOverlay())
-    override val outcome: StateFlow<ProveOutcome?> = MutableStateFlow(null)
-    override val log: StateFlow<List<String>> = MutableStateFlow(emptyList())
-    override suspend fun start(options: ProveOptions): ProveStart = ProveStart.Started
-    override suspend fun cancel() = Unit
-    override fun clearOutcome() = Unit
 }
 
 internal class FakeTools : EngineToolsRepository {
@@ -278,7 +251,6 @@ internal class BoardRig(
     val settings: FakeSettings,
     val database: FakeDatabase,
     val review: FakeReview,
-    val prove: FakeProve,
     val links: IncomingLinks,
 )
 
@@ -289,7 +261,6 @@ internal fun boardRig(settings: AppSettings, io: CoroutineDispatcher, game: Fake
     val fakeSettings = FakeSettings(settings)
     val database = FakeDatabase()
     val review = FakeReview()
-    val prove = FakeProve()
     val links = IncomingLinks()
     val vm = BoardViewModel(
         repository = engine,
@@ -297,7 +268,6 @@ internal fun boardRig(settings: AppSettings, io: CoroutineDispatcher, game: Fake
         database = database,
         game = game,
         review = review,
-        prove = prove,
         tools = FakeTools(),
         appearance = FakeAppearance(),
         imageIo = BoardImageIo(context, io),
@@ -305,5 +275,5 @@ internal fun boardRig(settings: AppSettings, io: CoroutineDispatcher, game: Fake
         links = links,
         uiPrefs = UiPrefs(context),
     )
-    return BoardRig(vm, engine, game, fakeSettings, database, review, prove, links)
+    return BoardRig(vm, engine, game, fakeSettings, database, review, links)
 }

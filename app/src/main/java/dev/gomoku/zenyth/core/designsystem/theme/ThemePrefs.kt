@@ -41,8 +41,11 @@ val UiPrefs.themeWallpaperTone: UiPrefs.BoolPref get() = bool("theme.wallpaperTo
 
 // ---- the design page (2027-01-02) ------------------------------------------------------
 
-/** «동적 색상»: the accent from the phone's wallpaper (Android 12+). */
-val UiPrefs.accentDynamic: UiPrefs.BoolPref get() = bool("look.dynamic", false)
+/**
+ * «동적 색상»: the accent from the phone's wallpaper. On wherever the phone has one
+ * (Android 12+) until the user picks a colour, which stores a no.
+ */
+val UiPrefs.accentDynamic: UiPrefs.BoolPref get() = bool("look.dynamic", wallpaperToneAvailable)
 
 /** The chosen accent ([Accent.code]); empty is the app's violet. */
 val UiPrefs.accentSeed: UiPrefs.StringPref get() = string("look.seed", "")
@@ -56,7 +59,7 @@ val UiPrefs.accentStyle: UiPrefs.StringPref get() = string("look.palette", Palet
 /** «부드러운 바탕», the light theme only. */
 val UiPrefs.themeSoft: UiPrefs.BoolPref get() = bool("look.soft", false)
 
-/** «쿠퍼티노» (beta) instead of «머티리얼». */
+/** «Cupertino» instead of «Material». */
 val UiPrefs.styleCupertino: UiPrefs.BoolPref get() = bool("look.cupertino", false)
 
 /** The launcher icon ([dev.gomoku.zenyth.core.common.AppIcon.key]), and whether it follows the accent. */
@@ -159,6 +162,9 @@ fun chosenMotion(prefs: UiPrefs): MotionPlan {
     }
 }
 
-/** The launcher icon the prefs ask for; «앱 색에 맞추기» goes by the seed, not the wallpaper. */
-val UiPrefs.icon: AppIcon
-    get() = if (iconMatches.value) AppIcon.near(Accent.parse(accentSeed.value) ?: Accent.Default) else AppIcon.of(iconKey.value)
+/** The launcher icon the prefs ask for; «앱 색에 맞추기» goes by the accent the app wears. */
+fun UiPrefs.icon(context: Context): AppIcon {
+    if (!iconMatches.value) return AppIcon.of(iconKey.value)
+    val accent = (if (accentDynamic.value) wallpaperAccent(context) else null) ?: Accent.parse(accentSeed.value)
+    return AppIcon.near(accent ?: Accent.Default)
+}

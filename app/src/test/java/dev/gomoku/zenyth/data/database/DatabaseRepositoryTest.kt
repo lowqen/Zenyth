@@ -487,31 +487,31 @@ class DatabaseRepositoryTest {
     }
 
     /**
-     * A review or a proof drives the engine directly, so the connection stays
+     * A review drives the engine directly, so the connection stays
      * `Ready` for its whole run. Without [EngineBusy] the timer read that as
      * "idle" and rewrote the file out from under a search still adding to it.
      */
     @Test
-    fun `a save is refused while a review or proof holds the engine`() = dbTest { h ->
+    fun `a save is refused while a review holds the engine`() = dbTest { h ->
         runCurrent()
         emit(h, "MESSAGE DATABASE LOAD START rapfi.db")
         emit(h, "MESSAGE DATABASE LOAD DONE")
         runCurrent()
-        h.busy.acquire(EngineBusy.PROVE)
+        h.busy.acquire(EngineBusy.REVIEW)
         h.engine.sent.clear()
 
         assertTrue(h.repository.save() is DbOpResult.Refused)
         runCurrent()
         assertTrue(h.engine.sent.isEmpty())
 
-        h.busy.release(EngineBusy.PROVE)
+        h.busy.release(EngineBusy.REVIEW)
         assertEquals(DbOpResult.Sent, h.repository.save())
     }
 
     /**
      * The on-device engine carries DB1 · DB4: a save writes `<file>.tmp` beside
      * the search and swaps it in, so neither waits for the other — a save during
-     * an analysis or a proof goes out.
+     * an analysis or a review goes out.
      */
     @Test
     fun `the on-device engine saves during a search`() = dbTest { h ->
@@ -521,7 +521,7 @@ class DatabaseRepositoryTest {
         emit(h, "MESSAGE DATABASE LOAD DONE")
         runCurrent()
         h.engine.stateFlow.value = ConnectionState.Thinking
-        h.busy.acquire(EngineBusy.PROVE)
+        h.busy.acquire(EngineBusy.REVIEW)
         runCurrent()
         h.engine.sent.clear()
 

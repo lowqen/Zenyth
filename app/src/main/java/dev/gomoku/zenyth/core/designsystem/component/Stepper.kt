@@ -12,13 +12,6 @@ import dev.gomoku.zenyth.core.designsystem.theme.Spacing
 /**
  * A labelled −/+ control for a bounded whole number.
  *
- * The prove and review screens each kept a private copy of this, identical down
- * to the typography and to the minus sign (U+2212, not a hyphen) and differing
- * in exactly one expression: how far one press moves the value. That expression
- * is [step] now, so the two screens share the control and keep their own
- * arithmetic — review counts plies and seconds one at a time, while prove runs
- * budgets into the hundreds of seconds and grows the step to match.
- *
  * The buttons disable at the bounds rather than clamping in silence, so a value
  * that will not move shows why. Callers still sanitise what they store; the
  * bounds here are what the reader is told, not the last word on the value.
@@ -35,7 +28,6 @@ fun Stepper(
     max: Int,
     enabled: Boolean,
     modifier: Modifier = Modifier,
-    step: (Int) -> Int = { 1 },
     onChange: (Int) -> Unit,
 ) {
     Row(
@@ -45,12 +37,12 @@ fun Stepper(
     ) {
         Text(label, style = MaterialTheme.typography.labelMedium)
         OutlinedButton(
-            onClick = { onChange(value - step(value)) },
+            onClick = { onChange(value - 1) },
             enabled = enabled && value > min,
         ) { Text("−") }
         Text("$value", style = MaterialTheme.typography.titleMedium)
         OutlinedButton(
-            onClick = { onChange(value + step(value)) },
+            onClick = { onChange(value + 1) },
             enabled = enabled && value < max,
         ) { Text("+") }
     }
