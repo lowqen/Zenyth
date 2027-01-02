@@ -23,16 +23,16 @@ class SettingsFileIo @Inject constructor(
     @IoDispatcher private val io: CoroutineDispatcher,
 ) {
     suspend fun read(uri: Uri): String = withContext(io) {
-        val stream = context.contentResolver.openInputStream(uri) ?: error(tr("열 수 없습니다: $uri", "Cannot open: $uri", "无法打开: $uri"))
+        val stream = context.contentResolver.openInputStream(uri) ?: error(tr("열 수 없습니다: $uri", "Cannot open: $uri", "无法打开: $uri", "開けません: ${uri}"))
         val bytes = stream.use { it.readAtMost(ReadLimits.TEXT) }
-            ?: error(tr("설정 파일이라기엔 너무 큽니다", "Too large to be a settings file", "文件太大，不是设置文件"))
+            ?: error(tr("설정 파일이라기엔 너무 큽니다", "Too large to be a settings file", "文件太大，不是设置文件", "設定ファイルにしては大きすぎます"))
         bytes.toString(Charsets.UTF_8)
     }
 
     suspend fun write(uri: Uri, text: String) = withContext(io) {
         // "wt" truncates: without it a shorter file would keep the old tail.
         val stream = context.contentResolver.openOutputStream(uri, "wt")
-            ?: error(tr("쓸 수 없습니다: $uri", "Cannot write: $uri", "无法写入: $uri"))
+            ?: error(tr("쓸 수 없습니다: $uri", "Cannot write: $uri", "无法写入: $uri", "書き込めません: ${uri}"))
         stream.use { it.write(text.toByteArray(Charsets.UTF_8)) }
     }
 }

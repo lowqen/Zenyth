@@ -23,10 +23,10 @@ import kotlinx.serialization.json.intOrNull
  * Validation follows the joseki import: bad branches are dropped, ids must be
  * well-formed and unique, and a lesson the learner has no move in is dropped.
  */
-enum class CourseLevel(val key: String, val ko: String, val en: String, val zh: String) {
-    BEGINNER("beginner", "입문", "Beginner", "入门"),
-    INTERMEDIATE("intermediate", "중급", "Intermediate", "中级"),
-    ADVANCED("advanced", "고급", "Advanced", "高级"),
+enum class CourseLevel(val key: String, val ko: String, val en: String, val zh: String, val ja: String) {
+    BEGINNER("beginner", "입문", "Beginner", "入门", "入門"),
+    INTERMEDIATE("intermediate", "중급", "Intermediate", "中级", "中級"),
+    ADVANCED("advanced", "고급", "Advanced", "高级", "上級"),
 }
 
 data class Lesson(
@@ -42,14 +42,14 @@ data class Lesson(
  * What kind of course it is — the joseki home's filter chips and tags (Zenyth
  * Web `CourseKind`). Unknown values are dropped (no kind).
  */
-enum class CourseKind(val key: String, val ko: String, val en: String, val zh: String) {
-    GUIDE("guide", "초보 가이드", "Beginner guide", "新手指南"),
-    WINNING("winning", "필승 주형", "Winning line", "必胜开局"),
-    BALANCED("balanced", "동등 주형", "Balanced line", "均势开局"),
-    TRAP("trap", "함정·응징", "Traps and punishment", "陷阱与反击"),
-    DEFENSE("defense", "백 방어", "White defense", "白方防守"),
+enum class CourseKind(val key: String, val ko: String, val en: String, val zh: String, val ja: String) {
+    GUIDE("guide", "초보 가이드", "Beginner guide", "新手指南", "初心者ガイド"),
+    WINNING("winning", "필승 주형", "Winning line", "必胜开局", "必勝珠型"),
+    BALANCED("balanced", "동등 주형", "Balanced line", "均势开局", "互角の珠型"),
+    TRAP("trap", "함정·응징", "Traps and punishment", "陷阱与反击", "わなととがめ"),
+    DEFENSE("defense", "백 방어", "White defense", "白方防守", "白の防御"),
     // «자유» alone is already freestyle's name.
-    FREE("free", "자유 주제", "Other topics", "自由主题"),
+    FREE("free", "자유 주제", "Other topics", "自由主题", "自由テーマ"),
     ;
 
     companion object {
@@ -58,9 +58,9 @@ enum class CourseKind(val key: String, val ko: String, val en: String, val zh: S
 }
 
 /** Whose point of view a course takes. */
-enum class CourseSide(val key: String, val ko: String, val en: String, val zh: String) {
-    BLACK("black", "흑 관점", "Black's view", "黑方视角"),
-    WHITE("white", "백 관점", "White's view", "白方视角"),
+enum class CourseSide(val key: String, val ko: String, val en: String, val zh: String, val ja: String) {
+    BLACK("black", "흑 관점", "Black's view", "黑方视角", "黒の視点"),
+    WHITE("white", "백 관점", "White's view", "白方视角", "白の視点"),
     ;
 
     companion object {
@@ -104,8 +104,8 @@ object CurriculumJson {
 
     /**
      * A text in the app's language. The file carries Korean and English, and may
-     * carry Chinese (`zh`); a language that is missing falls back to English,
-     * then to Korean — a Chinese reader is better served by English than by Korean.
+     * carry Chinese (`zh`) and Japanese (`ja`); a language that is missing falls back
+     * to English, then to Korean — most readers of either are better served by English.
      */
     fun text(e: JsonElement?, max: Int, lang: AppLanguage = appLanguage()): String {
         if (e is JsonPrimitive) return e.str(max)
@@ -113,9 +113,11 @@ object CurriculumJson {
         val ko = o["ko"].str(max)
         val en = o["en"].str(max)
         val zh = o["zh"].str(max)
+        val ja = o["ja"].str(max)
         return when (lang) {
             AppLanguage.KOREAN -> ko
             AppLanguage.CHINESE -> zh.ifEmpty { en.ifEmpty { ko } }
+            AppLanguage.JAPANESE -> ja.ifEmpty { en.ifEmpty { ko } }
             AppLanguage.ENGLISH -> en.ifEmpty { ko }
         }
     }

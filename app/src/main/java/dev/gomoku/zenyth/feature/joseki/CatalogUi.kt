@@ -55,16 +55,16 @@ import dev.gomoku.zenyth.core.model.Opening26
  * same words, so a course seen in one looks the same in the others.
  */
 
-internal val CourseLevel.label: String get() = tr(ko, en, zh)
-internal val CourseKind.label: String get() = tr(ko, en, zh)
-internal val CourseSide.label: String get() = tr(ko, en, zh)
+internal val CourseLevel.label: String get() = tr(ko, en, zh, ja)
+internal val CourseKind.label: String get() = tr(ko, en, zh, ja)
+internal val CourseSide.label: String get() = tr(ko, en, zh, ja)
 
 private fun en(n: Int, one: String, many: String) = "$n ${if (n == 1) one else many}"
 
-internal fun coursesText(n: Int) = tr("코스 ${n}개", en(n, "course", "courses"), "$n 门课程")
-internal fun lessonsText(n: Int) = tr("레슨 ${n}개", en(n, "lesson", "lessons"), "$n 课")
-internal fun challengesText(n: Int) = tr("도전 ${n}개", en(n, "challenge", "challenges"), "$n 个挑战")
-internal fun doneText(n: Int) = tr("${n}개 완료", "$n done", "已完成 $n")
+internal fun coursesText(n: Int) = tr("코스 ${n}개", en(n, "course", "courses"), "$n 门课程", "コース ${n}個")
+internal fun lessonsText(n: Int) = tr("레슨 ${n}개", en(n, "lesson", "lessons"), "$n 课", "レッスン ${n}個")
+internal fun challengesText(n: Int) = tr("도전 ${n}개", en(n, "challenge", "challenges"), "$n 个挑战", "チャレンジ ${n}個")
+internal fun doneText(n: Int) = tr("${n}개 완료", "$n done", "已完成 $n", "${n}個完了")
 
 /** An opening's name — «화월» (Kagetsu, 花月). An unknown abbreviation stays as it is. */
 internal fun openingName(abbr: String): String =
@@ -117,7 +117,7 @@ internal fun StatLine(course: Course) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), itemVerticalAlignment = Alignment.CenterVertically) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Filled.PlayArrow, null, Modifier.size(14.dp), tint = color)
-            Text(tr("약 ${s.minutes}분", "About ${s.minutes} min", "约 ${s.minutes} 分钟"), style = style, color = color)
+            Text(tr("약 ${s.minutes}분", "About ${s.minutes} min", "约 ${s.minutes} 分钟", "約 ${s.minutes}分"), style = style, color = color)
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Filled.Check, null, Modifier.size(14.dp), tint = color)
@@ -142,7 +142,7 @@ internal fun DoneCheck(modifier: Modifier = Modifier, size: Dp = 22.dp) {
             .size(size)
             .clip(CircleShape)
             .background(MaterialTheme.colorScheme.primary)
-            .semantics { contentDescription = tr("완료", "Done", "已完成") },
+            .semantics { contentDescription = tr("완료", "Done", "已完成", "完了") },
         contentAlignment = Alignment.Center,
     ) {
         Icon(Icons.Filled.Check, null, Modifier.size(size * 0.65f), tint = MaterialTheme.colorScheme.onPrimary)

@@ -57,7 +57,7 @@
   <img src="docs/readme/showcase-light.png" width="100%" alt="Zenyth 화면: 환영, 분석 보드, 엔진 시트, 설정">
 </picture>
 
-<p align="center"><sub>한국어 · English · 简体中文 을 지원합니다.</sub></p>
+<p align="center"><sub>한국어 · English · 日本語 · 简体中文 을 지원합니다.</sub></p>
 
 ---
 
@@ -105,7 +105,7 @@
       </p>
       <p>
         개성 있는 봇 36종과 엔진 25단계. 힌트와 블라인드, 내 렌주 레이팅 추정이
-        있습니다. 자유 렌주, 첫 수 이후 교환, 타라구치-10 으로 둡니다.
+        있습니다. 자유 렌주나 타라구치-10 으로 둡니다.
       </p>
     </td>
     <td width="50%" valign="top">

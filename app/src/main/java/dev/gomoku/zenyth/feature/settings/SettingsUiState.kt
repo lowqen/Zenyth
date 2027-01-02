@@ -110,11 +110,13 @@ data class SettingsUiState(
                 "기기 내 엔진에서는 ${localProfile.threads} 스레드",
                 "On-device: ${localProfile.threads} threads",
                 "本机引擎: ${localProfile.threads} 线程",
+                "端末内エンジンでは ${localProfile.threads} スレッド",
             )
             "hashSizeMb" -> tr(
                 "기기 내 엔진에서는 ${localProfile.hashMb} MB",
                 "On-device: ${localProfile.hashMb} MB",
                 "本机引擎: ${localProfile.hashMb} MB",
+                "端末内エンジンでは ${localProfile.hashMb} MB",
             )
             "useDatabase" -> tr(
                 if (localProfile.useDatabase) "기기 내 엔진에서는 기기의 rapfi.db 를 씁니다"
@@ -123,6 +125,7 @@ data class SettingsUiState(
                 else "On-device: no database",
                 if (localProfile.useDatabase) "本机引擎: 使用本机的 rapfi.db"
                 else "本机引擎: 不使用数据库",
+                if (localProfile.useDatabase) "端末内エンジンでは端末の rapfi.db を使います" else "端末内エンジンではデータベースを使いません",
             )
             else -> null
         }

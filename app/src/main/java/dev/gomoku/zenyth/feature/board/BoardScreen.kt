@@ -158,7 +158,7 @@ fun BoardScreen(
                 val link = viewModel.linkText()
                 scope.launch {
                     clipboard.setClipEntry(plainTextClip(link))
-                    viewModel.onNotice(tr("이 국면의 링크를 복사했습니다", "Copied a link to this position", "已复制此局面的链接"))
+                    viewModel.onNotice(tr("이 국면의 링크를 복사했습니다", "Copied a link to this position", "已复制此局面的链接", "この局面のリンクをコピーしました"))
                 }
             },
             positionString = { showPosition = true },
@@ -325,7 +325,7 @@ fun BoardScreen(
                 showPosition = false
                 viewModel.onLoadPositionString(text)
             },
-            onCopied = { viewModel.onNotice(tr("국면 문자열을 복사했습니다", "Position string copied", "已复制局面代码")) },
+            onCopied = { viewModel.onNotice(tr("국면 문자열을 복사했습니다", "Position string copied", "已复制局面代码", "局面の文字列をコピーしました")) },
         )
     }
     labelTarget?.let { cell ->

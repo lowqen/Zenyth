@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Japanese. -->
+<resources>
+    <string name="app_name">Zenyth</string>
+
+    <string name="tab_board">盤</string>
+    <string name="tab_research">研究</string>
+    <string name="tab_joseki">定石</string>
+    <string name="tab_library">ライブラリ</string>
+    <string name="tab_play">対局</string>
+
+    <string name="engine_channel_name">エンジン接続</string>
+    <string name="engine_channel_desc">Rapfi エンジンの接続を保ちます</string>
+    <string name="engine_notif_title">Zenyth エンジン</string>
+</resources>

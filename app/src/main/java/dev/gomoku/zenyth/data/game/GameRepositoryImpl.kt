@@ -190,8 +190,8 @@ class GameRepositoryImpl @Inject constructor(
         if (!cell.isInside(pos.size)) return TapResult.Ignored
         // The desktop swallows clicks while the engine thinks and after the game
         // is decided (main.c:2663 / 2676).
-        if (s.thinking) return TapResult.Rejected(tr("엔진이 생각 중입니다", "The engine is thinking", "引擎正在思考"))
-        if (s.over) return TapResult.Rejected(tr("대국이 끝났습니다 — 무르거나 새 대국을 시작하세요", "The game is over — undo or start a new game", "对局已结束，请悔棋或开始新对局"))
+        if (s.thinking) return TapResult.Rejected(tr("엔진이 생각 중입니다", "The engine is thinking", "引擎正在思考", "エンジンが考えています"))
+        if (s.over) return TapResult.Rejected(tr("대국이 끝났습니다 — 무르거나 새 대국을 시작하세요", "The game is over — undo or start a new game", "对局已结束，请悔棋或开始新对局", "対局は終わりました — 待ったをするか、新しい対局を始めてください"))
 
         t10Tap(cell)?.let { return it }
 
@@ -228,7 +228,7 @@ class GameRepositoryImpl @Inject constructor(
                 _state.update { it.copy(needsRestart = true, offeringFifth = false) }
                 rewindTo(4)
                 place(cell)
-                log(tr("5수 선택: ${cell.label(pos.size)}", "5th move chosen: ${cell.label(pos.size)}", "选定第5手: ${cell.label(pos.size)}"))
+                log(tr("5수 선택: ${cell.label(pos.size)}", "5th move chosen: ${cell.label(pos.size)}", "选定第5手: ${cell.label(pos.size)}", "5手目の選択: ${cell.label(pos.size)}"))
                 return TapResult.Placed
             }
             return TapResult.Ignored
@@ -237,7 +237,7 @@ class GameRepositoryImpl @Inject constructor(
         // Renju forbidden point: refused, exactly like the desktop's dialog.
         if (!s.offeringFifth && pos.sideToMove == StoneColor.BLACK && cell in _forbidden.value) {
             prompt(GamePrompt.Forbidden(cell))
-            return TapResult.Rejected(tr("금수입니다 (${cell.label(pos.size)})", "Forbidden point (${cell.label(pos.size)})", "禁手 (${cell.label(pos.size)})"))
+            return TapResult.Rejected(tr("금수입니다 (${cell.label(pos.size)})", "Forbidden point (${cell.label(pos.size)})", "禁手 (${cell.label(pos.size)})", "禁手です (${cell.label(pos.size)})"))
         }
 
         place(cell)
@@ -356,15 +356,15 @@ class GameRepositoryImpl @Inject constructor(
 
     override suspend fun engineMove(): TapResult {
         val s = _state.value
-        if (s.thinking) return TapResult.Rejected(tr("이미 생각 중입니다", "Already thinking", "已在思考中"))
-        if (s.over) return TapResult.Rejected(tr("대국이 끝났습니다", "The game is over", "对局已结束"))
-        if (!engine.state.value.isLive) return TapResult.Rejected(tr("엔진에 연결되지 않았습니다", "Not connected to the engine", "未连接引擎"))
+        if (s.thinking) return TapResult.Rejected(tr("이미 생각 중입니다", "Already thinking", "已在思考中", "すでに考えています"))
+        if (s.over) return TapResult.Rejected(tr("대국이 끝났습니다", "The game is over", "对局已结束", "対局は終わりました"))
+        if (!engine.state.value.isLive) return TapResult.Rejected(tr("엔진에 연결되지 않았습니다", "Not connected to the engine", "未连接引擎", "エンジンに接続していません"))
         if (s.t10EngineDue(_position.value.moves.size)) {
             t10Advance()
             return TapResult.Placed
         }
         if (!engineOnMove(s, _position.value)) {
-            return TapResult.Rejected(tr("지금은 컴퓨터 차례가 아닙니다", "It is not the computer's turn", "现在不是计算机的回合"))
+            return TapResult.Rejected(tr("지금은 컴퓨터 차례가 아닙니다", "It is not the computer's turn", "现在不是计算机的回合", "今はコンピュータの手番ではありません"))
         }
         engineTurn(pushWholeBoard = true)
         return TapResult.Placed
@@ -465,7 +465,7 @@ class GameRepositoryImpl @Inject constructor(
             _state.update {
                 it.copy(
                     result = GameResult(GameEnd.RESIGNED, pos.sideToMove.other()),
-                    log = it.log + tr("엔진이 둘 수 없는 자리를 보냈습니다", "The engine sent a move that cannot be played", "引擎发来了无法落子的位置"),
+                    log = it.log + tr("엔진이 둘 수 없는 자리를 보냈습니다", "The engine sent a move that cannot be played", "引擎发来了无法落子的位置", "エンジンが打てない場所を返しました"),
                 )
             }
             return
@@ -544,10 +544,10 @@ class GameRepositoryImpl @Inject constructor(
             response.swap2 && response.yes -> {
                 addIncrement(ClockSide.COMPUTER)
                 _state.update { it.copy(thinking = false, clock = it.clock.start(ClockSide.HUMAN)) }
-                log(tr("컴퓨터가 흑을 선택했습니다", "The computer chose Black", "计算机选择执黑"))
+                log(tr("컴퓨터가 흑을 선택했습니다", "The computer chose Black", "计算机选择执黑", "コンピュータが黒を選びました"))
             }
             response.swap2 -> {
-                log(tr("컴퓨터가 백을 선택했습니다", "The computer chose White", "计算机选择执白"))
+                log(tr("컴퓨터가 백을 선택했습니다", "The computer chose White", "计算机选择执白", "コンピュータが白を選びました"))
                 applySwapSides()
                 engineTurn(pushWholeBoard = true)
             }
@@ -625,7 +625,7 @@ class GameRepositoryImpl @Inject constructor(
             }
             else -> Unit
         }
-        log(tr("교환", "Swap", "交换"))
+        log(tr("교환", "Swap", "交换", "交換"))
     }
 
     override suspend fun answerSwap2(choice: Swap2Choice) {
@@ -635,7 +635,7 @@ class GameRepositoryImpl @Inject constructor(
             Swap2Choice.SWAP -> {
                 addIncrement(ClockSide.HUMAN)
                 applySwapSides()
-                log(tr("교환", "Swap", "交换"))
+                log(tr("교환", "Swap", "交换", "交換"))
                 _state.update { it.copy(swapDone = true) }
                 engineTurn(pushWholeBoard = true)
             }
@@ -673,16 +673,16 @@ class GameRepositoryImpl @Inject constructor(
         val n = pos.moves.size
         if (s.opening != OpeningProtocol.TARAGUCHI10 || n > Taraguchi10.LAST_PLY) return null
         if (s.t10EngineDue(n)) {
-            if (!engine.state.value.isLive) return TapResult.Rejected(tr("엔진에 연결되지 않았습니다", "Not connected to the engine", "未连接引擎"))
+            if (!engine.state.value.isLive) return TapResult.Rejected(tr("엔진에 연결되지 않았습니다", "Not connected to the engine", "未连接引擎", "エンジンに接続していません"))
             t10Advance()
             return TapResult.Ignored
         }
         return when (s.t10.pending(n)) {
-            is T10Step.Swap -> TapResult.Rejected(tr("판 아래에서 교환할지 먼저 고르세요", "Choose under the board whether to swap first", "请先在棋盘下方选择是否交换"))
-            T10Step.Choice -> TapResult.Rejected(tr("판 아래에서 5수를 정하는 방법을 먼저 고르세요", "Choose under the board how move 5 is decided first", "请先在棋盘下方选择第5手的方式"))
+            is T10Step.Swap -> TapResult.Rejected(tr("판 아래에서 교환할지 먼저 고르세요", "Choose under the board whether to swap first", "请先在棋盘下方选择是否交换", "交換するかどうかを、先に盤の下で選んでください"))
+            T10Step.Choice -> TapResult.Rejected(tr("판 아래에서 5수를 정하는 방법을 먼저 고르세요", "Choose under the board how move 5 is decided first", "请先在棋盘下方选择第5手的方式", "5手目の決め方を、先に盤の下で選んでください"))
             T10Step.Offer -> t10Draft(cell)
             T10Step.Pick -> {
-                if (cell !in s.t10.offers) return TapResult.Rejected(tr("번호가 붙은 후보 중 하나를 고르세요", "Pick one of the numbered points", "请从带编号的候选点中选择一个"))
+                if (cell !in s.t10.offers) return TapResult.Rejected(tr("번호가 붙은 후보 중 하나를 고르세요", "Pick one of the numbered points", "请从带编号的候选点中选择一个", "番号の付いた候補から一つ選んでください"))
                 t10Play(cell)
             }
             null -> when {
@@ -690,10 +690,10 @@ class GameRepositoryImpl @Inject constructor(
                 cell in pos.moves -> TapResult.Ignored
                 !Taraguchi10.inZone(cell, n + 1, pos.size) -> TapResult.Rejected(
                     if (n == 0) {
-                        tr("첫 수는 천원에 둡니다", "Move 1 goes on the centre", "第1手必须下在天元")
+                        tr("첫 수는 천원에 둡니다", "Move 1 goes on the centre", "第1手必须下在天元", "1手目は天元に打ちます")
                     } else {
                         val side = 2 * n + 1
-                        tr("${n + 1}수는 가운데 $side×$side 안에 둡니다", "Move ${n + 1} goes inside the central $side×$side", "第${n + 1}手必须下在中央 $side×$side 内")
+                        tr("${n + 1}수는 가운데 $side×$side 안에 둡니다", "Move ${n + 1} goes inside the central $side×$side", "第${n + 1}手必须下在中央 $side×$side 内", "${n + 1}手目は中央の ${side}×${side} の中に打ちます")
                     },
                 )
                 else -> t10Play(cell)
@@ -716,9 +716,9 @@ class GameRepositoryImpl @Inject constructor(
         val next = when {
             cell in four -> return TapResult.Ignored
             cell in draft -> draft - cell
-            draft.size >= Taraguchi10.OFFERS -> return TapResult.Rejected(tr("후보 열 개를 다 골랐습니다", "All ten candidates are down", "十个候选点已选满"))
+            draft.size >= Taraguchi10.OFFERS -> return TapResult.Rejected(tr("후보 열 개를 다 골랐습니다", "All ten candidates are down", "十个候选点已选满", "候補を10個選び終えました"))
             !Taraguchi10.offerAllowed(four, draft, cell, _position.value.size) ->
-                return TapResult.Rejected(tr("이미 고른 후보와 대칭인 자리입니다", "That point mirrors a candidate already down", "该点与已选候选点对称"))
+                return TapResult.Rejected(tr("이미 고른 후보와 대칭인 자리입니다", "That point mirrors a candidate already down", "该点与已选候选点对称", "選んだ候補と対称の場所です"))
             else -> draft + cell
         }
         _state.update { it.copy(t10 = it.t10.copy(draft = next)) }
@@ -757,11 +757,11 @@ class GameRepositoryImpl @Inject constructor(
         }
         val side = _state.value.computerSide.label
         val note = when {
-            swap && byEngine -> tr("$side · 컴퓨터가 색을 바꿨습니다", "$side · the computer swapped", "$side · 计算机交换了执子")
-            swap -> tr("$side · 색을 바꿨습니다", "$side · swapped", "$side · 已交换执子")
+            swap && byEngine -> tr("$side · 컴퓨터가 색을 바꿨습니다", "$side · the computer swapped", "$side · 计算机交换了执子", "${side} · コンピュータが色を交換しました")
+            swap -> tr("$side · 색을 바꿨습니다", "$side · swapped", "$side · 已交换执子", "${side} · 色を交換しました")
             !byEngine -> null
-            option == 2 -> tr("컴퓨터가 5수 후보 열 개를 냅니다", "The computer offers ten fifth moves", "计算机提供十个第5手候选点")
-            else -> tr("컴퓨터가 색을 그대로 둡니다", "The computer keeps the colours", "计算机选择不交换")
+            option == 2 -> tr("컴퓨터가 5수 후보 열 개를 냅니다", "The computer offers ten fifth moves", "计算机提供十个第5手候选点", "コンピュータが5手目の候補を10個出します")
+            else -> tr("컴퓨터가 색을 그대로 둡니다", "The computer keeps the colours", "计算机选择不交换", "コンピュータは色を変えません")
         }
         _state.update {
             it.copy(
@@ -845,7 +845,7 @@ class GameRepositoryImpl @Inject constructor(
                 result = GameResult(GameEnd.DRAW_AGREED, null),
                 thinking = false,
                 clock = it.clock.stop(),
-                log = it.log + tr("무승부를 제안했습니다 (yxdraw)", "Offered a draw (yxdraw)", "已提和 (yxdraw)"),
+                log = it.log + tr("무승부를 제안했습니다 (yxdraw)", "Offered a draw (yxdraw)", "已提和 (yxdraw)", "引き分けを提案しました (yxdraw)"),
             )
         }
     }
@@ -859,7 +859,7 @@ class GameRepositoryImpl @Inject constructor(
                 result = GameResult(GameEnd.RESIGNED, loser.other()),
                 thinking = false,
                 clock = it.clock.stop(),
-                log = it.log + tr("기권했습니다 (yxresign)", "Resigned (yxresign)", "已认输 (yxresign)"),
+                log = it.log + tr("기권했습니다 (yxresign)", "Resigned (yxresign)", "已认输 (yxresign)", "投了しました (yxresign)"),
             )
         }
     }

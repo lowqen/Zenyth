@@ -85,9 +85,9 @@ internal fun MiniAnalysisContent(ui: BoardUiState, onOpen: () -> Unit, onPause: 
                 Column(Modifier.weight(1f)) {
                     Text(
                         when {
-                            ui.game.thinking -> tr("엔진이 생각 중", "Engine thinking", "引擎思考中")
+                            ui.game.thinking -> tr("엔진이 생각 중", "Engine thinking", "引擎思考中", "エンジンが考え中")
                             best != null -> best.label(ui.render.size)
-                            else -> tr("읽는 중", "Reading", "读取中")
+                            else -> tr("읽는 중", "Reading", "读取中", "読み中")
                         },
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold).tabular(),
                         maxLines = 1,
@@ -95,9 +95,9 @@ internal fun MiniAnalysisContent(ui: BoardUiState, onOpen: () -> Unit, onPause: 
                     )
                     Text(
                         listOfNotNull(
-                            stats?.winRatePct?.let { tr("승률 $it%", "Win $it%", "胜率 $it%") },
-                            stats?.depth?.takeIf { it > 0 }?.let { tr("깊이 $it", "Depth $it", "深度 $it") },
-                            tr("${ui.moveCount}수", "move ${ui.moveCount}", "第${ui.moveCount}手"),
+                            stats?.winRatePct?.let { tr("승률 $it%", "Win $it%", "胜率 $it%", "勝率 ${it}%") },
+                            stats?.depth?.takeIf { it > 0 }?.let { tr("깊이 $it", "Depth $it", "深度 $it", "深さ ${it}") },
+                            tr("${ui.moveCount}수", "move ${ui.moveCount}", "第${ui.moveCount}手", "${ui.moveCount}手目"),
                         ).joinToString(" · "),
                         style = MaterialTheme.typography.labelMedium.tabular(),
                         color = scheme.onSurfaceVariant,
@@ -113,7 +113,7 @@ internal fun MiniAnalysisContent(ui: BoardUiState, onOpen: () -> Unit, onPause: 
                         contentColor = scheme.onPrimary,
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Filled.Pause, contentDescription = tr("엔진 멈춤", "Pause engine", "暂停引擎"))
+                            Icon(Icons.Filled.Pause, contentDescription = tr("엔진 멈춤", "Pause engine", "暂停引擎", "エンジンを止める"))
                         }
                     }
                 }
@@ -191,7 +191,7 @@ internal fun ResearchMiniContent(run: ResearchRun, onOpen: () -> Unit, onStop: (
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             Icons.Filled.Stop,
-                            contentDescription = if (run.prove) tr("증명 중지", "Stop the proof", "停止证明") else tr("리뷰 중지", "Stop the review", "停止复盘"),
+                            contentDescription = if (run.prove) tr("증명 중지", "Stop the proof", "停止证明", "証明を中止") else tr("리뷰 중지", "Stop the review", "停止复盘", "レビューを中止"),
                         )
                     }
                 }

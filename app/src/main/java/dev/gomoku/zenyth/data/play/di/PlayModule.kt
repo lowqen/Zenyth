@@ -57,6 +57,7 @@ object PlayModule {
                         roster = asset("bots/roster.json"),
                         engineLevels = asset("bots/engine-levels.json"),
                         chinese = asset("bots/zh.json"),
+                        japanese = asset("bots/ja.json"),
                         adaptive = asset("bots/adaptive.json"),
                     ),
                     BotOpenings(

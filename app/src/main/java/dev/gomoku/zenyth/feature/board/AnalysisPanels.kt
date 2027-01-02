@@ -87,13 +87,13 @@ internal fun AnalysisCard(
     var detail by remember { mutableStateOf(prefs?.isOpen("engine-detail", false) ?: false) }
     CalmCard(modifier) {
         val (word, color) = engineWord(ui.connection)
-        CardTitle(tr("엔진", "Engine", "引擎")) {
+        CardTitle(tr("엔진", "Engine", "引擎", "エンジン")) {
             StatusDot(color)
             Text(
                 when {
-                    ui.analyzing && ui.defending -> tr("방어수 탐색 중", "Searching defences", "正在搜索防守")
-                    ui.balancing -> tr("균형점 탐색 중", "Balancing", "正在寻找平衡点")
-                    ui.analyzing -> tr("분석 중", "Analysing", "分析中")
+                    ui.analyzing && ui.defending -> tr("방어수 탐색 중", "Searching defences", "正在搜索防守", "防手を探索中")
+                    ui.balancing -> tr("균형점 탐색 중", "Balancing", "正在寻找平衡点", "均衡点を探索中")
+                    ui.analyzing -> tr("분석 중", "Analysing", "分析中", "解析中")
                     else -> word
                 },
                 style = MaterialTheme.typography.labelLarge,
@@ -104,20 +104,20 @@ internal fun AnalysisCard(
             val chrome = LocalShellChrome.current
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Hint(
-                    if (ui.connection is ConnectionState.Error) tr("엔진을 띄우지 못했습니다", "The engine failed to start", "引擎未能启动")
-                    else tr("엔진이 꺼져 있습니다", "The engine is off", "引擎已关闭"),
+                    if (ui.connection is ConnectionState.Error) tr("엔진을 띄우지 못했습니다", "The engine failed to start", "引擎未能启动", "エンジンを起動できませんでした")
+                    else tr("엔진이 꺼져 있습니다", "The engine is off", "引擎已关闭", "エンジンは停止しています"),
                     Modifier.weight(1f),
                 )
                 if (ui.connection is ConnectionState.Disconnected || ui.connection is ConnectionState.Error) {
-                    FilledTonalButton(onClick = { chrome?.onStartEngine?.invoke() }) { Text(tr("엔진 켜기", "Start engine", "启动引擎")) }
+                    FilledTonalButton(onClick = { chrome?.onStartEngine?.invoke() }) { Text(tr("엔진 켜기", "Start engine", "启动引擎", "エンジンを起動")) }
                 }
             }
         }
         val snap = ui.shown
         if (ui.stale) {
             Hint(
-                if (ui.analyzing) tr("새 국면을 읽는 중 · 직전 국면(${ui.staleAt}수)의 분석", "Reading the new position · showing move ${ui.staleAt}", "正在读取新局面 · 显示第 ${ui.staleAt} 手的分析")
-                else tr("정지됨 · 직전 국면(${ui.staleAt}수)의 분석", "Stopped · showing the analysis after move ${ui.staleAt}", "已停止 · 显示第 ${ui.staleAt} 手后的分析"),
+                if (ui.analyzing) tr("새 국면을 읽는 중 · 직전 국면(${ui.staleAt}수)의 분석", "Reading the new position · showing move ${ui.staleAt}", "正在读取新局面 · 显示第 ${ui.staleAt} 手的分析", "新しい局面を読み込み中 · 直前の局面(${ui.staleAt}手目)の解析")
+                else tr("정지됨 · 직전 국면(${ui.staleAt}수)의 분석", "Stopped · showing the analysis after move ${ui.staleAt}", "已停止 · 显示第 ${ui.staleAt} 手后的分析", "停止中 · 直前の局面(${ui.staleAt}手目)の解析"),
             )
         }
         val blank = snap == null || (snap.pvs.isEmpty() && snap.stats.depth == 0)
@@ -126,10 +126,10 @@ internal fun AnalysisCard(
         val size = ui.render.size
         Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StatTile(tr("승률", "Win rate", "胜率"), s.winRatePct?.let { "$it%" } ?: "–", Modifier.weight(1f), big = true)
-                StatTile(tr("평가", "Eval", "评价"), evalText(s.mate, s.evalCp), Modifier.weight(1f), big = true)
+                StatTile(tr("승률", "Win rate", "胜率", "勝率"), s.winRatePct?.let { "$it%" } ?: "–", Modifier.weight(1f), big = true)
+                StatTile(tr("평가", "Eval", "评价", "評価"), evalText(s.mate, s.evalCp), Modifier.weight(1f), big = true)
                 StatTile(
-                    tr("깊이", "Depth", "深度"),
+                    tr("깊이", "Depth", "深度", "深さ"),
                     if (s.depth > 0) (if (s.selDepth > 0) "${s.depth}/${s.selDepth}" else "${s.depth}") else "–",
                     Modifier.weight(1f),
                     big = true,
@@ -137,13 +137,13 @@ internal fun AnalysisCard(
             }
             if (detail) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    StatTile(tr("시간", "Time", "用时"), s.timeMs?.let { timeText(it) } ?: tr("없음", "None", "无"), Modifier.weight(1f))
-                    StatTile(tr("노드", "Nodes", "结点"), compact(s.nodes), Modifier.weight(1f))
-                    StatTile(tr("속도", "Speed", "速度"), s.speed?.let { compact(it) + "/s" } ?: tr("없음", "None", "无"), Modifier.weight(1f))
+                    StatTile(tr("시간", "Time", "用时", "時間"), s.timeMs?.let { timeText(it) } ?: tr("없음", "None", "无", "なし"), Modifier.weight(1f))
+                    StatTile(tr("노드", "Nodes", "结点", "ノード"), compact(s.nodes), Modifier.weight(1f))
+                    StatTile(tr("속도", "Speed", "速度", "速度"), s.speed?.let { compact(it) + "/s" } ?: tr("없음", "None", "无", "なし"), Modifier.weight(1f))
                 }
             }
             Text(
-                if (detail) tr("세부 수치 접기", "Hide details", "收起详细数据") else tr("세부 수치", "Details", "详细数据"),
+                if (detail) tr("세부 수치 접기", "Hide details", "收起详细数据", "詳細を閉じる") else tr("세부 수치", "Details", "详细数据", "詳細"),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier
@@ -221,17 +221,17 @@ internal fun AnalysisOptions(
     onNote: (String) -> Unit,
     onRule: (Int) -> Unit,
 ) {
-    val time = if (ui.analysisSec <= 0) tr("무제한", "Unlimited", "不限时") else tr("${ui.analysisSec}초", "${ui.analysisSec}s", "${ui.analysisSec} 秒")
+    val time = if (ui.analysisSec <= 0) tr("무제한", "Unlimited", "不限时", "無制限") else tr("${ui.analysisSec}초", "${ui.analysisSec}s", "${ui.analysisSec} 秒", "${ui.analysisSec}秒")
     DisclosureCard(
         id = "analysis-options",
-        title = tr("분석 설정", "Analysis settings", "分析设置"),
-        summary = ruleLabel(ui.baseRule) + " · $time · " + tr("후보 ${ui.multiPv}수", "${ui.multiPv} candidates", "候选 ${ui.multiPv} 手"),
+        title = tr("분석 설정", "Analysis settings", "分析设置", "解析の設定"),
+        summary = ruleLabel(ui.baseRule) + " · $time · " + tr("후보 ${ui.multiPv}수", "${ui.multiPv} candidates", "候选 ${ui.multiPv} 手", "候補 ${ui.multiPv}手"),
     ) {
         // An opening rule from a PC file (3 to 7) reads as the rule under it.
-        FieldRow(tr("룰", "Rule", "规则"), note = tr("바꾸면 분석이 멈춥니다", "Changing it stops the analysis", "更改会停止分析")) {
+        FieldRow(tr("룰", "Rule", "规则", "ルール"), note = tr("바꾸면 분석이 멈춥니다", "Changing it stops the analysis", "更改会停止分析", "変更すると解析が止まります")) {
             ChoiceChips(options = (0..2).map { it to ruleLabel(it) }, selected = ui.baseRule, onSelect = onRule)
         }
-        FieldRow(tr("분석 시간", "Analysis time", "分析时间")) {
+        FieldRow(tr("분석 시간", "Analysis time", "分析时间", "解析時間")) {
             TimePicker(
                 valueMs = ui.analysisSec * 1000L,
                 presetsMs = GameLevels.ANALYSIS_SECS.map { it * 1000L },
@@ -240,7 +240,7 @@ internal fun AnalysisOptions(
                 onNote = onNote,
             )
         }
-        FieldRow(tr("후보 수", "Candidates", "候选数"), note = tr("늘리면 수마다 얕게 읽음", "More lines, each read shallower", "越多每条越浅")) {
+        FieldRow(tr("후보 수", "Candidates", "候选数", "候補数"), note = tr("늘리면 수마다 얕게 읽음", "More lines, each read shallower", "越多每条越浅", "増やすと一手ごとの読みは浅くなります")) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { onMultiPv(ui.multiPv - 1) }, enabled = ui.multiPv > 1) {
                     Text("−", style = MaterialTheme.typography.titleLarge)
@@ -253,8 +253,8 @@ internal fun AnalysisOptions(
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(tr("정지하면 최선수 두기", "Play the best move on stop", "停止时下出最佳着法"), style = MaterialTheme.typography.labelLarge)
-                Hint(tr("빈 판은 H8", "H8 on an empty board", "空棋盘下 H8"))
+                Text(tr("정지하면 최선수 두기", "Play the best move on stop", "停止时下出最佳着法", "停止したら最善手を打つ"), style = MaterialTheme.typography.labelLarge)
+                Hint(tr("빈 판은 H8", "H8 on an empty board", "空棋盘下 H8", "空の盤では H8"))
             }
             ZenythSwitch(checked = ui.playBestOnStop, onCheckedChange = onPlayBest)
         }
@@ -283,33 +283,33 @@ internal fun ToolsCard(
     onToggleForbidden: () -> Unit,
     onRunScript: (String) -> Unit,
 ) {
-    DisclosureCard(id = "board-tools", title = tr("도구", "Tools", "工具")) {
+    DisclosureCard(id = "board-tools", title = tr("도구", "Tools", "工具", "ツール")) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            AssistChip(onClick = onDefend, enabled = ui.canAnalyze && !ui.busy, label = { Text(tr("모든 방어수", "All defences", "所有防守点")) })
-            AssistChip(onClick = onBalance, enabled = ui.canAnalyze && !ui.busy, label = { Text(tr("균형점 찾기", "Balance", "平衡点")) })
+            AssistChip(onClick = onDefend, enabled = ui.canAnalyze && !ui.busy, label = { Text(tr("모든 방어수", "All defences", "所有防守点", "すべての防手")) })
+            AssistChip(onClick = onBalance, enabled = ui.canAnalyze && !ui.busy, label = { Text(tr("균형점 찾기", "Balance", "平衡点", "均衡点を探す")) })
             if (ui.isRenju) {
                 AssistChip(
                     onClick = onToggleForbidden,
-                    label = { Text(if (ui.showForbidden) tr("금수 숨기기", "Hide forbidden", "隐藏禁手") else tr("금수 표시", "Show forbidden", "显示禁手")) },
+                    label = { Text(if (ui.showForbidden) tr("금수 숨기기", "Hide forbidden", "隐藏禁手", "禁手を隠す") else tr("금수 표시", "Show forbidden", "显示禁手", "禁手を表示")) },
                 )
             }
         }
-        FieldRow(tr("모양 대칭", "Rotate / flip", "旋转 / 翻转")) {
+        FieldRow(tr("모양 대칭", "Rotate / flip", "旋转 / 翻转", "回転・反転")) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf(
                     "90°" to BoardSymmetry.ROTATE_90,
                     "180°" to BoardSymmetry.ROTATE_180,
                     "270°" to BoardSymmetry.ROTATE_270,
-                    tr("좌우", "Mirror ↔", "左右") to BoardSymmetry.MIRROR_LEFT_RIGHT,
-                    tr("상하", "Mirror ↕", "上下") to BoardSymmetry.MIRROR_UP_DOWN,
-                    tr("대각 ＼", "Diagonal ＼", "对角 ＼") to BoardSymmetry.MIRROR_DIAGONAL,
-                    tr("대각 ／", "Diagonal ／", "对角 ／") to BoardSymmetry.MIRROR_ANTI_DIAGONAL,
+                    tr("좌우", "Mirror ↔", "左右", "左右") to BoardSymmetry.MIRROR_LEFT_RIGHT,
+                    tr("상하", "Mirror ↕", "上下", "上下") to BoardSymmetry.MIRROR_UP_DOWN,
+                    tr("대각 ＼", "Diagonal ＼", "对角 ＼", "対角 ＼") to BoardSymmetry.MIRROR_DIAGONAL,
+                    tr("대각 ／", "Diagonal ／", "对角 ／", "対角 ／") to BoardSymmetry.MIRROR_ANTI_DIAGONAL,
                 ).forEach { (label, sym) ->
                     AssistChip(onClick = { onSymmetry(sym) }, enabled = ui.canTransform, label = { Text(label) })
                 }
             }
         }
-        FieldRow(tr("수 이동", "Shift", "平移")) {
+        FieldRow(tr("수 이동", "Shift", "平移", "石をずらす")) {
             Row {
                 listOf(
                     Icons.Filled.ArrowUpward to BoardShift.UP,

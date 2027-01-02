@@ -95,7 +95,7 @@ data class ReleaseNotes(val intro: String? = null, val groups: List<Group> = emp
  * fresh install says nothing — there is no «before» to compare with — and the
  * same notes stay one tap away under 정보.
  *
- * The notes are `assets/whatsnew/<versionCode>.txt`, three languages in one
+ * The notes are `assets/whatsnew/<versionCode>.txt`, four languages in one
  * file (see the file's own header). A release that ships none simply shows
  * nothing; `WhatsNewTest` fails until the current versionCode has its file, so
  * that is a choice rather than an accident.
@@ -115,7 +115,7 @@ object WhatsNew {
     fun shouldShow(seen: Int, current: Int): Boolean = seen < current
 
     /**
-     * `[ko]` / `[en]` / `[zh]` sections. Inside one: `> ` is the welcome
+     * `[ko]` / `[en]` / `[zh]` / `[ja]` sections. Inside one: `> ` is the welcome
      * sentence, `## ` starts a group, `- ` is an item. `#` comments and
      * anything else are ignored.
      */
@@ -132,6 +132,7 @@ object WhatsNew {
                 "[ko]" -> AppLanguage.KOREAN
                 "[en]" -> AppLanguage.ENGLISH
                 "[zh]" -> AppLanguage.CHINESE
+                "[ja]" -> AppLanguage.JAPANESE
                 else -> null
             }
             if (language != null) {
@@ -266,7 +267,7 @@ fun WhatsNewCard(notes: ReleaseNotes, onDismiss: () -> Unit, modifier: Modifier 
             ) {
                 Box(Modifier.padding(horizontal = 20.dp, vertical = 12.dp), contentAlignment = Alignment.Center) {
                     Text(
-                        tr("시작하기", "Get started", "开始使用"),
+                        tr("시작하기", "Get started", "开始使用", "始める"),
                         style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp, fontWeight = FontWeight.Bold),
                     )
                 }
@@ -275,7 +276,7 @@ fun WhatsNewCard(notes: ReleaseNotes, onDismiss: () -> Unit, modifier: Modifier 
                 onClick = { runCatching { uri.openUri(WhatsNew.RELEASES_URL) } },
                 modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 4.dp, bottom = 12.dp).heightIn(min = 48.dp),
             ) {
-                Text(tr("전체 변경 기록", "All releases", "全部更新记录"), style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp))
+                Text(tr("전체 변경 기록", "All releases", "全部更新记录", "すべての変更履歴"), style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp))
             }
         }
     }
@@ -285,6 +286,7 @@ internal fun whatsNewTitle(version: String): String = tr(
     "Zenyth $version${subjectParticle(version)} 나왔어요!",
     "Zenyth $version is here!",
     "Zenyth $version 来了！",
+    "Zenyth $version が出ました！",
 )
 
 /** 이 or 가, by how the last digit is read: 영 일 삼 육 칠 팔 end in a consonant. */

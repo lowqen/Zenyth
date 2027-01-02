@@ -194,6 +194,7 @@ private val AppLanguage.tag: String
         AppLanguage.KOREAN -> "ko"
         AppLanguage.ENGLISH -> "en"
         AppLanguage.CHINESE -> "zh"
+        AppLanguage.JAPANESE -> "ja"
     }
 
 /**
@@ -284,10 +285,10 @@ internal fun SetupContent(
             Spacer(Modifier.height(air))
             SetupButton(
                 when {
-                    asking && notificationsBlocked -> tr("설정에서 켜기", "Turn on in Settings", "在设置中开启")
-                    asking -> tr("알림 켜기", "Turn on notifications", "开启通知")
-                    index == 0 || index == steps.lastIndex -> tr("시작하기", "Get started", "开始使用")
-                    else -> tr("다음", "Next", "下一步")
+                    asking && notificationsBlocked -> tr("설정에서 켜기", "Turn on in Settings", "在设置中开启", "設定でオンにする")
+                    asking -> tr("알림 켜기", "Turn on notifications", "开启通知", "通知をオンにする")
+                    index == 0 || index == steps.lastIndex -> tr("시작하기", "Get started", "开始使用", "始める")
+                    else -> tr("다음", "Next", "下一步", "次へ")
                 },
                 onClick = if (asking) onAskNotifications else onNext,
             )
@@ -302,7 +303,7 @@ internal fun SetupContent(
                     modifier = Modifier.padding(top = 4.dp).heightIn(min = 48.dp),
                     colors = ButtonDefaults.textButtonColors(contentColor = scheme.onSurfaceVariant),
                 ) {
-                    Text(tr("건너뛰기", "Skip", "跳过"), style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp))
+                    Text(tr("건너뛰기", "Skip", "跳过", "スキップ"), style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp))
                 }
             }
             Spacer(Modifier.height(if (asking) 8.dp else air))
@@ -338,7 +339,7 @@ internal fun SetupContent(
         ) {
             if (index > 0) {
                 IconButton(onClick = onBack, modifier = Modifier.align(Alignment.CenterStart)) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr("뒤로", "Back", "返回"), tint = scheme.onSurface)
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr("뒤로", "Back", "返回", "戻る"), tint = scheme.onSurface)
                 }
             }
             if (steps.size > 1) StepDots(steps.size, index, Modifier.align(Alignment.Center))
@@ -394,12 +395,13 @@ private fun Body(text: String) {
 
 @Composable
 private fun WelcomeWords() {
-    Title(tr("Zenyth에\n잘 오셨습니다", "Welcome\nto Zenyth", "欢迎使用\nZenyth"))
+    Title(tr("Zenyth에\n잘 오셨습니다", "Welcome\nto Zenyth", "欢迎使用\nZenyth", "Zenyth へ\nようこそ"))
     Body(
         tr(
             "폰 안에서 도는 오목 · 렌주 엔진이\n다음 한 수를 찾아 드립니다",
             "A gomoku & renju engine on your phone\nfinds the next move",
             "在手机里运行的五子棋 · 连珠引擎\n为你找出下一手",
+            "スマホの中で動く五目・連珠エンジンが\n次の一手を見つけます",
         ),
     )
 }
@@ -410,12 +412,13 @@ private val Greetings = listOf(
     Greeting(AppLanguage.KOREAN, "한국어", "안녕하세요"),
     Greeting(AppLanguage.ENGLISH, "English", "Hello"),
     Greeting(AppLanguage.CHINESE, "中文", "你好"),
+    Greeting(AppLanguage.JAPANESE, "日本語", "こんにちは"),
 )
 
 @Composable
 private fun LanguageWords(onLanguage: (AppLanguage) -> Unit) {
-    Title(tr("언어를 고르세요", "Choose a language", "选择语言"))
-    Body(tr("나중에 설정에서 바꿀 수 있습니다", "You can change it later in Settings", "之后可以在设置中更改"))
+    Title(tr("언어를 고르세요", "Choose a language", "选择语言", "言語を選んでください"))
+    Body(tr("나중에 설정에서 바꿀 수 있습니다", "You can change it later in Settings", "之后可以在设置中更改", "あとで設定から変えられます"))
     // The stone is put down under the finger; the app follows in the new language.
     var chosen by remember { mutableStateOf(appLanguage()) }
     Column(
@@ -484,12 +487,13 @@ private fun LanguageRow(greeting: Greeting, selected: Boolean, onClick: () -> Un
 /** The permission, asked with its reason on screen rather than by Android's bare window. */
 @Composable
 private fun NotificationsWords() {
-    Title(tr("앱을 나가도\n분석은 이어집니다", "Analysis goes on\nwhile you're away", "离开应用\n分析仍会继续"))
+    Title(tr("앱을 나가도\n분석은 이어집니다", "Analysis goes on\nwhile you're away", "离开应用\n分析仍会继续", "アプリを離れても\n解析は続きます"))
     Body(
         tr(
             "그동안 엔진 상태를 알림으로 보여 드립니다",
             "A notification shows the engine's state meanwhile",
             "期间会用通知显示引擎状态",
+            "その間、エンジンの状態を通知でお知らせします",
         ),
     )
 }
@@ -528,13 +532,13 @@ private fun EngineNotice(modifier: Modifier = Modifier) {
                     style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp, fontWeight = FontWeight.Bold),
                 )
                 Text(
-                    tr("분석 중…", "Analysing…", "分析中…"),
+                    tr("분석 중…", "Analysing…", "分析中…", "解析中…"),
                     style = MaterialTheme.typography.bodyMedium,
                     color = scheme.onSurfaceVariant,
                 )
             }
             Text(
-                tr("지금", "now", "现在"),
+                tr("지금", "now", "现在", "今"),
                 style = MaterialTheme.typography.labelMedium,
                 color = scheme.onSurfaceVariant,
                 modifier = Modifier.align(Alignment.Top),
@@ -569,7 +573,7 @@ private fun SetupButton(text: String, onClick: () -> Unit, modifier: Modifier = 
 /** Which step: a dot each, the current one stretched into a pill. TalkBack hears it once. */
 @Composable
 private fun StepDots(count: Int, current: Int, modifier: Modifier = Modifier) {
-    val said = tr("${count}단계 중 ${current + 1}단계", "Step ${current + 1} of $count", "第 ${current + 1} 步，共 $count 步")
+    val said = tr("${count}단계 중 ${current + 1}단계", "Step ${current + 1} of $count", "第 ${current + 1} 步，共 $count 步", "${count}ステップ中 ${current + 1}番目")
     val reduced = LocalReducedMotion.current
     val scheme = MaterialTheme.colorScheme
     Row(

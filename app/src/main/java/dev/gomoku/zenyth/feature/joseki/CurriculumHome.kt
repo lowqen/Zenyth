@@ -56,9 +56,9 @@ import kotlinx.coroutines.launch
 
 internal val CatalogView.label: String
     get() = when (this) {
-        CatalogView.PATH -> tr("학습 경로", "Learning path", "学习路线")
-        CatalogView.OPENINGS -> tr("주형 도감", "Opening atlas", "开局图鉴")
-        CatalogView.ALL -> tr("전체 코스", "All courses", "全部课程")
+        CatalogView.PATH -> tr("학습 경로", "Learning path", "学习路线", "学習ルート")
+        CatalogView.OPENINGS -> tr("주형 도감", "Opening atlas", "开局图鉴", "珠型図鑑")
+        CatalogView.ALL -> tr("전체 코스", "All courses", "全部课程", "すべてのコース")
     }
 
 /** How wide the atlas may grow when it shows its two halves side by side. */
@@ -126,12 +126,12 @@ internal fun CurriculumHome(
         ) {
             item(key = "intro") { Intro(ui, onRefresh) }
             if (curriculum == null) {
-                item(key = "loading") { Hint(tr("불러오는 중", "Loading", "载入中"), Modifier.padding(horizontal = 4.dp)) }
+                item(key = "loading") { Hint(tr("불러오는 중", "Loading", "载入中", "読み込み中"), Modifier.padding(horizontal = 4.dp)) }
                 return@LazyColumn
             }
             val courses = curriculum.courses
             if (courses.isEmpty()) {
-                item(key = "empty") { Hint(tr("아직 실린 코스가 없습니다.", "No courses yet.", "还没有课程。"), Modifier.padding(horizontal = 4.dp)) }
+                item(key = "empty") { Hint(tr("아직 실린 코스가 없습니다.", "No courses yet.", "还没有课程。", "まだコースがありません。"), Modifier.padding(horizontal = 4.dp)) }
                 return@LazyColumn
             }
             if (resume != null) {
@@ -170,7 +170,7 @@ private fun Intro(ui: JosekiUiState, onRefresh: () -> Unit) {
     val lessons = courses.sumOf { it.lessons.size }
     val finished = courses.sumOf { CurriculumCatalog.doneCount(it, done) }
     Column(Modifier.padding(horizontal = 4.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Hint(tr("오프닝 정석을 따라 두며 배웁니다", "Learn the opening joseki by playing them", "通过跟着下来学习开局定式"))
+        Hint(tr("오프닝 정석을 따라 두며 배웁니다", "Learn the opening joseki by playing them", "通过跟着下来学习开局定式", "開局の定石を、打ちながら学びます"))
         if (courses.isNotEmpty()) {
             Text(
                 listOfNotNull(coursesText(courses.size), lessonsText(lessons), if (finished > 0) doneText(finished) else null)
@@ -187,20 +187,20 @@ private fun Intro(ui: JosekiUiState, onRefresh: () -> Unit) {
 private fun SyncLine(ui: JosekiUiState, onRefresh: () -> Unit) {
     val version = ui.curriculum?.version?.takeIf { it.isNotBlank() }
     val state = when {
-        ui.sync.checking -> tr("웹에서 확인하는 중", "Checking the web", "正在联网检查")
-        ui.sync.source == CurriculumSource.ONLINE -> tr("Zenyth Web 과 같음", "Same as Zenyth Web", "与 Zenyth Web 一致")
-        ui.sync.offline -> tr("오프라인 · 기기에 있는 것", "Offline · the copy on this phone", "离线 · 本机已有的版本")
-        else -> tr("기기에 있는 것", "The copy on this phone", "本机已有的版本")
+        ui.sync.checking -> tr("웹에서 확인하는 중", "Checking the web", "正在联网检查", "Web で確認中")
+        ui.sync.source == CurriculumSource.ONLINE -> tr("Zenyth Web 과 같음", "Same as Zenyth Web", "与 Zenyth Web 一致", "Zenyth Web と同じ内容")
+        ui.sync.offline -> tr("오프라인 · 기기에 있는 것", "Offline · the copy on this phone", "离线 · 本机已有的版本", "オフライン · 端末にある内容")
+        else -> tr("기기에 있는 것", "The copy on this phone", "本机已有的版本", "端末にある内容")
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
-            listOfNotNull(version?.let { tr("버전 $it", "Version $it", "版本 $it") }, state).joinToString(" · "),
+            listOfNotNull(version?.let { tr("버전 $it", "Version $it", "版本 $it", "バージョン ${it}") }, state).joinToString(" · "),
             style = MaterialTheme.typography.labelMedium.tabular(),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.weight(1f),
         )
         if (!ui.sync.checking && ui.sync.source != CurriculumSource.ONLINE) {
-            TextButton(onClick = onRefresh) { Text(tr("새로 고침", "Refresh", "刷新")) }
+            TextButton(onClick = onRefresh) { Text(tr("새로 고침", "Refresh", "刷新", "更新")) }
         }
     }
 }
@@ -214,7 +214,7 @@ private fun ResumeCard(course: Course, done: Set<String>, onClick: () -> Unit) {
         Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
             BoardThumb(thumbOf(course, done), 60.dp)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(tr("이어서 학습", "Continue learning", "继续学习"), style = MaterialTheme.typography.labelMedium, color = scheme.primary)
+                Text(tr("이어서 학습", "Continue learning", "继续学习", "続きから学ぶ"), style = MaterialTheme.typography.labelMedium, color = scheme.primary)
                 Text(course.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 CourseMeter(CurriculumCatalog.doneCount(course, done), course.lessons.size)
             }

@@ -102,20 +102,20 @@ class EngineService : LifecycleService() {
 
     private fun buildNotification(state: ConnectionState, health: LinkHealth, heat: Int?, held: Boolean): Notification {
         val status = when {
-            held -> tr("DB 저장 중…", "Saving the database…", "正在保存数据库…")
+            held -> tr("DB 저장 중…", "Saving the database…", "正在保存数据库…", "DB を保存中…")
             health.reconnecting && health.retryInSeconds > 0 ->
-                tr("재연결 대기 ${health.retryInSeconds}초 (${health.attempt}회째)", "Reconnecting in ${health.retryInSeconds}s (attempt ${health.attempt})", "${health.retryInSeconds} 秒后重新连接 (第 ${health.attempt} 次)")
-            health.reconnecting -> tr("재연결 중… (${health.attempt}회째)", "Reconnecting… (attempt ${health.attempt})", "正在重新连接… (第 ${health.attempt} 次)")
-            state is ConnectionState.Connecting -> tr("연결 중…", "Connecting…", "连接中…")
-            state is ConnectionState.Handshaking -> tr("핸드셰이크…", "Handshake…", "握手中…")
-            state is ConnectionState.Ready -> tr("연결됨 · 대기", "Connected · idle", "已连接 · 空闲")
-            state is ConnectionState.Thinking -> tr("분석 중…", "Analysing…", "分析中…")
-            state is ConnectionState.Error -> tr("오류: ${state.reason}", "Error: ${state.reason}", "错误: ${state.reason}")
-            else -> tr("연결 종료", "Disconnected", "连接已结束")
+                tr("재연결 대기 ${health.retryInSeconds}초 (${health.attempt}회째)", "Reconnecting in ${health.retryInSeconds}s (attempt ${health.attempt})", "${health.retryInSeconds} 秒后重新连接 (第 ${health.attempt} 次)", "再接続まで ${health.retryInSeconds}秒 (${health.attempt}回目)")
+            health.reconnecting -> tr("재연결 중… (${health.attempt}회째)", "Reconnecting… (attempt ${health.attempt})", "正在重新连接… (第 ${health.attempt} 次)", "再接続中… (${health.attempt}回目)")
+            state is ConnectionState.Connecting -> tr("연결 중…", "Connecting…", "连接中…", "接続中…")
+            state is ConnectionState.Handshaking -> tr("핸드셰이크…", "Handshake…", "握手中…", "ハンドシェイク中…")
+            state is ConnectionState.Ready -> tr("연결됨 · 대기", "Connected · idle", "已连接 · 空闲", "接続済み · 待機")
+            state is ConnectionState.Thinking -> tr("분석 중…", "Analysing…", "分析中…", "解析中…")
+            state is ConnectionState.Error -> tr("오류: ${state.reason}", "Error: ${state.reason}", "错误: ${state.reason}", "エラー: ${state.reason}")
+            else -> tr("연결 종료", "Disconnected", "连接已结束", "接続終了")
         }
         // The thermal cap (T1) is said here because this is where a user looking at a
         // warm phone will look; the stored thread count is untouched.
-        val text = if (heat == null) status else status + tr(" · 발열·절전으로 ${heat} 스레드", " · $heat threads (heat / saver)", " · 因发热/省电 $heat 线程")
+        val text = if (heat == null) status else status + tr(" · 발열·절전으로 ${heat} 스레드", " · $heat threads (heat / saver)", " · 因发热/省电 $heat 线程", " · 発熱・省電力のため ${heat} スレッド")
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle(getString(R.string.engine_notif_title))
             .setContentText(text)

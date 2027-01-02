@@ -23,7 +23,7 @@ class BoardImageIo @Inject constructor(
 ) {
     suspend fun write(uri: Uri, bytes: ByteArray) = withContext(io) {
         val stream = context.contentResolver.openOutputStream(uri, "wt")
-            ?: error(tr("쓸 수 없습니다: $uri", "Cannot write: $uri", "无法写入: $uri"))
+            ?: error(tr("쓸 수 없습니다: $uri", "Cannot write: $uri", "无法写入: $uri", "書き込めません: ${uri}"))
         stream.use { it.write(bytes) }
     }
 }

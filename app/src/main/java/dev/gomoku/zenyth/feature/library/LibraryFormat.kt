@@ -13,12 +13,17 @@ import kotlin.math.floor
 /** The library's numbers and labels (web `features/library/format.ts`). */
 object LibraryFormat {
 
-    /** Position counts — Korean and Chinese «81만» / «81万», English «810K». */
+    /** Position counts — Korean, Chinese and Japanese «81만» / «81万», English «810K». */
     fun count(n: Long): String = when (appLanguage()) {
         AppLanguage.KOREAN -> when {
             n >= 100_000_000 -> "${trim(n / 1e8)}억"
             n >= 10_000 -> "${trim(n / 1e4)}만"
             else -> NumberFormat.getIntegerInstance(Locale.KOREA).format(n)
+        }
+        AppLanguage.JAPANESE -> when {
+            n >= 100_000_000 -> "${trim(n / 1e8)}億"
+            n >= 10_000 -> "${trim(n / 1e4)}万"
+            else -> NumberFormat.getIntegerInstance(Locale.JAPAN).format(n)
         }
         AppLanguage.CHINESE -> when {
             n >= 100_000_000 -> "${trim(n / 1e8)}亿"
@@ -44,15 +49,15 @@ object LibraryFormat {
     }
 
     /** «12만 국면». */
-    fun positions(n: Long): String = tr("${count(n)} 국면", "${count(n)} positions", "${count(n)} 局面")
+    fun positions(n: Long): String = tr("${count(n)} 국면", "${count(n)} positions", "${count(n)} 局面", "${count(n)}局面")
 
     /** A stats key (`renju-15`, `freestyle-20` …) → «렌주 15». */
     fun rule(key: String): String {
         val m = Regex("^([a-z]+\\d*)-(\\d+(?:x\\d+)?)$").find(key) ?: return key
         val name = when (m.groupValues[1]) {
-            "renju" -> tr("렌주", "Renju", "连珠")
-            "standard" -> tr("표준", "Standard", "标准")
-            "freestyle" -> tr("자유", "Freestyle", "自由")
+            "renju" -> tr("렌주", "Renju", "连珠", "連珠")
+            "standard" -> tr("표준", "Standard", "标准", "スタンダード")
+            "freestyle" -> tr("자유", "Freestyle", "自由", "フリー")
             else -> m.groupValues[1]
         }
         return "$name ${m.groupValues[2]}"
@@ -63,7 +68,7 @@ object LibraryFormat {
         if (rules.isNullOrEmpty()) return null
         val first = rule(rules.entries.maxBy { it.value }.key)
         val others = rules.size - 1
-        return if (others > 0) tr("$first 외 $others", "$first +$others", "$first 等 ${others + 1} 种") else first
+        return if (others > 0) tr("$first 외 $others", "$first +$others", "$first 等 ${others + 1} 种", "${first} ほか ${others}") else first
     }
 
     fun date(ms: Long): String = DateFormat.getDateInstance(DateFormat.MEDIUM, localeOf()).format(Date(ms))
@@ -71,12 +76,13 @@ object LibraryFormat {
     private fun localeOf(): Locale = when (appLanguage()) {
         AppLanguage.KOREAN -> Locale.KOREA
         AppLanguage.CHINESE -> Locale.CHINA
+        AppLanguage.JAPANESE -> Locale.JAPAN
         else -> Locale.US
     }
 
     /** A card's second line — positions and rule once counted, else the size, else «비어 있음». */
     fun subtitle(stats: DbStats?, size: Long): String {
         if (stats != null) return listOfNotNull(positions(stats.records), mainRule(stats.rules)).joinToString(" · ")
-        return if (size > 0) bytes(size) else tr("비어 있음", "Empty", "空")
+        return if (size > 0) bytes(size) else tr("비어 있음", "Empty", "空", "空")
     }
 }

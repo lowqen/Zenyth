@@ -102,9 +102,9 @@ class ExplorerPackStore @Inject constructor(
         OpeningTables.names = names.rows
         OpeningTables.evals = evals.rows
         tableNote = buildString {
-            append(tr("이름 ${names.rows.size}개 · 유불리 ${evals.rows.size}개", "${names.rows.size} names · ${evals.rows.size} grades", "名称 ${names.rows.size} 个 · 优劣 ${evals.rows.size} 个"))
+            append(tr("이름 ${names.rows.size}개 · 유불리 ${evals.rows.size}개", "${names.rows.size} names · ${evals.rows.size} grades", "名称 ${names.rows.size} 个 · 优劣 ${evals.rows.size} 个", "名称 ${names.rows.size}個 · 優劣 ${evals.rows.size}個"))
             val bad = names.bad + evals.bad
-            if (bad > 0) append(tr(" (읽지 못한 줄 ${bad}개)", " (${bad} unreadable lines)", " (无法读取的行 ${bad} 个)"))
+            if (bad > 0) append(tr(" (읽지 못한 줄 ${bad}개)", " (${bad} unreadable lines)", " (无法读取的行 ${bad} 个)", " (読めなかった行 ${bad}個)"))
         }
         _tables.value = _tables.value + 1
     }
@@ -141,13 +141,13 @@ class ExplorerPackStore @Inject constructor(
     suspend fun adopt(built: File): Result<Packs> = withContext(io) {
         runCatching {
             dir.mkdirs()
-            require(built.isFile) { tr("생성된 팩 파일이 없습니다", "No pack file was produced", "没有生成数据包文件") }
+            require(built.isFile) { tr("생성된 팩 파일이 없습니다", "No pack file was produced", "没有生成数据包文件", "作成されたパックファイルがありません") }
             packFile.delete()
-            check(built.renameTo(packFile)) { tr("생성한 데이터를 저장하지 못했습니다", "Could not save the data that was built", "无法保存生成的数据") }
+            check(built.renameTo(packFile)) { tr("생성한 데이터를 저장하지 못했습니다", "Could not save the data that was built", "无法保存生成的数据", "作成したデータを保存できませんでした") }
             // The desktop-format packs of earlier versions are superseded.
             statsFile.delete()
             gamesFile.delete()
-            val loaded = load() ?: error(tr("생성한 데이터를 읽지 못했습니다", "Could not read the data that was built", "无法读取生成的数据"))
+            val loaded = load() ?: error(tr("생성한 데이터를 읽지 못했습니다", "Could not read the data that was built", "无法读取生成的数据", "作成したデータを読み込めませんでした"))
             _packs.value = loaded
             loaded
         }

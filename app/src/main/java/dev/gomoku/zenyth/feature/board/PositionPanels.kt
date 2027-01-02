@@ -79,7 +79,7 @@ internal fun PositionCard(
     modifier: Modifier = Modifier,
 ) {
     CalmCard(modifier) {
-        CardTitle(tr("국면", "Position", "局面")) {
+        CardTitle(tr("국면", "Position", "局面", "局面")) {
             Text(
                 ruleLabel(ui.baseRule),
                 modifier = Modifier.weight(1f),
@@ -97,7 +97,7 @@ internal fun PositionCard(
             )
         }
         if (ui.openingNames.isNotEmpty()) {
-            KeyValue(tr("주형", "Opening", "开局")) {
+            KeyValue(tr("주형", "Opening", "开局", "珠型")) {
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -108,7 +108,7 @@ internal fun PositionCard(
             }
         }
         ui.moveGrade?.let { q ->
-            KeyValue(tr("평가", "Grade", "评级")) {
+            KeyValue(tr("평가", "Grade", "评级", "評価")) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Box(
                         Modifier.size(18.dp).clip(CircleShape).background(hexColor(q.colorHex)),
@@ -123,20 +123,20 @@ internal fun PositionCard(
                 val v = ui.dbValue
                 Text(
                     (v?.let { dbValueText(it.stmMate, it.stmWinRate) + " (${ui.sideToMove.label})" }
-                        ?: tr("값 없음", "No value", "无估值")) +
-                        tr(" · 기록 ${ui.db.snapshot.cells.size}", " · ${ui.db.snapshot.cells.size} records", " · 记录 ${ui.db.snapshot.cells.size} 条"),
+                        ?: tr("값 없음", "No value", "无估值", "値なし")) +
+                        tr(" · 기록 ${ui.db.snapshot.cells.size}", " · ${ui.db.snapshot.cells.size} records", " · 记录 ${ui.db.snapshot.cells.size} 条", " · 記録 ${ui.db.snapshot.cells.size}"),
                     style = MaterialTheme.typography.bodyMedium.tabular(),
                 )
             }
         }
         if (ui.db.snapshot.comment.isNotBlank()) {
-            KeyValue(tr("주석", "Note", "注释")) {
+            KeyValue(tr("주석", "Note", "注释", "コメント")) {
                 val base = MaterialTheme.typography.bodyMedium
                 Text(ui.db.snapshot.comment, style = base.copy(fontSize = base.fontSize * ui.dbCommentFont.scale))
             }
         }
         ui.gameName?.let { name ->
-            KeyValue(tr("기보", "Game", "棋谱")) { Text(name, style = MaterialTheme.typography.bodyMedium) }
+            KeyValue(tr("기보", "Game", "棋谱", "棋譜")) { Text(name, style = MaterialTheme.typography.bodyMedium) }
         }
         GameFileKeys(ui, files)
     }
@@ -160,27 +160,27 @@ internal fun PositionCard(
 @Composable
 private fun GameFileKeys(ui: PositionCardUi, files: GameFileActions) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FileKey(Icons.Outlined.FolderOpen, tr("열기", "Open", "打开"), Modifier.weight(1f), onClick = files.open)
+        FileKey(Icons.Outlined.FolderOpen, tr("열기", "Open", "打开", "開く"), Modifier.weight(1f), onClick = files.open)
         FileKey(
             Icons.Outlined.Save,
-            tr("저장", "Save", "保存"),
+            tr("저장", "Save", "保存", "保存"),
             Modifier.weight(1f),
             menu = listOf(
-                FileChoice(tr(".psq 로 저장", "As .psq", "保存为 .psq")) { files.save(GameFileFormat.PSQ) },
-                FileChoice(tr(".sav 로 저장", "As .sav", "保存为 .sav")) { files.save(GameFileFormat.SAV) },
+                FileChoice(tr(".psq 로 저장", "As .psq", "保存为 .psq", ".psq で保存")) { files.save(GameFileFormat.PSQ) },
+                FileChoice(tr(".sav 로 저장", "As .sav", "保存为 .sav", ".sav で保存")) { files.save(GameFileFormat.SAV) },
             ),
         )
         FileKey(
             Icons.Outlined.Share,
-            tr("공유", "Share", "分享"),
+            tr("공유", "Share", "分享", "共有"),
             Modifier.weight(1f),
             menu = listOf(
-                FileChoice(tr("링크 복사", "Copy link", "复制链接"), enabled = ui.moveCount > 0, action = files.copyLink),
-                FileChoice(tr("국면 문자열", "Position string", "局面代码"), action = files.positionString),
-                FileChoice(tr("공유 카드 (이미지)", "Share card (image)", "分享卡片 (图片)"), enabled = ui.moveCount > 0, action = files.saveShareCard),
+                FileChoice(tr("링크 복사", "Copy link", "复制链接", "リンクをコピー"), enabled = ui.moveCount > 0, action = files.copyLink),
+                FileChoice(tr("국면 문자열", "Position string", "局面代码", "局面の文字列"), action = files.positionString),
+                FileChoice(tr("공유 카드 (이미지)", "Share card (image)", "分享卡片 (图片)", "共有カード (画像)"), enabled = ui.moveCount > 0, action = files.saveShareCard),
             ),
         )
-        FileKey(Icons.Outlined.Image, tr("이미지", "Image", "图片"), Modifier.weight(1f), onClick = files.saveImage)
+        FileKey(Icons.Outlined.Image, tr("이미지", "Image", "图片", "画像"), Modifier.weight(1f), onClick = files.saveImage)
     }
 }
 
@@ -264,12 +264,12 @@ internal fun PositionStrip(ui: PositionStripUi, modifier: Modifier = Modifier) {
                     .background(if (ui.sideToMove.name == "BLACK") skin.blackLow else skin.whiteHigh),
             )
             Text(
-                ui.game.result?.describe() ?: tr("${ui.sideToMove.label} 차례", "${ui.sideToMove.label} to move", "轮到${ui.sideToMove.label}"),
+                ui.game.result?.describe() ?: tr("${ui.sideToMove.label} 차례", "${ui.sideToMove.label} to move", "轮到${ui.sideToMove.label}", "${ui.sideToMove.label}の手番"),
                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                 maxLines = 1,
             )
             Text(
-                tr("${ui.moveCount}수", "${ui.moveCount} moves", "${ui.moveCount} 手") +
+                tr("${ui.moveCount}수", "${ui.moveCount} moves", "${ui.moveCount} 手", "${ui.moveCount}手") +
                     (ui.render.lastMove?.let { " · " + it.label(ui.render.size) } ?: ""),
                 style = MaterialTheme.typography.bodyMedium.tabular(),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -296,10 +296,10 @@ internal fun PositionStrip(ui: BoardUiState, modifier: Modifier = Modifier) = Po
 @Composable
 internal fun LinkBackupCard(title: String?, onRestore: () -> Unit, onDrop: () -> Unit) {
     CalmCard {
-        Text(title ?: tr("링크의 국면을 열었습니다", "Opened the linked position", "已打开链接中的局面"), style = MaterialTheme.typography.titleSmall)
+        Text(title ?: tr("링크의 국면을 열었습니다", "Opened the linked position", "已打开链接中的局面", "リンクの局面を開きました"), style = MaterialTheme.typography.titleSmall)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = onRestore) { Text(tr("두던 판으로 돌아가기", "Back to my board", "回到原来的棋盘")) }
-            TextButton(onClick = onDrop) { Text(tr("버리기", "Discard", "丢弃")) }
+            OutlinedButton(onClick = onRestore) { Text(tr("두던 판으로 돌아가기", "Back to my board", "回到原来的棋盘", "元の盤に戻る")) }
+            TextButton(onClick = onDrop) { Text(tr("버리기", "Discard", "丢弃", "破棄")) }
         }
     }
 }

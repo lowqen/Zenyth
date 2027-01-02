@@ -48,15 +48,15 @@ fun ResearchScreen(
     }
     val titles = remember {
         listOf(
-            tr("리뷰·증명", "Review", "复盘·证明"),
-            tr("오프닝", "Openings", "开局"),
-            tr("수순", "Move order", "手顺"),
-            tr("랭킹", "Rankings", "排行"),
+            tr("리뷰·증명", "Review", "复盘·证明", "レビュー・証明"),
+            tr("오프닝", "Openings", "开局", "開局"),
+            tr("수순", "Move order", "手顺", "手順"),
+            tr("랭킹", "Rankings", "排行", "ランキング"),
         )
     }
 
     Column(modifier = modifier.fillMaxSize()) {
-        ZenythTopBar(title = tr("연구", "Research", "研究"))
+        ZenythTopBar(title = tr("연구", "Research", "研究", "研究"))
         ZenythSegmented(
             options = titles.mapIndexed { i, title -> i to title },
             selection = tab,

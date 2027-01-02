@@ -151,7 +151,7 @@ private fun PathStepHead(number: Int, level: CourseLevel, count: Int, finished: 
             contentAlignment = Alignment.Center,
         ) {
             if (all) {
-                Icon(Icons.Filled.Check, tr("완료", "Done", "已完成"), Modifier.size(18.dp), tint = scheme.onPrimary)
+                Icon(Icons.Filled.Check, tr("완료", "Done", "已完成", "完了"), Modifier.size(18.dp), tint = scheme.onPrimary)
             } else {
                 Text("$number", style = MaterialTheme.typography.labelLarge.tabular(), color = scheme.onSecondaryContainer)
             }
@@ -235,14 +235,14 @@ private fun AtlasGroup(direct: Boolean, counts: List<Int>, picked: String?, onPi
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Column(Modifier.padding(horizontal = 4.dp)) {
             Text(
-                if (direct) tr("직접 주형", "Direct openings", "直指开局") else tr("간접 주형", "Indirect openings", "斜指开局"),
+                if (direct) tr("직접 주형", "Direct openings", "直指开局", "直接珠型") else tr("간접 주형", "Indirect openings", "斜指开局", "間接珠型"),
                 style = MaterialTheme.typography.titleSmall,
             )
             Text(
                 if (direct) {
-                    tr("2수가 천원에 곧게 붙은 13주형", "13 openings with move 2 straight next to the center", "第 2 手直接贴在天元旁的 13 种开局")
+                    tr("2수가 천원에 곧게 붙은 13주형", "13 openings with move 2 straight next to the center", "第 2 手直接贴在天元旁的 13 种开局", "2手目が天元にまっすぐ付いた13珠型")
                 } else {
-                    tr("2수가 천원에 비스듬히 붙은 13주형", "13 openings with move 2 diagonal to the center", "第 2 手斜贴在天元旁的 13 种开局")
+                    tr("2수가 천원에 비스듬히 붙은 13주형", "13 openings with move 2 diagonal to the center", "第 2 手斜贴在天元旁的 13 种开局", "2手目が天元に斜めに付いた13珠型")
                 },
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -319,6 +319,7 @@ private fun PickHead(picked: String?, courses: List<Course>) {
                 "주형을 고르면 그 주형의 코스를 수준별로 보여 줍니다.",
                 "Pick an opening to see its courses by level.",
                 "选择一个开局，按水平查看它的课程。",
+                "珠型を選ぶと、そのコースをレベル別に表示します。",
             ),
             Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
         )
@@ -337,7 +338,7 @@ private fun PickHead(picked: String?, courses: List<Course>) {
                 }
             }
             if (n == 0) {
-                Hint(tr("이 주형의 코스는 아직 준비 중입니다.", "Courses for this opening are on the way.", "这个开局的课程正在准备中。"))
+                Hint(tr("이 주형의 코스는 아직 준비 중입니다.", "Courses for this opening are on the way.", "这个开局的课程正在准备中。", "この珠型のコースは準備中です。"))
             }
         }
     }
@@ -375,13 +376,13 @@ internal fun LazyListScope.allRows(
             )
             if (filter.active) {
                 TextButton(onClick = { onQuery(""); onFilter(CourseFilter()) }) {
-                    Text(tr("걸러 보기 지우기", "Clear filters", "清除筛选"))
+                    Text(tr("걸러 보기 지우기", "Clear filters", "清除筛选", "絞り込みを解除"))
                 }
             }
         }
     }
     if (found.isEmpty()) {
-        item(key = "all-empty") { Hint(tr("조건에 맞는 코스가 없습니다.", "No courses match these filters.", "没有符合条件的课程。"), Modifier.padding(horizontal = 4.dp)) }
+        item(key = "all-empty") { Hint(tr("조건에 맞는 코스가 없습니다.", "No courses match these filters.", "没有符合条件的课程。", "条件に合うコースがありません。"), Modifier.padding(horizontal = 4.dp)) }
     } else {
         items(found, key = { "all-${it.id}" }) { c -> CourseCard(c, done, onClick = { onOpen(c.id) }) }
     }
@@ -393,27 +394,27 @@ private fun FilterTools(courses: List<Course>, f: CourseFilter, onQuery: (String
     val counts = CurriculumCatalog.openingCounts(courses)
     val ops = Opening26.abbr.filterIndexed { i, _ -> counts[i] > 0 }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SearchField(f.query, onQuery, tr("코스 · 레슨 제목에서 찾기", "Search course and lesson titles", "在课程和课的标题中搜索"))
-        FilterRow(tr("수준", "Level", "水平")) {
+        SearchField(f.query, onQuery, tr("코스 · 레슨 제목에서 찾기", "Search course and lesson titles", "在课程和课的标题中搜索", "コース・レッスン名から探す"))
+        FilterRow(tr("수준", "Level", "水平", "レベル")) {
             CourseLevel.entries.forEach { lv ->
                 ZenythFilterChip(f.level == lv, { onFilter(f.copy(level = if (f.level == lv) null else lv)) }, { Text(lv.label) })
             }
         }
         if (kinds.isNotEmpty()) {
-            FilterRow(tr("유형", "Type", "类型")) {
+            FilterRow(tr("유형", "Type", "类型", "種類")) {
                 kinds.forEach { k ->
                     ZenythFilterChip(f.kind == k, { onFilter(f.copy(kind = if (f.kind == k) null else k)) }, { Text(k.label) })
                 }
             }
         }
         if (ops.isNotEmpty()) {
-            FilterRow(tr("주형", "Opening", "开局")) {
+            FilterRow(tr("주형", "Opening", "开局", "珠型")) {
                 ops.forEach { o ->
                     ZenythFilterChip(f.opening == o, { onFilter(f.copy(opening = if (f.opening == o) null else o)) }, { Text(openingName(o)) })
                 }
             }
         }
-        FilterRow(tr("관점", "Side", "视角")) {
+        FilterRow(tr("관점", "Side", "视角", "立場")) {
             CourseSide.entries.forEach { s ->
                 ZenythFilterChip(f.side == s, { onFilter(f.copy(side = if (f.side == s) null else s)) }, { Text(s.label) })
             }
@@ -449,7 +450,7 @@ internal fun SearchField(query: String, onQuery: (String) -> Unit, placeholder: 
         trailingIcon = if (query.isNotEmpty()) {
             {
                 IconButton(onClick = { onQuery("") }) {
-                    Icon(Icons.Filled.Close, contentDescription = tr("지우기", "Clear", "清除"))
+                    Icon(Icons.Filled.Close, contentDescription = tr("지우기", "Clear", "清除", "消去"))
                 }
             }
         } else {

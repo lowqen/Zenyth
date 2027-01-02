@@ -208,7 +208,7 @@ class LibraryAttachController(
         } catch (e: CancellationException) {
             throw e
         } catch (t: Throwable) {
-            return@withLock AttachOutcome.Failed(tr("준비 실패: ", "Could not prepare: ", "准备失败: ") + (t.message ?: t::class.java.simpleName))
+            return@withLock AttachOutcome.Failed(tr("준비 실패: ", "Could not prepare: ", "准备失败: ", "準備できませんでした: ") + (t.message ?: t::class.java.simpleName))
         }
 
         val live = engine.isLocal && engine.state.value.isLive && engine.holdsDatabase
@@ -217,14 +217,14 @@ class LibraryAttachController(
             val size = current?.path?.let { sizeHintOf(File(it)) } ?: 0L
             val folded = fold(size)
             if (folded is Fold.Failed) {
-                return@withLock AttachOutcome.Failed(tr("지금 DB 저장 실패 — 바꾸지 않았습니다: ", "Saving the current DB failed — nothing switched: ", "当前数据库保存失败，未切换: ") + folded.reason)
+                return@withLock AttachOutcome.Failed(tr("지금 DB 저장 실패 — 바꾸지 않았습니다: ", "Saving the current DB failed — nothing switched: ", "当前数据库保存失败，未切换: ", "今の DB を保存できませんでした — 切り替えていません: ") + folded.reason)
             }
             current?.let { noteSavedNow(it) }
             engine.send(EngineCommand.Info("usedatabase", "0"))
             if (!loadLive(target.path, sizeHintOf(File(target.path)))) {
                 // Put the old one back rather than leave the engine with nothing.
                 current?.let { loadLive(it.path, sizeHintOf(File(it.path))) }
-                return@withLock AttachOutcome.Failed(tr("엔진이 새 DB 를 열지 못했습니다", "The engine could not open the new DB", "引擎无法打开新数据库"))
+                return@withLock AttachOutcome.Failed(tr("엔진이 새 DB 를 열지 못했습니다", "The engine could not open the new DB", "引擎无法打开新数据库", "エンジンが新しい DB を開けませんでした"))
             }
             runCatching { database.refresh() }
         }
@@ -259,7 +259,7 @@ class LibraryAttachController(
         val m = store.markForEntry(entryId)?.takeIf { it.dirty } ?: return@withLock null
         when (val o = writeBack(m.key).also { report(it) }) {
             is WriteBackOutcome.Deferred -> o.reason
-            is WriteBackOutcome.Conflict -> tr("폴더의 파일이 그새 바뀌어 기기 사본을 «${o.name}» 으로 따로 두었습니다. 다시 고르세요", "The folder's file changed meanwhile — this device's copy is now «${o.name}». Choose again", "文件夹中的文件已被修改，本机副本另存为«${o.name}»，请重新选择")
+            is WriteBackOutcome.Conflict -> tr("폴더의 파일이 그새 바뀌어 기기 사본을 «${o.name}» 으로 따로 두었습니다. 다시 고르세요", "The folder's file changed meanwhile — this device's copy is now «${o.name}». Choose again", "文件夹中的文件已被修改，本机副本另存为«${o.name}»，请重新选择", "フォルダのファイルが途中で変わったため、端末のコピーを「${o.name}」として別に残しました。もう一度選んでください")
             else -> null
         }
     }
@@ -347,7 +347,7 @@ class LibraryAttachController(
         val start = store.mark(key) ?: return WriteBackOutcome.Clean
         if (!start.dirty) return WriteBackOutcome.Clean
         val source = sourceOf(start.sourceId) ?: return WriteBackOutcome.Deferred("no source ${start.sourceId}")
-        if (source.access.value == SourceAccess.LOST) return WriteBackOutcome.Deferred(tr("폴더 권한 없음", "Folder access lost", "文件夹权限丢失"))
+        if (source.access.value == SourceAccess.LOST) return WriteBackOutcome.Deferred(tr("폴더 권한 없음", "Folder access lost", "文件夹权限丢失", "フォルダへのアクセス権なし"))
         val attached = store.attached()?.entryId == start.entryId
         if (attached && engine.isLocal && engine.state.value.isLive && engine.holdsDatabase) {
             val folded = fold(store.stagingFile(key).length())
@@ -521,7 +521,7 @@ class LibraryAttachController(
         val limit = timeoutFor(sizeHint)
         if (database.fileState.value.saving) {
             withTimeoutOrNull(limit) { database.fileState.first { !it.saving } }
-                ?: return Fold.Failed(tr("이전 저장이 끝나지 않음", "The previous save never ended", "上一次保存未结束"))
+                ?: return Fold.Failed(tr("이전 저장이 끝나지 않음", "The previous save never ended", "上一次保存未结束", "前の保存が終わっていません"))
         }
         val ends = saveEnds.value
         val errors = dbErrors.value
@@ -534,7 +534,7 @@ class LibraryAttachController(
         return when (ok) {
             true -> Fold.Done
             false -> Fold.Failed(lastDbError)
-            null -> Fold.Failed(tr("저장 응답 없음", "No answer to the save", "保存无响应"))
+            null -> Fold.Failed(tr("저장 응답 없음", "No answer to the save", "保存无响应", "保存の応答なし"))
         }
     }
 
@@ -570,7 +570,7 @@ class LibraryAttachController(
 
         private fun looksLikeDb(text: String): Boolean = text.contains("database", ignoreCase = true)
 
-        fun conflictTitle(stem: String) = "$stem (${tr("이 기기", "this device", "本机")})"
+        fun conflictTitle(stem: String) = "$stem (${tr("이 기기", "this device", "本机", "この端末")})"
 
         fun stemOf(name: String) = if (name.endsWith(".db", ignoreCase = true)) name.dropLast(3) else name
 

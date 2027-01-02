@@ -151,7 +151,7 @@ internal fun DesignHeader(onBack: () -> Unit, onSearch: () -> Unit) {
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold,
         )
-        RoundKey(Icons.Filled.Search, tr("검색", "Search", "搜索"), onSearch, Modifier.padding(end = 4.dp))
+        RoundKey(Icons.Filled.Search, tr("검색", "Search", "搜索", "検索"), onSearch, Modifier.padding(end = 4.dp))
     }
 }
 
@@ -159,8 +159,8 @@ internal fun DesignHeader(onBack: () -> Unit, onSearch: () -> Unit) {
 internal fun DesignTabs(tab: Int, onTab: (Int) -> Unit, modifier: Modifier = Modifier) {
     ConnectedButtons(
         options = listOf(
-            ConnectedOption(0, tr("테마", "Theme", "主题")),
-            ConnectedOption(1, tr("글자와 움직임", "Text and motion", "文字与动效")),
+            ConnectedOption(0, tr("테마", "Theme", "主题", "テーマ")),
+            ConnectedOption(1, tr("글자와 움직임", "Text and motion", "文字与动效", "文字と動き")),
         ),
         selected = tab,
         onSelect = onTab,
@@ -185,9 +185,9 @@ private fun rememberFontPick(prefs: UiPrefs): () -> Unit {
                 AppFont.apply(context, prefs)
                 val words = when (error) {
                     null -> null
-                    AppFont.ImportError.TOO_LARGE -> tr("10MB가 넘는 글꼴은 쓸 수 없습니다", "The font is over 10 MB", "字体超过 10MB")
-                    AppFont.ImportError.NOT_A_FONT -> tr("TTF나 OTF 글꼴이 아닙니다", "Not a TTF or OTF font", "不是 TTF 或 OTF 字体")
-                    AppFont.ImportError.UNREADABLE -> tr("파일을 읽지 못했습니다", "The file could not be read", "无法读取文件")
+                    AppFont.ImportError.TOO_LARGE -> tr("10MB가 넘는 글꼴은 쓸 수 없습니다", "The font is over 10 MB", "字体超过 10MB", "10MB を超えるフォントは使えません")
+                    AppFont.ImportError.NOT_A_FONT -> tr("TTF나 OTF 글꼴이 아닙니다", "Not a TTF or OTF font", "不是 TTF 或 OTF 字体", "TTF または OTF のフォントではありません")
+                    AppFont.ImportError.UNREADABLE -> tr("파일을 읽지 못했습니다", "The file could not be read", "无法读取文件", "ファイルを読み込めませんでした")
                 }
                 if (words != null) snackbar.showSnackbar(words)
             }

@@ -86,9 +86,9 @@ fun JosekiScreen(
             .then(if (onList) Modifier.nestedScroll(header.nestedScrollConnection) else Modifier.padding(bottom = LocalBarInset.current)),
     ) {
         if (onList) {
-            ZenythCollapsingTopBar(title = tr("정석", "Joseki", "定式"), scrollBehavior = header)
+            ZenythCollapsingTopBar(title = tr("정석", "Joseki", "定式", "定石"), scrollBehavior = header)
         } else {
-            ZenythTopBar(title = tr("정석", "Joseki", "定式"))
+            ZenythTopBar(title = tr("정석", "Joseki", "定式", "定石"))
         }
         when {
             lesson != null && course != null -> LessonPage(ui, course, lesson, viewModel)
@@ -111,7 +111,7 @@ fun JosekiScreen(
             }
             else -> {
                 ZenythSegmented(
-                    options = listOf(0 to tr("공식 커리큘럼", "Curriculum", "官方课程"), 1 to tr("내 정석", "My joseki", "我的定式")),
+                    options = listOf(0 to tr("공식 커리큘럼", "Curriculum", "官方课程", "公式カリキュラム"), 1 to tr("내 정석", "My joseki", "我的定式", "自分の定石")),
                     selection = nav.tab,
                     onSelect = viewModel::onTab,
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),

@@ -196,7 +196,7 @@ class AttachedDbStore(
      *
      * Null only when even that failed — the template's `rapfi.db` then, as before.
      */
-    suspend fun bootPath(title: String = tr("내 DB", "My DB", "我的数据库")): String? = bootLock.withLock {
+    suspend fun bootPath(title: String = tr("내 DB", "My DB", "我的数据库", "自分の DB")): String? = bootLock.withLock {
         withContext(Dispatchers.IO) {
             sweepTemps()
             val migrated = LegacyDbMigration(engineDir, app, clock).run(title)

@@ -38,7 +38,7 @@ class GameFileIo @Inject constructor(
 
     suspend fun write(uri: Uri, bytes: ByteArray) = withContext(io) {
         context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(bytes) }
-            ?: error(tr("파일을 열 수 없습니다", "Could not open the file", "无法打开文件"))
+            ?: error(tr("파일을 열 수 없습니다", "Could not open the file", "无法打开文件", "ファイルを開けません"))
     }
 
     /** The display name of a picked document, for report titles and the queue. */

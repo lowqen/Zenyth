@@ -28,7 +28,7 @@ class PlaySessionTest {
 
     private fun asset(name: String) = File("src/main/assets/$name").readText()
     private val data = PlayData(
-        BotCatalog.parse(asset("bots/roster.json"), asset("bots/engine-levels.json"), asset("bots/zh.json"), asset("bots/adaptive.json")),
+        BotCatalog.parse(asset("bots/roster.json"), asset("bots/engine-levels.json"), asset("bots/zh.json"), asset("bots/ja.json"), asset("bots/adaptive.json")),
         BotOpenings(
             asset("bots/human-openings.json"),
             asset("bots/joseki-book.json"),
@@ -273,14 +273,16 @@ class PlaySessionTest {
         assertThat(store.saved.game).isNull()
     }
 
+    /** «Swap after move 1» is not offered any more, but a game begun with it goes on. */
     @Test
-    fun `the swap after move one goes to whoever plays white`() = runTest {
+    fun `an old game with the swap after move one goes on, and the next is free renju`() = runTest {
+        val old = PlaySetup(opening = PlayOpening.SWAP_FIRST, color = ColorChoice.WHITE)
+        store.saved = SavedPlay(
+            old,
+            PlayGame("a", old, data.catalog.levels[9].id, 1, 1, 0, humanBlack = false, cells = listOf(m("H14").run { y * 15 + x })),
+        )
         val s = session()
-        s.setSetup(PlaySetup(opening = PlayOpening.SWAP_FIRST, color = ColorChoice.WHITE))
-        s.start()
-        settle()
-        // The bot opened at the edge, and the player decides.
-        assertThat(s.game.moves).containsExactly(Move(7, 1))
+        assertThat(s.state.value.setup.opening).isEqualTo(PlayOpening.NONE)
         assertThat(s.state.value.ask).isEqualTo(T10Step.Swap(1))
         assertThat(s.tap(m("H8"))).isNotNull()
         s.answer(T10Choice.SWAP)
@@ -289,14 +291,10 @@ class PlaySessionTest {
         assertThat(s.game.swaps).containsExactly(1)
         assertThat(s.game.cells).hasSize(2)
 
-        s.setSetup(PlaySetup(opening = PlayOpening.SWAP_FIRST, color = ColorChoice.BLACK))
-        s.start()
-        playOut(s, "H8")
-        // A centre stone is taken; the player is White now, and to move.
-        assertThat(s.game.humanBlack).isFalse()
-        assertThat(s.game.cells).hasSize(1)
+        s.rematch()
+        settle()
+        assertThat(s.game.setup.opening).isEqualTo(PlayOpening.NONE)
         assertThat(s.state.value.ask).isNull()
-        assertThat(s.game.canUndo).isFalse()
     }
 
     @Test
@@ -493,7 +491,7 @@ class PlaySessionTest {
     fun `every bot can be picked, has Chinese, and next leads up its category`() {
         val catalog = data.catalog
         assertThat(PLAY_CATEGORIES.flatMap { catalog.inCategory(it) }).hasSize(61)
-        assertThat(catalog.characters.filter { it.name.zh == null || it.blurb?.zh == null }).isEmpty()
+        assertThat(catalog.characters.filter { it.name.zh == null || it.blurb?.zh == null || it.name.ja == null || it.blurb?.ja == null }).isEmpty()
         for (category in PLAY_CATEGORIES) {
             var setup: PlaySetup? = PlaySetup(category = category, level = 1)
             val seen = ArrayList<String>()

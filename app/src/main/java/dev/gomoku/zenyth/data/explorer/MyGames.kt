@@ -90,8 +90,8 @@ class MyGames @Inject constructor(
             }
             val thisYear = Calendar.getInstance().get(Calendar.YEAR)
             listOfNotNull(
-                sessions?.game?.to(tr("대국 보드", "Game board", "对局棋盘")),
-                sessions?.analysis?.to(tr("분석 보드", "Analysis board", "分析棋盘")),
+                sessions?.game?.to(tr("대국 보드", "Game board", "对局棋盘", "対局の盤")),
+                sessions?.analysis?.to(tr("분석 보드", "Analysis board", "分析棋盘", "解析の盤")),
             ).forEach { (board, label) ->
                 val line = board.moves() + board.future()
                 add(board.size, MyGame(board.name ?: label, line, board.result() ?: Referee.result(line, board.size, true), thisYear))
@@ -129,11 +129,11 @@ class MyGames @Inject constructor(
                 RifTables(
                     date = date,
                     countries = emptyMap(),
-                    rules = mapOf(0 to tr("내 기보", "My games", "我的棋谱")),
+                    rules = mapOf(0 to tr("내 기보", "My games", "我的棋谱", "自分の棋譜")),
                     openings = emptyMap(),
                     players = mapOf(
-                        BLACK to RifPlayer(BLACK, tr("흑", "Black", "黑"), "", -1),
-                        WHITE to RifPlayer(WHITE, tr("백", "White", "白"), "", -1),
+                        BLACK to RifPlayer(BLACK, tr("흑", "Black", "黑", "黒"), "", -1),
+                        WHITE to RifPlayer(WHITE, tr("백", "White", "白", "白"), "", -1),
                     ),
                     tournaments = games.withIndex().associate { (i, g) ->
                         i to RifTournament(id = i, name = g.name, country = -1, year = g.year, start = "", end = "", rated = 0)

@@ -127,17 +127,17 @@ internal class BoardUiMapper(private val liveRecords: () -> List<PositionRecord>
 
     private fun reviewRun(r: ReviewProgress): ResearchRun {
         val positions = r.total + 1
-        val queue = r.queue?.let { tr("큐 ${it.index}/${it.total} · ", "Queue ${it.index}/${it.total} · ", "队列 ${it.index}/${it.total} · ") }.orEmpty()
+        val queue = r.queue?.let { tr("큐 ${it.index}/${it.total} · ", "Queue ${it.index}/${it.total} · ", "队列 ${it.index}/${it.total} · ", "キュー ${it.index}/${it.total} · ") }.orEmpty()
         val reading = r.best?.let { best ->
             listOfNotNull(
-                tr("최선 ${best.label(r.size)}", "Best ${best.label(r.size)}", "最佳 ${best.label(r.size)}"),
+                tr("최선 ${best.label(r.size)}", "Best ${best.label(r.size)}", "最佳 ${best.label(r.size)}", "最善 ${best.label(r.size)}"),
                 mateOrRate(r.mate, r.winRatePct),
-                r.depth.takeIf { it > 0 }?.let { tr("깊이 $it", "depth $it", "深度 $it") },
+                r.depth.takeIf { it > 0 }?.let { tr("깊이 $it", "depth $it", "深度 $it", "深さ ${it}") },
             ).joinToString(" · ")
-        } ?: tr("읽는 중", "Reading", "读取中")
+        } ?: tr("읽는 중", "Reading", "读取中", "読み中")
         return ResearchRun(
             prove = false,
-            title = queue + tr("게임 리뷰 · 국면 ${r.index}/$positions", "Game review · position ${r.index}/$positions", "对局复盘 · 局面 ${r.index}/$positions"),
+            title = queue + tr("게임 리뷰 · 국면 ${r.index}/$positions", "Game review · position ${r.index}/$positions", "对局复盘 · 局面 ${r.index}/$positions", "棋譜レビュー · 局面 ${r.index}/${positions}"),
             detail = reading,
             stones = r.line.take(r.index),
             fraction = r.fraction,
@@ -154,19 +154,19 @@ internal class BoardUiMapper(private val liveRecords: () -> List<PositionRecord>
         val searching = p.phase == ProvePhase.SEARCH
         val detail = if (searching) {
             listOfNotNull(
-                if (p.attack) tr("공격", "Attack", "进攻") else tr("방어", "Defence", "防守"),
-                p.candTotal.takeIf { it > 0 }?.let { tr("후보 ${p.candIndex}/$it", "candidate ${p.candIndex}/$it", "候选 ${p.candIndex}/$it") },
-                p.depth.takeIf { it > 0 }?.let { tr("깊이 $it", "depth $it", "深度 $it") },
+                if (p.attack) tr("공격", "Attack", "进攻", "攻め") else tr("방어", "Defence", "防守", "防御"),
+                p.candTotal.takeIf { it > 0 }?.let { tr("후보 ${p.candIndex}/$it", "candidate ${p.candIndex}/$it", "候选 ${p.candIndex}/$it", "候補 ${p.candIndex}/${it}") },
+                p.depth.takeIf { it > 0 }?.let { tr("깊이 $it", "depth $it", "深度 $it", "深さ ${it}") },
                 // Bare: this line carries five readings and the bar has one.
                 mateOrRate(p.mate, p.winRatePct, compact = true),
                 if (p.byDepth) {
-                    tr("${p.elapsedSec}초", "${p.elapsedSec}s", "${p.elapsedSec} 秒")
+                    tr("${p.elapsedSec}초", "${p.elapsedSec}s", "${p.elapsedSec} 秒", "${p.elapsedSec}秒")
                 } else {
-                    tr("${p.elapsedSec}/${p.budget / 1000}초", "${p.elapsedSec}/${p.budget / 1000}s", "${p.elapsedSec}/${p.budget / 1000} 秒")
+                    tr("${p.elapsedSec}/${p.budget / 1000}초", "${p.elapsedSec}/${p.budget / 1000}s", "${p.elapsedSec}/${p.budget / 1000} 秒", "${p.elapsedSec}/${p.budget / 1000}秒")
                 },
             ).joinToString(" · ")
         } else {
-            tr("탐색 ${p.searches}회 · 트리 ${p.nodes}개", "${p.searches} searches · ${p.nodes} nodes", "搜索 ${p.searches} 次 · 树 ${p.nodes} 个节点")
+            tr("탐색 ${p.searches}회 · 트리 ${p.nodes}개", "${p.searches} searches · ${p.nodes} nodes", "搜索 ${p.searches} 次 · 树 ${p.nodes} 个节点", "探索 ${p.searches}回 · ツリー ${p.nodes}個")
         }
         val line = panel.prove.ghost.entries.sortedBy { it.value }.map { it.key }
         // The wave is the search under way: its depth against the budget's,
@@ -174,7 +174,7 @@ internal class BoardUiMapper(private val liveRecords: () -> List<PositionRecord>
         val budget = p.budget.coerceAtLeast(1)
         return ResearchRun(
             prove = true,
-            title = tr("국면 증명 · 해결 ${p.resolved} · 미결 ${p.open}", "Proof · ${p.resolved} settled · ${p.open} open", "局面证明 · 已定 ${p.resolved} · 未定 ${p.open}"),
+            title = tr("국면 증명 · 해결 ${p.resolved} · 미결 ${p.open}", "Proof · ${p.resolved} settled · ${p.open} open", "局面证明 · 已定 ${p.resolved} · 未定 ${p.open}", "局面の証明 · 解決 ${p.resolved} · 未解決 ${p.open}"),
             detail = detail,
             stones = pos.moves.take(panel.prove.rootLen.coerceAtMost(pos.moves.size)) + line,
             fraction = when {
@@ -192,7 +192,7 @@ internal class BoardUiMapper(private val liveRecords: () -> List<PositionRecord>
         mate > 0 -> "M$mate"
         mate < 0 -> "-M${-mate}"
         compact -> winRatePct?.let { "$it%" }
-        else -> winRatePct?.let { tr("승률 $it%", "win $it%", "胜率 $it%") }
+        else -> winRatePct?.let { tr("승률 $it%", "win $it%", "胜率 $it%", "勝率 ${it}%") }
     }
 
     /**

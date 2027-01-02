@@ -34,11 +34,12 @@ data class ShareCard(
             }
             val percent = { v: Double? -> if (v == null) "-" else "%.1f%%".format(java.util.Locale.US, v) }
             return ShareCard(
-                title = name?.takeIf { it.isNotBlank() } ?: tr("Zenyth 대국", "Zenyth game", "Zenyth 对局"),
+                title = name?.takeIf { it.isNotBlank() } ?: tr("Zenyth 대국", "Zenyth game", "Zenyth 对局", "Zenyth の対局"),
                 meta = tr(
                     "$ruleName · ${position.size}×${position.size} · ${moves.size}수 · $date",
                     "$ruleName · ${position.size}×${position.size} · ${moves.size} moves · $date",
                     "$ruleName · ${position.size}×${position.size} · ${moves.size} 手 · $date",
+                    "${ruleName} · ${position.size}×${position.size} · ${moves.size}手 · ${date}",
                 ),
                 accuracy = review?.let { percent(it.tally.blackAccuracy) to percent(it.tally.whiteAccuracy) },
                 winRates = review?.let { r ->
@@ -51,7 +52,7 @@ data class ShareCard(
                         if (b + w == 0) null else Grade(q.colorHex, "${q.display}  $b / $w")
                     }
                 }.orEmpty(),
-                hint = if (review == null) tr("대국 리뷰를 하면 정확도와 등급이 나옵니다.", "Review the game to see accuracy and grades here.", "复盘后会在此显示准确度和评级。") else null,
+                hint = if (review == null) tr("대국 리뷰를 하면 정확도와 등급이 나옵니다.", "Review the game to see accuracy and grades here.", "复盘后会在此显示准确度和评级。", "対局をレビューすると、正確度と評価が表示されます。") else null,
                 moves = PositionLink.encode(moves, position.size),
             )
         }

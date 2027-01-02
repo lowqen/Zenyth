@@ -65,8 +65,8 @@ private fun SummaryStripBody(ui: SummaryUi, modifier: Modifier) {
             StatusDot(color)
             Text(
                 when {
-                    ui.analyzing || ui.balancing -> tr("읽는 중", "Reading", "读取中")
-                    ui.connection.isLive -> tr("▶ 를 누르면 엔진이 최선수를 찾습니다", "Press ▶ and the engine looks for the best move", "按 ▶，引擎会寻找最佳着法")
+                    ui.analyzing || ui.balancing -> tr("읽는 중", "Reading", "读取中", "読み中")
+                    ui.connection.isLive -> tr("▶ 를 누르면 엔진이 최선수를 찾습니다", "Press ▶ and the engine looks for the best move", "按 ▶，引擎会寻找最佳着法", "▶ を押すとエンジンが最善手を探します")
                     else -> word
                 },
                 modifier = Modifier.weight(1f),
@@ -81,7 +81,7 @@ private fun SummaryStripBody(ui: SummaryUi, modifier: Modifier) {
         // Mornye's now-playing title, large and centred (M5): on the left it
         // left the line's right half empty (device review, 2026-10-29).
         Text(
-            best?.label(ui.render.size) ?: tr("없음", "None", "无"),
+            best?.label(ui.render.size) ?: tr("없음", "None", "无", "なし"),
             modifier = Modifier.weight(1f),
             style = MaterialTheme.typography.headlineMedium.copy(fontSize = 32.sp, lineHeight = 38.sp, fontWeight = FontWeight.Bold).tabular(),
             color = MaterialTheme.colorScheme.onSurface,

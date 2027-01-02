@@ -123,7 +123,7 @@ object ExplorerLookup {
 
     /** "H8, I9, F6" — the current line in played order (`rjexp_pos_line`). */
     fun lineText(pos: Position): String =
-        if (pos.moves.isEmpty()) tr("시작 국면", "Start position", "起始局面")
+        if (pos.moves.isEmpty()) tr("시작 국면", "Start position", "起始局面", "開始局面")
         else pos.moves.joinToString(", ") { it.label(pos.size) }
 
     /**

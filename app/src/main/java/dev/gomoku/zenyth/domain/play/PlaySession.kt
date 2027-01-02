@@ -112,12 +112,12 @@ class PlaySession(
             _state.update {
                 it.copy(
                     catalog = read.catalog,
-                    setup = saved.setup,
+                    setup = saved.setup.offered(),
                     game = known,
                     records = store.records(),
                     reference = store.reference(),
                     notice = if (saved.damaged || known != saved.game) {
-                        tr("저장된 판을 이어 둘 수 없어 걷었습니다", "The saved game could not be continued", "已保存的对局无法继续")
+                        tr("저장된 판을 이어 둘 수 없어 걷었습니다", "The saved game could not be continued", "已保存的对局无法继续", "保存された対局を続けられないため片付けました")
                     } else {
                         null
                     },
@@ -158,7 +158,7 @@ class PlaySession(
 
     fun nextBot() {
         val s = _state.value
-        val setup = s.catalog?.next(s.game?.setup ?: s.setup) ?: return
+        val setup = s.catalog?.next(s.game?.setup ?: s.setup)?.offered() ?: return
         // A reference game's setup is its own; of it, only the level is the player's choice.
         val reference = setup.category == PlaySetup.REFERENCE
         _state.update { it.copy(setup = if (reference) it.setup.copy(category = setup.category, level = setup.level) else setup) }
@@ -177,7 +177,7 @@ class PlaySession(
                 opening = PlayOpening.BALANCED, mode = PlayMode.REFERENCE, blind = PlayBlind.OFF,
             )
             chosen.category == PlaySetup.REFERENCE -> chosen.copy(category = PlaySetup.ENGINE)
-            else -> chosen
+            else -> chosen.offered()
         }
         val bot = catalog.chosen(setup)
         forfeit()
@@ -207,7 +207,7 @@ class PlaySession(
             ),
         )
         _state.update { it.copy(recordFailed = false) }
-        say(BotLineEvent.GREET, 47) { tr("잘 부탁해요", "Let's have a good game", "请多指教") }
+        say(BotLineEvent.GREET, 47) { tr("잘 부탁해요", "Let's have a good game", "请多指教", "よろしくお願いします") }
         advance()
     }
 
@@ -259,30 +259,30 @@ class PlaySession(
         if (g.result != null) return null
         if (cell in g.moves) {
             // Blindfold, the board does not show why nothing happens.
-            return if (g.setup.blind == PlayBlind.OFF) null else tr("이미 돌이 있는 자리입니다", "There is a stone here already", "这里已经有棋子")
+            return if (g.setup.blind == PlayBlind.OFF) null else tr("이미 돌이 있는 자리입니다", "There is a stone here already", "这里已经有棋子", "すでに石がある場所です")
         }
         val zone = g.zone
         return when {
-            !g.humanTurn -> tr("봇의 차례입니다", "It is the bot's turn", "轮到机器人")
+            !g.humanTurn -> tr("봇의 차례입니다", "It is the bot's turn", "轮到机器人", "ボットの番です")
             s.ask == T10Step.Offer -> draft(g, s.draft, cell)
             s.ask == T10Step.Pick ->
                 if (cell in g.t10!!.offers.toMoves()) {
                     place(g.play(cell))
                     null
                 } else {
-                    tr("봇이 낸 후보 중에서 골라 주세요", "Choose one of the bot's candidates", "请从机器人提出的候选点中选择")
+                    tr("봇이 낸 후보 중에서 골라 주세요", "Choose one of the bot's candidates", "请从机器人提出的候选点中选择", "ボットが出した候補から選んでください")
                 }
-            s.ask != null -> tr("먼저 아래 물음에 답해 주세요", "Answer the question below first", "请先回答下方的问题")
+            s.ask != null -> tr("먼저 아래 물음에 답해 주세요", "Answer the question below first", "请先回答下方的问题", "先に下の質問に答えてください")
             zone != null && !Taraguchi10.inZone(cell, g.cells.size + 1, PLAY_SIZE) ->
                 if (zone == 0) {
-                    tr("첫 수는 천원에 둡니다", "The first move goes to the centre", "第一手须下在天元")
+                    tr("첫 수는 천원에 둡니다", "The first move goes to the centre", "第一手须下在天元", "1手目は天元に打ちます")
                 } else {
-                    (2 * zone + 1).let { tr("이 수는 가운데 $it×$it 안에 둡니다", "This move goes inside the central $it×$it", "这一手须下在中央 $it×$it 内") }
+                    (2 * zone + 1).let { tr("이 수는 가운데 $it×$it 안에 둡니다", "This move goes inside the central $it×$it", "这一手须下在中央 $it×$it 内", "この手は中央の ${it}×${it} の中に打ちます") }
                 }
             g.needsForbidden && s.forbidden == null ->
-                tr("금수 자리를 확인하는 중입니다", "Checking the forbidden points", "正在确认禁手点")
+                tr("금수 자리를 확인하는 중입니다", "Checking the forbidden points", "正在确认禁手点", "禁手の場所を確認しています")
             s.forbidden?.contains(cell) == true ->
-                tr("금수입니다 (${cell.label()})", "Forbidden (${cell.label()})", "禁手 (${cell.label()})")
+                tr("금수입니다 (${cell.label()})", "Forbidden (${cell.label()})", "禁手 (${cell.label()})", "禁手です (${cell.label()})")
             else -> {
                 place(g.play(cell))
                 null
@@ -295,9 +295,9 @@ class PlaySession(
         val next = when {
             cell in draft -> draft - cell
             draft.size >= Taraguchi10.OFFERS ->
-                return tr("후보는 열 개입니다. 하나를 빼고 다시 놓으세요", "Ten are enough. Remove one first", "候选点为十个，请先去掉一个")
+                return tr("후보는 열 개입니다. 하나를 빼고 다시 놓으세요", "Ten are enough. Remove one first", "候选点为十个，请先去掉一个", "候補は十個です。一つ外してから置いてください")
             !Taraguchi10.offerAllowed(g.moves, draft, cell, PLAY_SIZE) ->
-                return tr("이미 낸 후보와 대칭인 자리입니다", "That mirrors a candidate already there", "与已有候选点对称")
+                return tr("이미 낸 후보와 대칭인 자리입니다", "That mirrors a candidate already there", "与已有候选点对称", "出した候補と対称の場所です")
             else -> draft + cell
         }
         _state.update { it.copy(draft = next) }
@@ -425,22 +425,22 @@ class PlaySession(
                 think = DECIDE_MS
                 said = when (choice) {
                     T10Choice.SWAP -> swapRemark(next, true)
-                    T10Choice.TEN -> tr("5수 후보 열 개를 낼게요", "I'll offer ten fifth moves", "我来提出十个第五手候选点")
-                    else -> tr("5수를 9×9 안에 둘게요", "I'll play move 5 inside 9×9", "第五手我下在 9×9 内")
+                    T10Choice.TEN -> tr("5수 후보 열 개를 낼게요", "I'll offer ten fifth moves", "我来提出十个第五手候选点", "5手目の候補を十個出しますね")
+                    else -> tr("5수를 9×9 안에 둘게요", "I'll play move 5 inside 9×9", "第五手我下在 9×9 内", "5手目を 9×9 の中に打ちますね")
                 }
             }
             T10Step.Offer -> {
                 val n = negotiator()
                 next = g.offered(withContext(compute) { n.offers(bot, g.moves, g.rng(19)) })
                 think = OFFER_MS
-                said = tr("후보 열 개예요. 하나를 골라 남기세요", "Here are ten. Keep one of them", "这是十个候选点，请留下一个")
+                said = tr("후보 열 개예요. 하나를 골라 남기세요", "Here are ten. Keep one of them", "这是十个候选点，请留下一个", "候補は十個です。一つ選んで残してください")
             }
             T10Step.Pick -> {
                 val n = negotiator()
                 val kept = withContext(compute) { n.pick(bot, g.moves, g.t10!!.offers.toMoves(), g.rng(23)) }
                 next = g.play(kept)
                 think = OFFER_MS
-                said = tr("${kept.label()} 자리를 남길게요", "I'll keep ${kept.label()}", "我留下 ${kept.label()}")
+                said = tr("${kept.label()} 자리를 남길게요", "I'll keep ${kept.label()}", "我留下 ${kept.label()}", "${kept.label()} を残しますね")
             }
         }
         delay((think * thinkScale).toLong() - (now() - began))
@@ -450,9 +450,9 @@ class PlaySession(
     }
 
     private fun swapRemark(next: PlayGame, yes: Boolean): String = when {
-        !yes -> tr("그대로 둘게요", "I'll keep my colour", "我不交换")
-        next.humanBlack -> tr("색을 바꿀게요. 이제 제가 백이에요", "I'll swap. I'm White now", "我要交换，现在我执白")
-        else -> tr("색을 바꿀게요. 이제 제가 흑이에요", "I'll swap. I'm Black now", "我要交换，现在我执黑")
+        !yes -> tr("그대로 둘게요", "I'll keep my colour", "我不交换", "このままにします")
+        next.humanBlack -> tr("색을 바꿀게요. 이제 제가 백이에요", "I'll swap. I'm White now", "我要交换，现在我执白", "色を交換します。これから私が白です")
+        else -> tr("색을 바꿀게요. 이제 제가 흑이에요", "I'll swap. I'm Black now", "我要交换，现在我执黑", "色を交換します。これから私が黒です")
     }
 
     private suspend fun botMove(g: PlayGame) {
@@ -542,9 +542,9 @@ class PlaySession(
         setGame(over)
         dropEngine()
         when (end.winner) {
-            null -> say(BotLineEvent.DRAW, 41) { tr("비겼어요. 좋은 판이었어요", "A draw. That was a good game", "和棋，这局很精彩") }
-            g.humanColor -> say(BotLineEvent.LOSE, 41) { tr("졌어요. 잘 두셨어요", "You won. Well played", "我输了，下得真好") }
-            else -> say(BotLineEvent.WIN, 41) { tr("이겼어요. 한 판 더 해요", "I won. Shall we play again?", "我赢了，再来一局吧") }
+            null -> say(BotLineEvent.DRAW, 41) { tr("비겼어요. 좋은 판이었어요", "A draw. That was a good game", "和棋，这局很精彩", "引き分けですね。いい対局でした") }
+            g.humanColor -> say(BotLineEvent.LOSE, 41) { tr("졌어요. 잘 두셨어요", "You won. Well played", "我输了，下得真好", "負けました。お見事です") }
+            else -> say(BotLineEvent.WIN, 41) { tr("이겼어요. 한 판 더 해요", "I won. Shall we play again?", "我赢了，再来一局吧", "勝ちました。もう一局打ちましょう") }
         }
         keep(over, end)
     }

@@ -140,13 +140,13 @@ internal fun MoveToolbar(
             horizontalArrangement = Arrangement.spacedBy(6.dp * k),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            EndKey(Icons.Filled.Refresh, tr("새 판", "New board", "新建"), true, onNewBoard, BareSize * k)
-            EndKey(Icons.Filled.FirstPage, tr("처음으로", "To start", "到开头"), canBack, onFirst, BareSize * k)
-            ToolKey(Icons.Filled.ChevronLeft, tr("한 수 뒤로", "Back one", "后退一步"), canBack, onUndo, KeySize * k, KeySize * k)
+            EndKey(Icons.Filled.Refresh, tr("새 판", "New board", "新建", "新しい盤"), true, onNewBoard, BareSize * k)
+            EndKey(Icons.Filled.FirstPage, tr("처음으로", "To start", "到开头", "最初へ"), canBack, onFirst, BareSize * k)
+            ToolKey(Icons.Filled.ChevronLeft, tr("한 수 뒤로", "Back one", "后退一步", "一手戻る"), canBack, onUndo, KeySize * k, KeySize * k)
             val running = ui.analyzing || ui.balancing
             ToolKey(
                 icon = if (running) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                label = if (running) tr("엔진 멈춤", "Pause engine", "暂停引擎") else tr("엔진 분석", "Analyse", "引擎分析"),
+                label = if (running) tr("엔진 멈춤", "Pause engine", "暂停引擎", "エンジンを止める") else tr("엔진 분석", "Analyse", "引擎分析", "エンジンで解析"),
                 enabled = running || ui.canAnalyze,
                 onClick = onToggle,
                 width = PlayWidth * k,
@@ -154,8 +154,8 @@ internal fun MoveToolbar(
                 tone = KeyTone.Strong,
                 round = running,
             )
-            ToolKey(Icons.Filled.ChevronRight, tr("한 수 앞으로", "Forward one", "前进一步"), canForward, onRedo, KeySize * k, KeySize * k)
-            EndKey(Icons.AutoMirrored.Filled.LastPage, tr("끝으로", "To end", "到末尾"), canForward, onLast, BareSize * k)
+            ToolKey(Icons.Filled.ChevronRight, tr("한 수 앞으로", "Forward one", "前进一步", "一手進む"), canForward, onRedo, KeySize * k, KeySize * k)
+            EndKey(Icons.AutoMirrored.Filled.LastPage, tr("끝으로", "To end", "到末尾", "最後へ"), canForward, onLast, BareSize * k)
             // As wide as «새 판» at the other end, so ▶ stays in the middle.
             Spacer(Modifier.size(BareSize * k))
         }
@@ -330,14 +330,14 @@ private fun labels(v: EvalView?): Pair<String, String?> {
 }
 
 private fun describe(v: EvalView?): String {
-    if (v == null) return tr("평가 없음", "No evaluation", "无评价")
-    val src = if (v.fromDb) tr(" · DB 기록", " · database", " · 数据库记录") else ""
+    if (v == null) return tr("평가 없음", "No evaluation", "无评价", "評価なし")
+    val src = if (v.fromDb) tr(" · DB 기록", " · database", " · 数据库记录", " · DB の記録") else ""
     v.mate?.let {
-        return (if (it > 0) tr("흑 ${abs(it)}수 외통", "Black mates in ${abs(it)}", "黑 ${abs(it)} 步杀")
-        else tr("백 ${abs(it)}수 외통", "White mates in ${abs(it)}", "白 ${abs(it)} 步杀")) + src
+        return (if (it > 0) tr("흑 ${abs(it)}수 외통", "Black mates in ${abs(it)}", "黑 ${abs(it)} 步杀", "黒 ${abs(it)}手で勝ち")
+        else tr("백 ${abs(it)}수 외통", "White mates in ${abs(it)}", "白 ${abs(it)} 步杀", "白 ${abs(it)}手で勝ち")) + src
     }
     val b = v.blackPct.roundToInt()
-    return tr("흑 $b% · 백 ${100 - b}%", "Black $b% · White ${100 - b}%", "黑 $b% · 白 ${100 - b}%") + src
+    return tr("흑 $b% · 백 ${100 - b}%", "Black $b% · White ${100 - b}%", "黑 $b% · 白 ${100 - b}%", "黒 ${b}% · 白 ${100 - b}%") + src
 }
 
 /** Width of the eval bar beside the board. */

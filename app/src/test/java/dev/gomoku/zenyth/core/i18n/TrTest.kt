@@ -9,7 +9,7 @@ import org.junit.Test
 import java.util.Locale
 
 /**
- * The app ships three languages and picks between them by locale. These check the
+ * The app ships four languages and picks between them by locale. These check the
  * picking, and that nothing froze the choice at class-initialisation time — the
  * settings table and the enums used to be built once, which would have left them
  * speaking whichever language the process started in.
@@ -26,7 +26,7 @@ class TrTest {
     @Test
     fun koreanIsWhatAKoreanDeviceGets() {
         Locale.setDefault(Locale.KOREAN)
-        assertThat(tr("보드", "Board", "棋盘")).isEqualTo("보드")
+        assertThat(tr("보드", "Board", "棋盘", "盤")).isEqualTo("보드")
         assertThat(isKorean()).isTrue()
     }
 
@@ -35,18 +35,30 @@ class TrTest {
     fun chineseIsWhatAChineseDeviceGets() {
         listOf(Locale.SIMPLIFIED_CHINESE, Locale.TRADITIONAL_CHINESE, Locale.CHINESE, Locale.forLanguageTag("zh-HK")).forEach {
             Locale.setDefault(it)
-            assertThat(tr("보드", "Board", "棋盘")).isEqualTo("棋盘")
+            assertThat(tr("보드", "Board", "棋盘", "盤")).isEqualTo("棋盘")
             assertThat(isChinese()).isTrue()
             assertThat(isKorean()).isFalse()
+        }
+    }
+
+    @Test
+    fun japaneseIsWhatAJapaneseDeviceGets() {
+        listOf(Locale.JAPANESE, Locale.JAPAN).forEach {
+            Locale.setDefault(it)
+            assertThat(tr("보드", "Board", "棋盘", "盤")).isEqualTo("盤")
+            assertThat(appLanguage()).isEqualTo(AppLanguage.JAPANESE)
+            assertThat(DesktopSettings.spec("boardSize")?.label).isEqualTo("盤の大きさ")
+            assertThat(Opening26.name(3)).isEqualTo("花月")
+            assertThat(MoveQuality.BEST.display).isEqualTo("最善")
         }
     }
 
     /** Every other language falls back to English. */
     @Test
     fun everythingElseGetsEnglish() {
-        listOf(Locale.ENGLISH, Locale.JAPANESE, Locale.FRANCE, Locale.GERMANY).forEach {
+        listOf(Locale.ENGLISH, Locale.FRANCE, Locale.GERMANY).forEach {
             Locale.setDefault(it)
-            assertThat(tr("보드", "Board", "棋盘")).isEqualTo("Board")
+            assertThat(tr("보드", "Board", "棋盘", "盤")).isEqualTo("Board")
             assertThat(appLanguage()).isEqualTo(AppLanguage.ENGLISH)
         }
     }
@@ -106,6 +118,27 @@ class TrTest {
         assertThat(Opening26.chinese[Opening26.romaji.indexOf("Hogetsu")]).isEqualTo("浦月")
         assertThat(Opening26.chinese[Opening26.romaji.indexOf("Suisei")]).isEqualTo("彗星")
         assertThat(Opening26.chinese[Opening26.romaji.indexOf("Myojo")]).isEqualTo("明星")
+    }
+
+    @Test
+    fun theJapaneseOpeningTableLinesUp() {
+        assertThat(Opening26.japanese).hasSize(Opening26.COUNT)
+        assertThat(Opening26.japanese.toSet()).hasSize(Opening26.COUNT)
+        assertThat(Opening26.japanese[Opening26.romaji.indexOf("Hogetsu")]).isEqualTo("浦月")
+        assertThat(Opening26.japanese[Opening26.romaji.indexOf("Suisei")]).isEqualTo("彗星")
+        assertThat(Opening26.japanese[Opening26.romaji.indexOf("Myojo")]).isEqualTo("明星")
+    }
+
+    /** What the app writes in Japanese, it reads: «10秒», «10分», «無制限». */
+    @Test
+    fun japaneseTimeUnitsParse() {
+        Locale.setDefault(Locale.JAPANESE)
+        val spec = dev.gomoku.zenyth.core.model.Duration.MOVE_TIME
+        listOf(10_000L, 600_000L, 0L).forEach {
+            assertThat(dev.gomoku.zenyth.core.model.Duration.parse(dev.gomoku.zenyth.core.model.Duration.format(it), spec).ms).isEqualTo(it)
+        }
+        assertThat(dev.gomoku.zenyth.core.model.Duration.parse("1時間", spec).ms).isEqualTo(3_600_000L)
+        assertThat(dev.gomoku.zenyth.core.model.Duration.parse("1500ミリ秒", spec).ms).isEqualTo(1_500L)
     }
 
     /** A Chinese-typed time reads back: «10秒», «2分钟», «不限时». */

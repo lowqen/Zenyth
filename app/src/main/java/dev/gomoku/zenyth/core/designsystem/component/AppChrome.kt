@@ -218,14 +218,14 @@ fun ZenythCollapsingTopBar(
 fun RoundBackButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    label: String = tr("뒤로", "Back", "返回"),
+    label: String = tr("뒤로", "Back", "返回", "戻る"),
 ) {
     RoundKey(Icons.AutoMirrored.Filled.ArrowBack, label, onClick, modifier.padding(start = 4.dp))
 }
 
 @Composable
 private fun RoundSearchButton(onClick: () -> Unit) {
-    RoundKey(Icons.Filled.Search, tr("검색", "Search", "搜索"), onClick, Modifier.padding(start = 6.dp, end = 4.dp))
+    RoundKey(Icons.Filled.Search, tr("검색", "Search", "搜索", "検索"), onClick, Modifier.padding(start = 6.dp, end = 4.dp))
 }
 
 /** A header's round key: 44dp, one step off the page. */
@@ -262,7 +262,7 @@ fun ShellActions(modifier: Modifier = Modifier, engineChip: Boolean = true) {
             IconButton(onClick = onSettings) {
                 Icon(
                     Icons.Outlined.Settings,
-                    contentDescription = tr("설정", "Settings", "设置"),
+                    contentDescription = tr("설정", "Settings", "设置", "設定"),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -287,11 +287,11 @@ fun EngineChip(
 ) {
     val (word, color) = engineWord(state)
     val heat = thermalThreads?.let {
-        tr("발열·절전으로 ${it} 스레드", "$it threads (heat / saver)", "因发热/省电 $it 线程")
+        tr("발열·절전으로 ${it} 스레드", "$it threads (heat / saver)", "因发热/省电 $it 线程", "発熱・省電力のため ${it} スレッド")
     }
     val action = when (state) {
-        ConnectionState.Disconnected -> tr("켜기", "Start", "启动")
-        is ConnectionState.Error -> tr("다시 시도", "Retry", "重试")
+        ConnectionState.Disconnected -> tr("켜기", "Start", "启动", "起動")
+        is ConnectionState.Error -> tr("다시 시도", "Retry", "重试", "再試行")
         else -> null
     }
     Surface(
@@ -344,12 +344,12 @@ fun EngineChip(
 /** The word and the dot colour for an engine state — the chip and the board's «로그» pane agree. */
 @Composable
 fun engineWord(state: ConnectionState): Pair<String, Color> = when (state) {
-    ConnectionState.Ready -> tr("엔진 준비", "Ready", "引擎就绪") to ZenythTheme.colors.positive
-    ConnectionState.Thinking -> tr("탐색 중", "Searching", "搜索中") to ZenythTheme.colors.caution
+    ConnectionState.Ready -> tr("엔진 준비", "Ready", "引擎就绪", "エンジン準備完了") to ZenythTheme.colors.positive
+    ConnectionState.Thinking -> tr("탐색 중", "Searching", "搜索中", "探索中") to ZenythTheme.colors.caution
     ConnectionState.Connecting, ConnectionState.Handshaking ->
-        tr("준비 중", "Starting", "启动中") to ZenythTheme.colors.caution
-    is ConnectionState.Error -> tr("엔진 오류", "Engine error", "引擎错误") to MaterialTheme.colorScheme.error
-    ConnectionState.Disconnected -> tr("엔진 꺼짐", "Engine off", "引擎关闭") to MaterialTheme.colorScheme.outline
+        tr("준비 중", "Starting", "启动中", "準備中") to ZenythTheme.colors.caution
+    is ConnectionState.Error -> tr("엔진 오류", "Engine error", "引擎错误", "エンジンエラー") to MaterialTheme.colorScheme.error
+    ConnectionState.Disconnected -> tr("엔진 꺼짐", "Engine off", "引擎关闭", "エンジン停止中") to MaterialTheme.colorScheme.outline
 }
 
 /**

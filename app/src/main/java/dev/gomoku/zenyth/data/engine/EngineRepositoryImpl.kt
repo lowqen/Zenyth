@@ -419,7 +419,7 @@ class EngineRepositoryImpl @Inject constructor(
             runCatching { dispatch(EngineCommand.About, echo = false) }
             withTimeoutOrNull(LinkHealth.PING_REPLY_SECONDS * 1000L) {
                 while (lastLineAt == before) delay(200)
-            } ?: connection.dropAsDead(tr("응답 없음 (${LinkHealth.IDLE_PING_SECONDS}초)", "No reply (${LinkHealth.IDLE_PING_SECONDS}s)", "无响应 (${LinkHealth.IDLE_PING_SECONDS} 秒)"))
+            } ?: connection.dropAsDead(tr("응답 없음 (${LinkHealth.IDLE_PING_SECONDS}초)", "No reply (${LinkHealth.IDLE_PING_SECONDS}s)", "无响应 (${LinkHealth.IDLE_PING_SECONDS} 秒)", "応答なし (${LinkHealth.IDLE_PING_SECONDS}秒)"))
         }
     }
 

@@ -177,28 +177,29 @@ private fun EngineStatusCard(
             // A one-off, so beside the engine rather than in a list of settings;
             // only while it waits — mid-search it would empty the table being read.
             TextButton(onClick = onHashClear, enabled = ui.canClearHash) {
-                Text(tr("해시 비우기", "Clear hash", "清空哈希"), maxLines = 1)
+                Text(tr("해시 비우기", "Clear hash", "清空哈希", "ハッシュを消去"), maxLines = 1)
             }
             if (ui.canConnect) {
-                Button(onClick = onConnect, enabled = ui.canStart) { Text(tr("엔진 시작", "Start engine", "启动引擎"), maxLines = 1) }
+                Button(onClick = onConnect, enabled = ui.canStart) { Text(tr("엔진 시작", "Start engine", "启动引擎", "エンジンを起動"), maxLines = 1) }
             } else {
-                OutlinedButton(onClick = onDisconnect) { Text(tr("엔진 끄기", "Stop engine", "关闭引擎"), maxLines = 1) }
+                OutlinedButton(onClick = onDisconnect) { Text(tr("엔진 끄기", "Stop engine", "关闭引擎", "エンジンを停止"), maxLines = 1) }
             }
         }
         Hint(
             when {
-                ui.needsAddress -> tr("서버 주소가 없습니다 — 설정 ▸ 엔진", "No server address — Settings ▸ Engine", "没有服务器地址 — 设置 ▸ 引擎")
+                ui.needsAddress -> tr("서버 주소가 없습니다 — 설정 ▸ 엔진", "No server address — Settings ▸ Engine", "没有服务器地址 — 设置 ▸ 引擎", "サーバーのアドレスがありません — 設定 ▸ エンジン")
                 ui.serverChosen -> tr(
                     "서버 ${ui.endpoint.host}:${ui.endpoint.port} · 설정 ▸ 엔진에서 바꿉니다",
                     "Server ${ui.endpoint.host}:${ui.endpoint.port} · change it in Settings ▸ Engine",
                     "服务器 ${ui.endpoint.host}:${ui.endpoint.port} · 在 设置 ▸ 引擎 中更改",
+                    "サーバー ${ui.endpoint.host}:${ui.endpoint.port} · 設定 ▸ エンジンで変更します",
                 )
-                else -> tr("이 기기 안에서 돌아갑니다 · 인터넷 불필요", "Runs on this device · no internet needed", "在本设备运行 · 无需联网")
+                else -> tr("이 기기 안에서 돌아갑니다 · 인터넷 불필요", "Runs on this device · no internet needed", "在本设备运行 · 无需联网", "この端末の中で動きます · インターネット不要")
             },
             color = if (ui.needsAddress) MaterialTheme.colorScheme.error else Color.Unspecified,
         )
         LinkHealthRow(ui.health, onRetryNow)
-        Disclosure("engine-log-detail", tr("세부 수치", "Details", "详细数据"), summary = detailSummary(ui)) {
+        Disclosure("engine-log-detail", tr("세부 수치", "Details", "详细数据", "詳細"), summary = detailSummary(ui)) {
             DetailRows(ui)
         }
     }
@@ -207,45 +208,45 @@ private fun EngineStatusCard(
 /** The fold's closed line: where the engine runs and on how many threads. */
 private fun detailSummary(ui: ConnectionUiState): String =
     if (ui.serverChosen) {
-        tr("서버", "Server", "服务器")
+        tr("서버", "Server", "服务器", "サーバー")
     } else {
         val threads = ui.thermalThreads?.coerceAtMost(ui.profile.threads) ?: ui.profile.threads
-        tr("기기 안 · ${threads}스레드", "On device · $threads threads", "本机 · ${threads} 线程")
+        tr("기기 안 · ${threads}스레드", "On device · $threads threads", "本机 · ${threads} 线程", "端末内 · ${threads}スレッド")
     }
 
 @Composable
 private fun DetailRows(ui: ConnectionUiState) {
     val server = ui.serverChosen
-    val serverSide = tr("서버 설정", "The server's", "服务器设置")
+    val serverSide = tr("서버 설정", "The server's", "服务器设置", "サーバーの設定")
     DetailRow(
-        tr("연결", "Link", "连接"),
-        if (server) "${ui.endpoint.host}:${ui.endpoint.port}" else tr("기기 안 엔진", "On-device engine", "本机引擎"),
+        tr("연결", "Link", "连接", "接続"),
+        if (server) "${ui.endpoint.host}:${ui.endpoint.port}" else tr("기기 안 엔진", "On-device engine", "本机引擎", "端末内エンジン"),
     )
     DetailRow(
-        tr("스레드", "Threads", "线程"),
+        tr("스레드", "Threads", "线程", "スレッド"),
         when {
             server -> serverSide
             ui.thermalThreads != null && ui.thermalThreads < ui.profile.threads ->
-                tr("${ui.thermalThreads} (발열 · 절전으로, 설정 ${ui.profile.threads})", "${ui.thermalThreads} (heat or battery saver; set to ${ui.profile.threads})", "${ui.thermalThreads} (因发热 · 省电，设置为 ${ui.profile.threads})")
+                tr("${ui.thermalThreads} (발열 · 절전으로, 설정 ${ui.profile.threads})", "${ui.thermalThreads} (heat or battery saver; set to ${ui.profile.threads})", "${ui.thermalThreads} (因发热 · 省电，设置为 ${ui.profile.threads})", "${ui.thermalThreads} (発熱・省電力のため。設定は ${ui.profile.threads})")
             else -> "${ui.profile.threads}"
         },
     )
-    DetailRow(tr("해시", "Hash", "哈希"), if (server) serverSide else "${ui.profile.hashMb} MB")
+    DetailRow(tr("해시", "Hash", "哈希", "ハッシュ"), if (server) serverSide else "${ui.profile.hashMb} MB")
     DetailRow(
         "DB",
         when {
             server -> serverSide
-            !ui.profile.useDatabase -> tr("끔", "Off", "关闭")
-            else -> ui.dbTitle ?: tr("켬", "On", "开启")
+            !ui.profile.useDatabase -> tr("끔", "Off", "关闭", "オフ")
+            else -> ui.dbTitle ?: tr("켬", "On", "开启", "オン")
         },
     )
     val caps = ui.capabilities
     if (caps.maxThreadNum != null || caps.maxHashSizeMb != null) {
         DetailRow(
-            tr("엔진 한도", "Engine limits", "引擎上限"),
+            tr("엔진 한도", "Engine limits", "引擎上限", "エンジンの上限"),
             listOfNotNull(
-                caps.maxThreadNum?.let { tr("스레드 ≤ $it", "threads ≤ $it", "线程 ≤ $it") },
-                caps.maxHashSizeMb?.let { tr("해시 ≤ $it MB", "hash ≤ $it MB", "哈希 ≤ $it MB") },
+                caps.maxThreadNum?.let { tr("스레드 ≤ $it", "threads ≤ $it", "线程 ≤ $it", "スレッド ≤ ${it}") },
+                caps.maxHashSizeMb?.let { tr("해시 ≤ $it MB", "hash ≤ $it MB", "哈希 ≤ $it MB", "ハッシュ ≤ ${it} MB") },
             ).joinToString(" · "),
         )
     }
@@ -277,10 +278,10 @@ private fun ToolsFoldRow(open: Boolean, onToggle: () -> Unit) {
             .padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(tr("도구", "Tools", "工具"), style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold))
+        Text(tr("도구", "Tools", "工具", "ツール"), style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold))
         Text(
-            if (open) tr("콘솔로 돌아가려면 접기", "Fold to see the console", "收起即可回到控制台")
-            else tr("해시 · 차단 · 국면 슬롯 · 스크립트", "Hash, blocks, slots, scripts", "哈希 · 排除 · 局面存储 · 脚本"),
+            if (open) tr("콘솔로 돌아가려면 접기", "Fold to see the console", "收起即可回到控制台", "閉じるとコンソールに戻ります")
+            else tr("해시 · 차단 · 국면 슬롯 · 스크립트", "Hash, blocks, slots, scripts", "哈希 · 排除 · 局面存储 · 脚本", "ハッシュ・ブロック・局面スロット・スクリプト"),
             modifier = Modifier.weight(1f).padding(start = 12.dp),
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -288,7 +289,7 @@ private fun ToolsFoldRow(open: Boolean, onToggle: () -> Unit) {
         )
         Icon(
             Icons.Filled.ChevronRight,
-            contentDescription = if (open) tr("접기", "Collapse", "收起") else tr("펼치기", "Expand", "展开"),
+            contentDescription = if (open) tr("접기", "Collapse", "收起", "閉じる") else tr("펼치기", "Expand", "展开", "開く"),
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.rotate(turn),
         )
@@ -321,7 +322,7 @@ private fun ConsolePane(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 ZenythSegmented(
-                    options = listOf(false to tr("메시지", "Messages", "消息"), true to tr("전체", "All", "全部")),
+                    options = listOf(false to tr("메시지", "Messages", "消息", "メッセージ"), true to tr("전체", "All", "全部", "すべて")),
                     selection = raw,
                     onSelect = {
                         raw = it
@@ -329,8 +330,8 @@ private fun ConsolePane(
                     },
                 )
                 Text(
-                    if (query.isNullOrBlank()) tr("${pool.size}줄", "${pool.size} lines", "${pool.size} 行")
-                    else tr("${shown.size}/${pool.size}줄", "${shown.size}/${pool.size} lines", "${shown.size}/${pool.size} 行"),
+                    if (query.isNullOrBlank()) tr("${pool.size}줄", "${pool.size} lines", "${pool.size} 行", "${pool.size}行")
+                    else tr("${shown.size}/${pool.size}줄", "${shown.size}/${pool.size} lines", "${shown.size}/${pool.size} 行", "${shown.size}/${pool.size}行"),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -339,14 +340,14 @@ private fun ConsolePane(
                 IconButton(onClick = { query = if (query == null) "" else null }) {
                     Icon(
                         if (query == null) Icons.Filled.Search else Icons.Filled.SearchOff,
-                        contentDescription = if (query == null) tr("콘솔 거르기", "Filter the console", "筛选控制台") else tr("거르기 닫기", "Close the filter", "关闭筛选"),
+                        contentDescription = if (query == null) tr("콘솔 거르기", "Filter the console", "筛选控制台", "コンソールを絞り込む") else tr("거르기 닫기", "Close the filter", "关闭筛选", "絞り込みを閉じる"),
                     )
                 }
                 IconButton(onClick = { onSave(shown) }, enabled = shown.isNotEmpty()) {
-                    Icon(Icons.Filled.SaveAlt, contentDescription = tr("콘솔을 파일로 저장", "Save the console to a file", "将控制台保存为文件"))
+                    Icon(Icons.Filled.SaveAlt, contentDescription = tr("콘솔을 파일로 저장", "Save the console to a file", "将控制台保存为文件", "コンソールをファイルに保存"))
                 }
                 IconButton(onClick = onClear, enabled = ui.console.isNotEmpty()) {
-                    Icon(Icons.Filled.Delete, contentDescription = tr("콘솔 지우기", "Clear the console", "清空控制台"))
+                    Icon(Icons.Filled.Delete, contentDescription = tr("콘솔 지우기", "Clear the console", "清空控制台", "コンソールを消去"))
                 }
             }
             query?.let { q ->
@@ -356,19 +357,19 @@ private fun ConsolePane(
                     singleLine = true,
                     label = {
                         Text(
-                            if (raw) tr("거르기 (> 보낸 줄, < 받은 줄)", "Filter (> sent, < received)", "筛选 (> 发送，< 接收)")
-                            else tr("거르기", "Filter", "筛选"),
+                            if (raw) tr("거르기 (> 보낸 줄, < 받은 줄)", "Filter (> sent, < received)", "筛选 (> 发送，< 接收)", "絞り込み (> 送信、< 受信)")
+                            else tr("거르기", "Filter", "筛选", "絞り込み"),
                         )
                     },
                     modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
                 )
             }
             if (!raw && pool.isEmpty() && ui.console.isNotEmpty()) {
-                Hint(tr("아직 메시지가 없습니다. 오간 줄은 «전체»에 있습니다", "No messages yet; every line is under «All»", "暂无消息，全部内容见«全部»"))
+                Hint(tr("아직 메시지가 없습니다. 오간 줄은 «전체»에 있습니다", "No messages yet; every line is under «All»", "暂无消息，全部内容见«全部»", "まだメッセージがありません。やり取りした行は「すべて」にあります"))
             }
             Console(lines = shown, scale = ui.logScale, raw = raw, modifier = Modifier.weight(1f).fillMaxWidth())
         } else {
-            Hint(tr("로그 표시가 꺼져 있습니다", "The log is turned off", "日志显示已关闭"))
+            Hint(tr("로그 표시가 꺼져 있습니다", "The log is turned off", "日志显示已关闭", "ログの表示がオフです"))
         }
     }
 }
@@ -383,14 +384,14 @@ private fun CommandLine(ui: ConnectionUiState, onDraftChange: (String) -> Unit, 
         OutlinedTextField(
             value = ui.commandDraft,
             onValueChange = onDraftChange,
-            label = { Text(tr("명령 (예: ABOUT, START 15, TURN 7,7)", "Command (e.g. ABOUT, START 15, TURN 7,7)", "命令 (例: ABOUT, START 15, TURN 7,7)")) },
+            label = { Text(tr("명령 (예: ABOUT, START 15, TURN 7,7)", "Command (e.g. ABOUT, START 15, TURN 7,7)", "命令 (例: ABOUT, START 15, TURN 7,7)", "コマンド (例: ABOUT, START 15, TURN 7,7)")) },
             singleLine = true,
             textStyle = MonoStyle,
             enabled = ui.state.isLive,
             modifier = Modifier.weight(1f),
         )
         IconButton(onClick = onSend, enabled = ui.canSend) {
-            Icon(Icons.AutoMirrored.Filled.Send, contentDescription = tr("전송", "Send", "发送"))
+            Icon(Icons.AutoMirrored.Filled.Send, contentDescription = tr("전송", "Send", "发送", "送信"))
         }
     }
 }
@@ -421,10 +422,10 @@ private fun LinkHealthRow(health: LinkHealth, onRetryNow: () -> Unit) {
                 Text(
                     when {
                         health.reconnecting && health.retryInSeconds > 0 ->
-                            tr("연결이 끊겼습니다 — ${health.retryInSeconds}초 후 재시도 ", "Connection lost — retrying in ${health.retryInSeconds}s", "连接已断开，${health.retryInSeconds} 秒后重试") +
-                                tr("(${health.attempt}회째)", "(attempt ${health.attempt})", "(第 ${health.attempt} 次)")
-                        health.reconnecting -> tr("재연결하는 중… (${health.attempt}회째)", "Reconnecting… (attempt ${health.attempt})", "正在重新连接… (第 ${health.attempt} 次)")
-                        else -> tr("연결이 끊겼습니다", "Connection lost", "连接已断开")
+                            tr("연결이 끊겼습니다 — ${health.retryInSeconds}초 후 재시도 ", "Connection lost — retrying in ${health.retryInSeconds}s", "连接已断开，${health.retryInSeconds} 秒后重试", "接続が切れました — ${health.retryInSeconds}秒後に再試行 ") +
+                                tr("(${health.attempt}회째)", "(attempt ${health.attempt})", "(第 ${health.attempt} 次)", "(${health.attempt}回目)")
+                        health.reconnecting -> tr("재연결하는 중… (${health.attempt}회째)", "Reconnecting… (attempt ${health.attempt})", "正在重新连接… (第 ${health.attempt} 次)", "再接続中… (${health.attempt}回目)")
+                        else -> tr("연결이 끊겼습니다", "Connection lost", "连接已断开", "接続が切れました")
                     },
                     style = MaterialTheme.typography.labelMedium,
                 )
@@ -437,13 +438,13 @@ private fun LinkHealthRow(health: LinkHealth, onRetryNow: () -> Unit) {
                 }
                 if (health.recovered > 0) {
                     Text(
-                        tr("이 세션에서 ${health.recovered}회 복구됨", "Recovered ${health.recovered} times this session", "本次会话已恢复 ${health.recovered} 次"),
+                        tr("이 세션에서 ${health.recovered}회 복구됨", "Recovered ${health.recovered} times this session", "本次会话已恢复 ${health.recovered} 次", "この接続中に ${health.recovered}回復旧"),
                         style = MaterialTheme.typography.labelSmall,
                     )
                 }
             }
             if (health.reconnecting) {
-                TextButton(onClick = onRetryNow) { Text(tr("지금 재시도", "Retry now", "立即重试")) }
+                TextButton(onClick = onRetryNow) { Text(tr("지금 재시도", "Retry now", "立即重试", "今すぐ再試行")) }
             }
         }
     }

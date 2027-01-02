@@ -81,7 +81,7 @@ class ZdbStore(
                 Handler(Looper.getMainLooper()).post {
                     Toast.makeText(
                         context,
-                        tr("«$title» 을(를) 작고 빨리 열리는 새 형식으로 옮깁니다. 한 번만 하며 1분쯤 걸릴 수 있습니다", "Moving «$title» to a smaller, faster format — once only, and it may take a minute", "正在将«$title»转换为更小、打开更快的新格式，仅需一次，可能需要一分钟左右"),
+                        tr("«$title» 을(를) 작고 빨리 열리는 새 형식으로 옮깁니다. 한 번만 하며 1분쯤 걸릴 수 있습니다", "Moving «$title» to a smaller, faster format — once only, and it may take a minute", "正在将«$title»转换为更小、打开更快的新格式，仅需一次，可能需要一分钟左右", "「${title}」を小さく速く開ける新しい形式に変換します。一度だけで、1分ほどかかることがあります"),
                         Toast.LENGTH_LONG,
                     ).show()
                 }

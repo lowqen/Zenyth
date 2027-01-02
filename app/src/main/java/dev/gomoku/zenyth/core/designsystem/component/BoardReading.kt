@@ -40,12 +40,12 @@ import kotlin.math.roundToInt
 internal object BoardWords {
 
     fun board(size: Int, stones: Int): String =
-        tr("$size×$size 오목판, 돌 ${stones}개", "$size×$size board, $stones stones", "$size×$size 棋盘，$stones 子")
+        tr("$size×$size 오목판, 돌 ${stones}개", "$size×$size board, $stones stones", "$size×$size 棋盘，$stones 子", "${size}×${size} の盤、石 ${stones}個")
 
     fun move(index: Int, move: Move, size: Int): String {
         val at = move.label(size)
-        return if (index % 2 == 0) tr("$at 흑 ${index + 1}수", "$at Black, move ${index + 1}", "$at 黑 第${index + 1}手")
-        else tr("$at 백 ${index + 1}수", "$at White, move ${index + 1}", "$at 白 第${index + 1}手")
+        return if (index % 2 == 0) tr("$at 흑 ${index + 1}수", "$at Black, move ${index + 1}", "$at 黑 第${index + 1}手", "${at} 黒 ${index + 1}手目")
+        else tr("$at 백 ${index + 1}수", "$at White, move ${index + 1}", "$at 白 第${index + 1}手", "${at} 白 ${index + 1}手目")
     }
 
     fun cells(render: BoardRender): List<String> {
@@ -62,14 +62,14 @@ internal object BoardWords {
             val words = when {
                 stone != null -> move(stone, m, n)
                 blind -> m.label(n)
-                m in forbidden -> tr("${m.label(n)} 금수", "${m.label(n)} forbidden", "${m.label(n)} 禁手")
-                else -> tr("${m.label(n)} 빈 칸", "${m.label(n)} empty", "${m.label(n)} 空")
+                m in forbidden -> tr("${m.label(n)} 금수", "${m.label(n)} forbidden", "${m.label(n)} 禁手", "${m.label(n)} 禁手")
+                else -> tr("${m.label(n)} 빈 칸", "${m.label(n)} empty", "${m.label(n)} 空", "${m.label(n)} 空点")
             }
             val zone = render.zone
             val outside = zone != null && stone == null && max(abs(m.x - n / 2), abs(m.y - n / 2)) > zone
             words +
                 (render.marks[m]?.let { ", ${it.text}" } ?: "") +
-                (if (outside) tr(", 둘 수 없는 자리", ", out of bounds", "，不可落子") else "")
+                (if (outside) tr(", 둘 수 없는 자리", ", out of bounds", "，不可落子", "、打てない場所") else "")
         }
     }
 }
@@ -146,13 +146,13 @@ private fun BoardCells(
                     Modifier.semantics {
                         contentDescription = text
                         if (canTap) {
-                            onClick(label = tr("두기", "play", "落子")) {
+                            onClick(label = tr("두기", "play", "落子", "打つ")) {
                                 onTap.value?.invoke(m)
                                 true
                             }
                         }
                         if (canHold) {
-                            onLongClick(label = tr("칸 글자 쓰기", "edit the board text", "编辑棋盘文字")) {
+                            onLongClick(label = tr("칸 글자 쓰기", "edit the board text", "编辑棋盘文字", "マスの文字を書く")) {
                                 onLongPress.value?.invoke(m)
                                 true
                             }

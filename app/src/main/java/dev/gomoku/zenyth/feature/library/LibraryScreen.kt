@@ -169,9 +169,9 @@ fun LibraryScreen(
         viewModel.undo.collect { u ->
             if (u == null) return@collect
             val r = snackbar.showSnackbar(
-                message = tr("«${u.title}» 을(를) 휴지통으로 옮겼습니다", "Moved «${u.title}» to the trash", "已将«${u.title}»移入回收站") +
+                message = tr("«${u.title}» 을(를) 휴지통으로 옮겼습니다", "Moved «${u.title}» to the trash", "已将«${u.title}»移入回收站", "「${u.title}」をゴミ箱に移しました") +
                     (u.kept?.let { " · $it" } ?: ""),
-                actionLabel = tr("되돌리기", "Undo", "撤销"),
+                actionLabel = tr("되돌리기", "Undo", "撤销", "元に戻す"),
                 duration = SnackbarDuration.Long,
             )
             if (r == SnackbarResult.ActionPerformed) viewModel.restore(u.ids) else viewModel.dismissUndo()
@@ -217,7 +217,7 @@ fun LibraryScreen(
                     if (shownId != null) {
                         LibraryDetailPane(viewModel, shownId, busy, pickers, onBack = ui.selectedId?.let { { viewModel.select(null) } })
                     } else {
-                        Hint(tr("왼쪽에서 DB 를 고르세요.", "Choose a DB on the left.", "请在左侧选择数据库。"), Modifier.padding(24.dp))
+                        Hint(tr("왼쪽에서 DB 를 고르세요.", "Choose a DB on the left.", "请在左侧选择数据库。", "左から DB を選んでください。"), Modifier.padding(24.dp))
                     }
                 }
             } }
@@ -439,9 +439,9 @@ fun LibraryHome(
                 PickBar(ui, actions)
             } else {
                 ZenythCollapsingTopBar(
-                    title = tr("라이브러리", "Library", "资料库"),
+                    title = tr("라이브러리", "Library", "资料库", "ライブラリ"),
                     scrollBehavior = header,
-                    note = ui.cards.size.takeIf { it > 0 }?.let { n -> tr("DB ${n}개", if (n == 1) "1 DB" else "$n DBs", "$n 个数据库") },
+                    note = ui.cards.size.takeIf { it > 0 }?.let { n -> tr("DB ${n}개", if (n == 1) "1 DB" else "$n DBs", "$n 个数据库", "DB ${n}個") },
                     trailing = { AddKey(enabled = !ui.blocked, actions) },
                 )
             }
@@ -458,11 +458,11 @@ fun LibraryHome(
                 full("tools") { ToolsRow(ui, actions, searching = query != null) { query = if (query == null) "" else null } }
                 query?.let { typed ->
                     full("search") {
-                        SearchPill(typed, { query = it }, takeFocus = typed.isEmpty(), hint = tr("DB 이름 찾기", "Find a DB by name", "按名称查找数据库"))
+                        SearchPill(typed, { query = it }, takeFocus = typed.isEmpty(), hint = tr("DB 이름 찾기", "Find a DB by name", "按名称查找数据库", "DB 名で探す"))
                     }
                 }
                 if (q.isNotEmpty() && cards.isEmpty()) {
-                    full("no-match") { Hint(tr("«$q» 이름의 DB 가 없습니다", "No DB is named «$q»", "没有名为 «$q» 的数据库")) }
+                    full("no-match") { Hint(tr("«$q» 이름의 DB 가 없습니다", "No DB is named «$q»", "没有名为 «$q» 的数据库", "「${q}」という名前の DB はありません")) }
                 }
                 if (ui.loaded && ui.cards.isEmpty()) {
                     full("empty") {
@@ -470,14 +470,14 @@ fun LibraryHome(
                         if (ui.folder?.lost == true) {
                             EmptyState(
                                 icon = Icons.Outlined.Inventory2,
-                                title = tr("폴더를 읽을 수 없습니다", "Can't read the folder", "无法读取文件夹"),
-                                body = tr("다시 허용하면 이 폴더의 DB 가 보입니다.", "Allow it again to see its DBs.", "重新授权后即可看到该文件夹中的数据库。"),
+                                title = tr("폴더를 읽을 수 없습니다", "Can't read the folder", "无法读取文件夹", "フォルダを読み込めません"),
+                                body = tr("다시 허용하면 이 폴더의 DB 가 보입니다.", "Allow it again to see its DBs.", "重新授权后即可看到该文件夹中的数据库。", "もう一度許可すると、このフォルダの DB が表示されます。"),
                             )
                         } else {
                             EmptyState(
                                 icon = Icons.Outlined.Inventory2,
-                                title = tr("아직 DB 가 없습니다", "No DBs yet", "还没有数据库"),
-                                body = tr("가져오거나 새로 만드세요.", "Import one or make a new one.", "请导入或新建。"),
+                                title = tr("아직 DB 가 없습니다", "No DBs yet", "还没有数据库", "まだ DB がありません"),
+                                body = tr("가져오거나 새로 만드세요.", "Import one or make a new one.", "请导入或新建。", "読み込むか、新しく作ってください。"),
                             )
                         }
                     }
@@ -503,17 +503,17 @@ fun LibraryHome(
 private fun AddKey(enabled: Boolean, actions: LibraryHomeActions) {
     var adding by remember { mutableStateOf(false) }
     Box(Modifier.padding(start = 6.dp, end = 4.dp)) {
-        RoundKey(Icons.Filled.Add, tr("추가", "Add", "添加"), onClick = { if (enabled) adding = true })
+        RoundKey(Icons.Filled.Add, tr("추가", "Add", "添加", "追加"), onClick = { if (enabled) adding = true })
         DropdownMenu(expanded = adding, onDismissRequest = { adding = false }) {
             DropdownMenuItem(
-                text = { Text(tr("가져오기 (.db)", "Import (.db)", "导入 (.db)")) },
+                text = { Text(tr("가져오기 (.db)", "Import (.db)", "导入 (.db)", "読み込む (.db)")) },
                 onClick = {
                     adding = false
                     actions.onImport()
                 },
             )
             DropdownMenuItem(
-                text = { Text(tr("새 DB", "New DB", "新数据库")) },
+                text = { Text(tr("새 DB", "New DB", "新数据库", "新しい DB")) },
                 onClick = {
                     adding = false
                     actions.onCreate()
@@ -537,7 +537,7 @@ private fun SourceChips(ui: LibraryUiState, actions: LibraryHomeActions) {
         ui.sources.forEach { s ->
             SourcePill(s.label, selected = s.id == ui.sourceId) { actions.onSource(s.id) }
         }
-        SourcePill(tr("+ 폴더", "+ Folder", "+ 文件夹"), selected = null, onClick = actions.onAddFolder)
+        SourcePill(tr("+ 폴더", "+ Folder", "+ 文件夹", "+ フォルダ"), selected = null, onClick = actions.onAddFolder)
     }
 }
 
@@ -570,12 +570,12 @@ private fun SourcePill(label: String, selected: Boolean?, onClick: () -> Unit) {
 private fun FolderLine(f: SourceChip, actions: LibraryHomeActions) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Hint(
-            if (f.lost) tr("이 폴더를 다시 쓰려면 허용이 필요합니다.", "This folder needs access again.", "需要重新授权此文件夹。")
-            else tr("폴더의 .db 파일이 보입니다. 이름 · 커버는 폴더의 zenyth-library.json 에 함께 둡니다.", "The folder's .db files show here. Names and covers live beside them in zenyth-library.json.", "显示文件夹中的 .db 文件。名称与封面保存在同一文件夹的 zenyth-library.json。"),
+            if (f.lost) tr("이 폴더를 다시 쓰려면 허용이 필요합니다.", "This folder needs access again.", "需要重新授权此文件夹。", "このフォルダを使うには、もう一度許可が必要です。")
+            else tr("폴더의 .db 파일이 보입니다. 이름 · 커버는 폴더의 zenyth-library.json 에 함께 둡니다.", "The folder's .db files show here. Names and covers live beside them in zenyth-library.json.", "显示文件夹中的 .db 文件。名称与封面保存在同一文件夹的 zenyth-library.json。", "フォルダの .db ファイルが表示されます。名前と表紙はフォルダの zenyth-library.json に一緒に保存します。"),
         )
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            if (f.lost) TextButton(onClick = { actions.onRegrant(f.id) }) { Text(tr("폴더 다시 허용", "Allow the folder again", "重新授权文件夹")) }
-            TextButton(onClick = { actions.onRemoveFolder(f.id) }) { Text(tr("라이브러리에서 빼기", "Remove from the library", "从资料库移除")) }
+            if (f.lost) TextButton(onClick = { actions.onRegrant(f.id) }) { Text(tr("폴더 다시 허용", "Allow the folder again", "重新授权文件夹", "フォルダをもう一度許可")) }
+            TextButton(onClick = { actions.onRemoveFolder(f.id) }) { Text(tr("라이브러리에서 빼기", "Remove from the library", "从资料库移除", "ライブラリから外す")) }
         }
     }
 }
@@ -595,7 +595,7 @@ private fun NowCard(now: LibraryCard, onClick: () -> Unit) {
             val side = 84.dp * (1f + 0.75f * (LocalDensity.current.fontScale - 1f).coerceAtLeast(0f))
             DbCover(now.cover, Modifier.size(side), seed = now.seed, corner = 0.dp, marks = false)
             Column(Modifier.weight(1f).padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                Text(tr("지금 붙은 DB", "Attached now", "当前连接的数据库"), style = MaterialTheme.typography.labelMedium, color = scheme.primary)
+                Text(tr("지금 붙은 DB", "Attached now", "当前连接的数据库", "使用中の DB"), style = MaterialTheme.typography.labelMedium, color = scheme.primary)
                 Text(now.title, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(now.subtitle, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
@@ -614,12 +614,12 @@ private fun ToolsRow(ui: LibraryUiState, actions: LibraryHomeActions, searching:
             val outer = 22.dp
             val inner = 7.dp
             ToolKey(
-                Icons.Filled.Search, tr("이름으로 찾기", "Find by name", "按名称查找"), searching,
+                Icons.Filled.Search, tr("이름으로 찾기", "Find by name", "按名称查找", "名前で探す"), searching,
                 RoundedCornerShape(topStart = outer, bottomStart = outer, topEnd = inner, bottomEnd = inner), onSearch,
             )
             ToolKey(
                 if (ui.list) Icons.Outlined.GridView else Icons.AutoMirrored.Outlined.ViewList,
-                if (ui.list) tr("격자로 보기", "Show as a grid", "以网格显示") else tr("목록으로 보기", "Show as a list", "以列表显示"), false,
+                if (ui.list) tr("격자로 보기", "Show as a grid", "以网格显示", "グリッドで表示") else tr("목록으로 보기", "Show as a list", "以列表显示", "リストで表示"), false,
                 RoundedCornerShape(topStart = inner, bottomStart = inner, topEnd = outer, bottomEnd = outer),
             ) { actions.onList(!ui.list) }
         }
@@ -645,9 +645,9 @@ private fun ToolKey(icon: ImageVector, label: String, on: Boolean, shape: Shape,
 @Composable
 private fun SortWord(sort: LibrarySort, onSort: (LibrarySort) -> Unit) {
     val names = listOf(
-        LibrarySort.RECENT to tr("최근 사용순", "Most recent", "最近使用"),
-        LibrarySort.NAME to tr("이름순", "By name", "按名称"),
-        LibrarySort.SIZE to tr("크기순", "By size", "按大小"),
+        LibrarySort.RECENT to tr("최근 사용순", "Most recent", "最近使用", "最近使った順"),
+        LibrarySort.NAME to tr("이름순", "By name", "按名称", "名前順"),
+        LibrarySort.SIZE to tr("크기순", "By size", "按大小", "大きさ順"),
     )
     var open by remember { mutableStateOf(false) }
     Box {
@@ -655,7 +655,7 @@ private fun SortWord(sort: LibrarySort, onSort: (LibrarySort) -> Unit) {
             Modifier
                 .heightIn(min = 48.dp)
                 .clip(CircleShape)
-                .clickable(role = Role.DropdownList, onClickLabel = tr("정렬 바꾸기", "Change the order", "更改排序")) { open = true }
+                .clickable(role = Role.DropdownList, onClickLabel = tr("정렬 바꾸기", "Change the order", "更改排序", "並べ替え")) { open = true }
                 .padding(start = 4.dp, end = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -681,7 +681,7 @@ private fun SortWord(sort: LibrarySort, onSort: (LibrarySort) -> Unit) {
 /** ▶ on a card: the DB on the board at once. */
 @Composable
 private fun PlayKey(title: String, onPlay: () -> Unit, modifier: Modifier = Modifier) {
-    val label = tr("«$title» 보드에서 열기", "Open «$title» on the board", "在棋盘上打开«$title»")
+    val label = tr("«$title» 보드에서 열기", "Open «$title» on the board", "在棋盘上打开«$title»", "「${title}」を盤で開く")
     Box(
         modifier.clip(CircleShape).clickable(role = Role.Button, onClick = onPlay).semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
@@ -698,7 +698,7 @@ private fun PlayKey(title: String, onPlay: () -> Unit, modifier: Modifier = Modi
 @Composable
 private fun Modifier.cardTouch(picked: Boolean?, onClick: () -> Unit, onLongClick: () -> Unit): Modifier {
     val haptics = rememberZenythHaptics()
-    val pickLabel = tr("고르기", "Pick", "选择")
+    val pickLabel = tr("고르기", "Pick", "选择", "選ぶ")
     return this
         .combinedClickable(
             role = Role.Button,
@@ -746,19 +746,19 @@ private fun PickBar(ui: LibraryUiState, actions: LibraryHomeActions) {
         engineChip = false,
         leading = {
             IconButton(onClick = actions.onClearPicks) {
-                Icon(Icons.Filled.Close, contentDescription = tr("고르기 끝내기", "Stop picking", "退出选择"))
+                Icon(Icons.Filled.Close, contentDescription = tr("고르기 끝내기", "Stop picking", "退出选择", "選択を終える"))
             }
             Text(
-                tr("${ui.picked.size}개 선택", "${ui.picked.size} picked", "已选 ${ui.picked.size} 个"),
+                tr("${ui.picked.size}개 선택", "${ui.picked.size} picked", "已选 ${ui.picked.size} 个", "${ui.picked.size}個を選択"),
                 style = MaterialTheme.typography.titleLarge,
                 maxLines = 1,
             )
         },
         actions = {
-            TextButton(onClick = actions.onSplitPicked, enabled = ui.canSplit) { Text(tr("나누기", "Split", "拆分")) }
-            TextButton(onClick = actions.onMergePicked, enabled = ui.canMerge) { Text(tr("합치기", "Merge", "合并")) }
+            TextButton(onClick = actions.onSplitPicked, enabled = ui.canSplit) { Text(tr("나누기", "Split", "拆分", "分割")) }
+            TextButton(onClick = actions.onMergePicked, enabled = ui.canMerge) { Text(tr("합치기", "Merge", "合并", "結合")) }
             TextButton(onClick = actions.onTrashPicked, enabled = ui.canTrash) {
-                Text(tr("지우기", "Delete", "删除"), color = if (ui.canTrash) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(tr("지우기", "Delete", "删除", "削除"), color = if (ui.canTrash) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },
     )
@@ -794,8 +794,8 @@ private fun CoverCard(card: LibraryCard, selected: Boolean, picked: Boolean?, on
                 // The cover's corners are the code's and the name's, so the state is said here. Three
                 // across leave room for one thing: the state, else the count (the rest is on the card's page).
                 val state = when {
-                    card.working -> tr("작업 중", "Working", "处理中")
-                    card.attached -> tr("붙음", "Attached", "已连接")
+                    card.working -> tr("작업 중", "Working", "处理中", "作業中")
+                    card.attached -> tr("붙음", "Attached", "已连接", "使用中")
                     else -> null
                 }
                 val three = threeAcross()
@@ -829,8 +829,8 @@ private fun ListRow(card: LibraryCard, selected: Boolean, picked: Boolean?, onCl
                 Text(card.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(card.subtitle, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            if (card.attached) PillBadge(tr("붙음", "Attached", "已连接"), accent = true)
-            if (card.working) PillBadge(tr("작업 중", "Working", "处理中"))
+            if (card.attached) PillBadge(tr("붙음", "Attached", "已连接", "使用中"), accent = true)
+            if (card.working) PillBadge(tr("작업 중", "Working", "处理中", "作業中"))
             if (onPlay != null) PlayKey(card.title, onPlay, Modifier.size(44.dp))
         }
     }
@@ -851,16 +851,16 @@ private fun TrashFold(rows: List<TrashRow>, actions: LibraryHomeActions) {
             onDismiss = { confirm = null },
         )
     }
-    DisclosureCard(id = "lib-trash", title = tr("휴지통 (${rows.size})", "Trash (${rows.size})", "回收站 (${rows.size})")) {
-        Hint(tr("30일이 지나면 저절로 지워집니다.", "Deleted for good after 30 days.", "30 天后自动永久删除。"))
+    DisclosureCard(id = "lib-trash", title = tr("휴지통 (${rows.size})", "Trash (${rows.size})", "回收站 (${rows.size})", "ゴミ箱 (${rows.size})")) {
+        Hint(tr("30일이 지나면 저절로 지워집니다.", "Deleted for good after 30 days.", "30 天后自动永久删除。", "30日たつと自動で消えます。"))
         rows.forEach { r ->
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Column(Modifier.weight(1f)) {
                     Text(r.title, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(r.date, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                TextButton(onClick = { actions.onRestore(r.id) }) { Text(tr("되돌리기", "Restore", "恢复")) }
-                TextButton(onClick = { confirm = r }) { Text(tr("완전 삭제", "Delete permanently", "永久删除"), color = MaterialTheme.colorScheme.error) }
+                TextButton(onClick = { actions.onRestore(r.id) }) { Text(tr("되돌리기", "Restore", "恢复", "元に戻す")) }
+                TextButton(onClick = { confirm = r }) { Text(tr("완전 삭제", "Delete permanently", "永久删除", "完全に削除"), color = MaterialTheme.colorScheme.error) }
             }
         }
     }
@@ -880,27 +880,28 @@ internal fun RuleClashDialog(c: RuleClash, onSwitch: () -> Unit, onAnyway: () ->
     AlertDialog(
         modifier = Modifier.dialogIn(),
         onDismissRequest = onDismiss,
-        title = { Text(tr("규칙이 다릅니다", "Another rule", "规则不同")) },
+        title = { Text(tr("규칙이 다릅니다", "Another rule", "规则不同", "ルールが違います")) },
         text = {
             Text(
                 tr(
                     "이 DB 는 대부분 $db 국면입니다. 지금 판은 $board 입니다 — 이대로 열면 엔진이 DB 의 기록을 찾지 못합니다.",
                     "Most of this DB is $db. The board is $board — opened like this, the engine finds none of its records.",
                     "此数据库大多是 $db 局面。当前棋盘是 $board——这样打开，引擎找不到其中的记录。",
+                    "この DB はほとんどが ${db} の局面です。今の盤は ${board} です — このまま開くと、エンジンは DB の記録を見つけられません。",
                 ),
             )
         },
         confirmButton = {
             if (c.canSwitch) {
-                Button(onClick = onSwitch) { Text(tr("${dbRule}로 바꿔 열기", "Switch to $dbRule and open", "改为${dbRule}并打开")) }
+                Button(onClick = onSwitch) { Text(tr("${dbRule}로 바꿔 열기", "Switch to $dbRule and open", "改为${dbRule}并打开", "${dbRule} に変えて開く")) }
             } else {
-                Button(onClick = onAnyway) { Text(tr("그대로 열기", "Open anyway", "仍然打开")) }
+                Button(onClick = onAnyway) { Text(tr("그대로 열기", "Open anyway", "仍然打开", "このまま開く")) }
             }
         },
         dismissButton = {
             Row {
-                if (c.canSwitch) TextButton(onClick = onAnyway) { Text(tr("그대로 열기", "Open anyway", "仍然打开")) }
-                TextButton(onClick = onDismiss) { Text(tr("취소", "Cancel", "取消")) }
+                if (c.canSwitch) TextButton(onClick = onAnyway) { Text(tr("그대로 열기", "Open anyway", "仍然打开", "このまま開く")) }
+                TextButton(onClick = onDismiss) { Text(tr("취소", "Cancel", "取消", "キャンセル")) }
             }
         },
     )
@@ -912,13 +913,14 @@ internal fun PurgeConfirmDialog(title: String, onConfirm: () -> Unit, onDismiss:
     AlertDialog(
         modifier = Modifier.dialogIn(),
         onDismissRequest = onDismiss,
-        title = { Text(tr("완전 삭제할까요?", "Delete permanently?", "要永久删除吗?")) },
+        title = { Text(tr("완전 삭제할까요?", "Delete permanently?", "要永久删除吗?", "完全に削除しますか？")) },
         text = {
             Text(
                 tr(
                     "«$title» 파일이 지워집니다. 되돌릴 수 없습니다.",
                     "«$title» and its file are deleted. This cannot be undone.",
                     "«$title» 的文件将被删除，且无法恢复。",
+                    "「${title}」のファイルが消えます。元に戻せません。",
                 ),
             )
         },
@@ -929,9 +931,9 @@ internal fun PurgeConfirmDialog(title: String, onConfirm: () -> Unit, onDismiss:
                     containerColor = MaterialTheme.colorScheme.error,
                     contentColor = MaterialTheme.colorScheme.onError,
                 ),
-            ) { Text(tr("완전 삭제", "Delete permanently", "永久删除")) }
+            ) { Text(tr("완전 삭제", "Delete permanently", "永久删除", "完全に削除")) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("취소", "Cancel", "取消")) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("취소", "Cancel", "取消", "キャンセル")) } },
     )
 }
 
@@ -948,7 +950,7 @@ private fun JobBar(job: JobLine, onCancel: () -> Unit, modifier: Modifier = Modi
                 Text(job.label, style = MaterialTheme.typography.labelLarge)
                 LabeledProgress(job.fraction)
             }
-            TextButton(onClick = onCancel, enabled = !job.cancelling) { Text(tr("취소", "Cancel", "取消")) }
+            TextButton(onClick = onCancel, enabled = !job.cancelling) { Text(tr("취소", "Cancel", "取消", "キャンセル")) }
         }
     }
 }

@@ -199,7 +199,7 @@ internal fun GameDataCard(
             HeroIcon(Icons.Outlined.QueryStats)
             Spacer(Modifier.height(20.dp))
             Text(
-                tr("실전 대국 데이터를 추가하세요", "Add the real-game data", "添加实战对局数据"),
+                tr("실전 대국 데이터를 추가하세요", "Add the real-game data", "添加实战对局数据", "実戦データを追加しましょう"),
                 style = stepTitleStyle(),
                 textAlign = TextAlign.Center,
             )
@@ -209,6 +209,7 @@ internal fun GameDataCard(
                     "RenjuNet 의 실제 대국 기록으로 폰 안에서 만듭니다. 기록은 이 기기 밖으로 나가지 않습니다",
                     "Built on this phone from RenjuNet's records of real games. They never leave it",
                     "用 RenjuNet 的实战对局记录在本机生成，记录不会离开本设备",
+                    "RenjuNet の実際の対局記録から、端末の中で作ります。記録が端末の外に出ることはありません",
                 ),
                 style = stepBodyStyle(),
                 color = scheme.onSurfaceVariant,
@@ -218,18 +219,18 @@ internal fun GameDataCard(
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 FeatureRow(
                     Icons.Outlined.Explore,
-                    tr("다음 수마다 실전 빈도와 승률", "Real-game frequency and score for every next move", "每一步后续着法的实战频率与胜率"),
-                    title = tr("오프닝", "Openings", "开局"),
+                    tr("다음 수마다 실전 빈도와 승률", "Real-game frequency and score for every next move", "每一步后续着法的实战频率与胜率", "次の手ごとに実戦の頻度と勝率"),
+                    title = tr("오프닝", "Openings", "开局", "開局"),
                 )
                 FeatureRow(
                     Icons.Outlined.Leaderboard,
-                    tr("26주형과 5수 모양의 실전 승률 · 빈도", "Real-game scores of the 26 openings and the 5th-move shapes", "26 种开局与第 5 手形状的实战胜率 · 频率"),
-                    title = tr("랭킹", "Rankings", "排行"),
+                    tr("26주형과 5수 모양의 실전 승률 · 빈도", "Real-game scores of the 26 openings and the 5th-move shapes", "26 种开局与第 5 手形状的实战胜率 · 频率", "26珠型と5手目の形の実戦勝率・頻度"),
+                    title = tr("랭킹", "Rankings", "排行", "ランキング"),
                 )
                 FeatureRow(
                     Icons.Outlined.History,
-                    tr("이 국면을 지난 실제 대국을 보드에 올리기", "Put the real games through this position on the board", "把经过此局面的实战对局放到棋盘上"),
-                    title = tr("실제 기보", "Real games", "实战棋谱"),
+                    tr("이 국면을 지난 실제 대국을 보드에 올리기", "Put the real games through this position on the board", "把经过此局面的实战对局放到棋盘上", "この局面を通った実戦譜を盤に並べる"),
+                    title = tr("실제 기보", "Real games", "实战棋谱", "実戦譜"),
                 )
             }
             Spacer(Modifier.height(24.dp))
@@ -247,14 +248,15 @@ internal fun GameDataCard(
                                 "데이터가 준비됐습니다 · 대국 %,d판",
                                 "The data is ready · %,d games",
                                 "数据已就绪 · 对局 %,d 盘",
+                                "データの準備ができました · 対局 %,d局",
                             ).format(state.games),
                         )
                         Spacer(Modifier.height(8.dp))
-                        TextButton(onClick = onAcknowledge) { Text(tr("확인", "OK", "确定")) }
+                        TextButton(onClick = onAcknowledge) { Text(tr("확인", "OK", "确定", "OK")) }
                     }
                     is PackBuildState.Failed -> Waiting(
                         onPick, onOpenSite, onLater,
-                        failure = tr("만들지 못했습니다: ", "The build did not finish: ", "未能生成：") + state.message,
+                        failure = tr("만들지 못했습니다: ", "The build did not finish: ", "未能生成：", "作成できませんでした: ") + state.message,
                     )
                     PackBuildState.Idle -> Waiting(onPick, onOpenSite, onLater)
                 }
@@ -277,6 +279,7 @@ private fun Waiting(onPick: () -> Unit, onOpenSite: () -> Unit, onLater: () -> U
                 "① renju.net 에서 «XML» 기보 파일(약 43MB)을 받고 ② 아래에서 고르면, 폰이 몇 초 만에 만듭니다",
                 "① Download the «XML» game file from renju.net (about 43 MB), ② pick it below, and the phone builds the data in seconds",
                 "① 从 renju.net 下载 «XML» 棋谱文件(约 43MB)，② 在下方选择，手机几秒内即可生成",
+                "① renju.net で「XML」の棋譜ファイル(約43MB)を入手し、② 下で選ぶと、端末が数秒で作ります",
             ),
             style = MaterialTheme.typography.bodyMedium.copy(lineBreak = androidx.compose.ui.text.style.LineBreak.Heading),
             color = scheme.onSurfaceVariant,
@@ -284,12 +287,12 @@ private fun Waiting(onPick: () -> Unit, onOpenSite: () -> Unit, onLater: () -> U
         )
         Spacer(Modifier.height(16.dp))
         Button(onClick = onPick, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
-            Text(tr("받은 파일 고르기", "Pick the file", "选择下载的文件"), style = MaterialTheme.typography.titleMedium)
+            Text(tr("받은 파일 고르기", "Pick the file", "选择下载的文件", "入手したファイルを選ぶ"), style = MaterialTheme.typography.titleMedium)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            TextButton(onClick = onOpenSite) { Text(tr("renju.net 열기", "Open renju.net", "打开 renju.net")) }
+            TextButton(onClick = onOpenSite) { Text(tr("renju.net 열기", "Open renju.net", "打开 renju.net", "renju.net を開く")) }
             TextButton(onClick = onLater) {
-                Text(tr("나중에", "Later", "以后再说"), color = scheme.onSurfaceVariant)
+                Text(tr("나중에", "Later", "以后再说", "あとで"), color = scheme.onSurfaceVariant)
             }
         }
     }
@@ -313,12 +316,13 @@ private fun Building(state: PackBuildState.Running, onCancel: () -> Unit) {
                 "앱을 나가도 계속되고, 알림에서도 볼 수 있습니다",
                 "It goes on if you leave the app, and shows in a notification",
                 "离开应用也会继续，也可以在通知中查看",
+                "アプリを離れても続き、通知でも確認できます",
             ),
             style = MaterialTheme.typography.labelMedium,
             color = scheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
-        TextButton(onClick = onCancel) { Text(tr("중지", "Stop", "停止")) }
+        TextButton(onClick = onCancel) { Text(tr("중지", "Stop", "停止", "中止")) }
     }
 }
 
@@ -339,14 +343,14 @@ internal fun GameDataBanner(onExpand: () -> Unit, modifier: Modifier = Modifier)
             Icon(Icons.Outlined.QueryStats, contentDescription = null, tint = scheme.primary, modifier = Modifier.size(22.dp))
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
-                Text(tr("실전 대국 데이터가 없습니다", "No real-game data", "没有实战对局数据"), style = MaterialTheme.typography.titleSmall)
+                Text(tr("실전 대국 데이터가 없습니다", "No real-game data", "没有实战对局数据", "実戦データがありません"), style = MaterialTheme.typography.titleSmall)
                 Text(
-                    tr("빈도 · 승률 · 실제 기보가 비어 있습니다", "Frequencies, scores and games are empty", "频率 · 胜率 · 实战棋谱为空"),
+                    tr("빈도 · 승률 · 실제 기보가 비어 있습니다", "Frequencies, scores and games are empty", "频率 · 胜率 · 实战棋谱为空", "頻度・勝率・実戦譜は空です"),
                     style = MaterialTheme.typography.labelMedium,
                     color = scheme.onSurfaceVariant,
                 )
             }
-            TextButton(onClick = onExpand) { Text(tr("추가", "Add", "添加")) }
+            TextButton(onClick = onExpand) { Text(tr("추가", "Add", "添加", "追加")) }
         }
     }
 }
@@ -376,21 +380,22 @@ fun GameDataSheetOnce(viewModel: GameDataViewModel = hiltViewModel()) {
 @Composable
 private fun GameDataSheet(onPick: () -> Unit, onOpenSite: () -> Unit, onDismiss: () -> Unit) {
     ZenythSheet(
-        title = tr("실전 대국 데이터를 추가할까요?", "Add the real-game data?", "要添加实战对局数据吗？"),
+        title = tr("실전 대국 데이터를 추가할까요?", "Add the real-game data?", "要添加实战对局数据吗？", "実戦データを追加しますか？"),
         onDismiss = onDismiss,
-        dismiss = { TextButton(onClick = onDismiss) { Text(tr("나중에", "Later", "以后再说")) } },
-        confirm = { Button(onClick = onPick) { Text(tr("받은 파일 고르기", "Pick the file", "选择下载的文件")) } },
+        dismiss = { TextButton(onClick = onDismiss) { Text(tr("나중에", "Later", "以后再说", "あとで")) } },
+        confirm = { Button(onClick = onPick) { Text(tr("받은 파일 고르기", "Pick the file", "选择下载的文件", "入手したファイルを選ぶ")) } },
     ) {
         Text(
             tr(
                 "오프닝의 실전 빈도 · 승률 · 실제 기보와 랭킹의 실전 표는 RenjuNet 대국 데이터로 채워집니다. renju.net 에서 «XML» 파일을 받아 고르면 폰이 몇 초 만에 만듭니다.",
                 "The openings' real-game frequencies, scores and games and the rankings' tables come from RenjuNet's game data. Download the «XML» file from renju.net and pick it, and the phone builds it in seconds.",
                 "开局的实战频率、胜率、实战棋谱以及排行的实战表格都来自 RenjuNet 对局数据。从 renju.net 下载 «XML» 文件并选择它，手机几秒内即可生成。",
+                "開局の実戦頻度・勝率・実戦譜と、ランキングの実戦表は RenjuNet の対局データで埋まります。renju.net で「XML」ファイルを入手して選ぶと、端末が数秒で作ります。",
             ),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        TextButton(onClick = onOpenSite) { Text(tr("renju.net 열기", "Open renju.net", "打开 renju.net")) }
+        TextButton(onClick = onOpenSite) { Text(tr("renju.net 열기", "Open renju.net", "打开 renju.net", "renju.net を開く")) }
     }
 }
 

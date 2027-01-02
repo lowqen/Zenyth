@@ -87,11 +87,11 @@ class LibraryViewModel @Inject constructor(
         if (job is LibraryJob.Scan) return@map null
         JobLine(
             label = when (job) {
-                is LibraryJob.Copy -> tr("복사하는 중", "Copying", "复制中")
-                is LibraryJob.MergeCount, is LibraryJob.SplitCount -> tr("세는 중(미리 보기)", "Counting (preview)", "统计中（预览）")
-                is LibraryJob.MergeWrite -> tr("합치는 중", "Merging", "合并中")
-                is LibraryJob.SplitWrite -> tr("나누는 중", "Splitting", "拆分中")
-                else -> tr("작업 중", "Working", "处理中")
+                is LibraryJob.Copy -> tr("복사하는 중", "Copying", "复制中", "コピー中")
+                is LibraryJob.MergeCount, is LibraryJob.SplitCount -> tr("세는 중(미리 보기)", "Counting (preview)", "统计中（预览）", "集計中(プレビュー)")
+                is LibraryJob.MergeWrite -> tr("합치는 중", "Merging", "合并中", "結合中")
+                is LibraryJob.SplitWrite -> tr("나누는 중", "Splitting", "拆分中", "分割中")
+                else -> tr("작업 중", "Working", "处理中", "作業中")
             },
             fraction = (a.progress?.fraction ?: 0.0).toFloat(),
             cancelling = a.cancelling,
@@ -219,13 +219,13 @@ class LibraryViewModel @Inject constructor(
     // ── entries ────────────────────────────────────────────────────────
 
     fun create(onMade: (String) -> Unit = {}) = viewModelScope.launch {
-        val (item, err) = repo.create(uiState.value.sourceId, tr("새 DB", "New DB", "新数据库"))
+        val (item, err) = repo.create(uiState.value.sourceId, tr("새 DB", "New DB", "新数据库", "新しい DB"))
         notify(err)
         item?.let { onMade(it.id) }
     }
 
     fun importFile(uri: Uri) = viewModelScope.launch {
-        notify(repo.importFile(uiState.value.sourceId, uri) ?: tr("가져왔습니다", "Imported", "已导入"))
+        notify(repo.importFile(uiState.value.sourceId, uri) ?: tr("가져왔습니다", "Imported", "已导入", "読み込みました"))
     }
 
     fun rename(id: String, title: String, alsoFile: Boolean) = viewModelScope.launch { notify(repo.rename(id, title, alsoFile)) }
@@ -256,7 +256,7 @@ class LibraryViewModel @Inject constructor(
     fun transfer(id: String, to: String, move: Boolean) = viewModelScope.launch {
         val err = repo.transfer(id, to, move)
         notify(
-            err ?: if (move) tr("옮겼습니다", "Moved", "已移动") else tr("복사했습니다", "Copied", "已复制"),
+            err ?: if (move) tr("옮겼습니다", "Moved", "已移动", "移動しました") else tr("복사했습니다", "Copied", "已复制", "コピーしました"),
         )
         if (err == null && move) {
             if (selected.value == id) selected.value = null
@@ -265,7 +265,7 @@ class LibraryViewModel @Inject constructor(
     }
 
     fun export(id: String, uri: Uri) = viewModelScope.launch {
-        notify(repo.export(id, uri) ?: tr("내보냈습니다", "Exported", "已导出"))
+        notify(repo.export(id, uri) ?: tr("내보냈습니다", "Exported", "已导出", "書き出しました"))
     }
 
     /** The name `CreateDocument` suggests for an export. */
@@ -393,12 +393,12 @@ class LibraryViewModel @Inject constructor(
                 is OpResult.Done -> {
                     _merge.value = null
                     picks.value = emptyList()
-                    notify(tr("합쳤습니다 — «${m.title.trim()}»", "Merged into «${m.title.trim()}»", "已合并为«${m.title.trim()}»"))
+                    notify(tr("합쳤습니다 — «${m.title.trim()}»", "Merged into «${m.title.trim()}»", "已合并为«${m.title.trim()}»", "結合しました — 「${m.title.trim()}」"))
                     onDone(r.value)
                 }
                 OpResult.Cancelled -> {
                     _merge.update { it?.copy(running = false) }
-                    notify(tr("합치기를 취소했습니다", "Merge cancelled", "已取消合并"))
+                    notify(tr("합치기를 취소했습니다", "Merge cancelled", "已取消合并", "結合をキャンセルしました"))
                 }
                 is OpResult.Failed -> _merge.update { it?.copy(running = false, error = r.message) }
             }
@@ -423,7 +423,7 @@ class LibraryViewModel @Inject constructor(
     fun openSplit(id: String) {
         val s = repo.state.value
         val item = s.items.firstOrNull { it.id == id } ?: return
-        if (item.size == 0L) return notify(tr("아직 파일이 없는 DB 입니다", "This DB has no file yet", "该数据库还没有文件"))
+        if (item.size == 0L) return notify(tr("아직 파일이 없는 DB 입니다", "This DB has no file yet", "该数据库还没有文件", "まだファイルのない DB です"))
         picks.value = emptyList()
         splitPrep = null
         val board = game.position.value
@@ -477,12 +477,12 @@ class LibraryViewModel @Inject constructor(
             when (val r = repo.split(prep, plan, planned.map { SplitResultSpec(it.out, it.title, it.cover) }, u.move)) {
                 is OpResult.Done -> {
                     _split.value = null
-                    notify(tr("${r.value.size}개로 나눴습니다", "Split into ${r.value.size}", "已拆分为 ${r.value.size} 个"))
+                    notify(tr("${r.value.size}개로 나눴습니다", "Split into ${r.value.size}", "已拆分为 ${r.value.size} 个", "${r.value.size}個に分割しました"))
                     onDone(r.value)
                 }
                 OpResult.Cancelled -> {
                     _split.update { it?.copy(running = false) }
-                    notify(tr("나누기를 취소했습니다", "Split cancelled", "已取消拆分"))
+                    notify(tr("나누기를 취소했습니다", "Split cancelled", "已取消拆分", "分割をキャンセルしました"))
                 }
                 is OpResult.Failed -> _split.update { it?.copy(running = false, error = r.message) }
             }
@@ -511,11 +511,11 @@ class LibraryViewModel @Inject constructor(
                     is OpenOutcome.Opened -> {
                         r.moves?.let { moves ->
                             val what = if (r.start && moves.isEmpty()) {
-                                tr("라이브러리에서 «${r.title}» — 빈 판에서 시작", "From the library: «${r.title}», from an empty board", "从资料库: «${r.title}»，从空棋盘开始")
+                                tr("라이브러리에서 «${r.title}» — 빈 판에서 시작", "From the library: «${r.title}», from an empty board", "从资料库: «${r.title}»，从空棋盘开始", "ライブラリの「${r.title}」 — 空の盤から開始")
                             } else if (r.start) {
-                                tr("라이브러리에서 «${r.title}»의 시작 국면(${moves.size}수)으로", "From the library: «${r.title}», its start (${moves.size} moves)", "从资料库: «${r.title}» 的起始局面 (${moves.size} 手)")
+                                tr("라이브러리에서 «${r.title}»의 시작 국면(${moves.size}수)으로", "From the library: «${r.title}», its start (${moves.size} moves)", "从资料库: «${r.title}» 的起始局面 (${moves.size} 手)", "ライブラリの「${r.title}」の開始局面(${moves.size}手)へ")
                             } else {
-                                tr("라이브러리에서 ${moves.size}수 국면으로", "From the library: a ${moves.size}-move position", "从资料库: ${moves.size} 手局面")
+                                tr("라이브러리에서 ${moves.size}수 국면으로", "From the library: a ${moves.size}-move position", "从资料库: ${moves.size} 手局面", "ライブラリから ${moves.size}手の局面へ")
                             }
                             links.offerPosition(BoardHandoff(moves, what))
                         }

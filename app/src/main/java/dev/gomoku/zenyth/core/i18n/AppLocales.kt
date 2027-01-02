@@ -18,10 +18,11 @@ object AppLocales {
 
     /** The rows, in the order both pickers show them. */
     fun choices(): List<Choice> = listOf(
-        Choice("", tr("기기 설정", "System", "跟随系统")),
+        Choice("", tr("기기 설정", "System", "跟随系统", "端末の設定")),
         Choice("ko", "한국어"),
         Choice("en", "English"),
         Choice("zh", "中文"),
+        Choice("ja", "日本語"),
     )
 
     /** Null below Android 13, where the language follows the phone's settings only. */

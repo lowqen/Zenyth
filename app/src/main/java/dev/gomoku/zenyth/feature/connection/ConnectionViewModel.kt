@@ -182,8 +182,8 @@ class ConnectionViewModel @Inject constructor(
     fun onSaveConsole(uri: Uri) {
         viewModelScope.launch {
             val said = runCatching { fileIo.write(uri, toSave.toByteArray()) }.fold(
-                onSuccess = { tr("콘솔을 저장했습니다", "Console saved", "已保存控制台") },
-                onFailure = { tr("저장하지 못했습니다", "Could not save", "无法保存") },
+                onSuccess = { tr("콘솔을 저장했습니다", "Console saved", "已保存控制台", "コンソールを保存しました") },
+                onFailure = { tr("저장하지 못했습니다", "Could not save", "无法保存", "保存できませんでした") },
             )
             words.update { it.copy(notice = said) }
         }

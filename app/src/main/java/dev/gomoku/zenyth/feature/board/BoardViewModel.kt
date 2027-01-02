@@ -260,7 +260,7 @@ class BoardViewModel @Inject constructor(
         val old = game.takeParkedGame() ?: return
         val line = old.moves()
         if (position.value.moves.take(line.size) == line) return
-        keepBoard(LinkBackup(line, old.size, tr("«대국»에 두던 판이 있습니다", "You had a game on the old Play board", "「对局」棋盘上有一盘未收起的棋")))
+        keepBoard(LinkBackup(line, old.size, tr("«대국»에 두던 판이 있습니다", "You had a game on the old Play board", "「对局」棋盘上有一盘未收起的棋", "以前の「対局」に打ちかけの盤があります")))
     }
 
     /** «새 판»: the board starts over. */
@@ -308,7 +308,7 @@ class BoardViewModel @Inject constructor(
             return
         }
         if (game.state.value.thinking) {
-            _notice.value = tr("대국 착수를 계산하는 중입니다", "The engine is working on its game move", "引擎正在计算对局着法")
+            _notice.value = tr("대국 착수를 계산하는 중입니다", "The engine is working on its game move", "引擎正在计算对局着法", "対局の手を計算しています")
             return
         }
         startAnalysis()
@@ -322,7 +322,7 @@ class BoardViewModel @Inject constructor(
         }
         if (!repository.state.value.isLive) return
         if (game.state.value.thinking) {
-            _notice.value = tr("대국 착수를 계산하는 중입니다", "The engine is working on its game move", "引擎正在计算对局着法")
+            _notice.value = tr("대국 착수를 계산하는 중입니다", "The engine is working on its game move", "引擎正在计算对局着法", "対局の手を計算しています")
             return
         }
         startAnalysis(defend = true)
@@ -405,7 +405,7 @@ class BoardViewModel @Inject constructor(
         if (pos.moves.isEmpty()) return
         val shifted = BoardTransform.shift(pos.moves, pos.size, direction)
         if (shifted == null) {
-            _notice.value = tr("판 밖으로 나가는 수가 있어 이동할 수 없습니다", "A stone would leave the board, so nothing was moved", "有棋子会移出棋盘，无法平移")
+            _notice.value = tr("판 밖으로 나가는 수가 있어 이동할 수 없습니다", "A stone would leave the board, so nothing was moved", "有棋子会移出棋盘，无法平移", "盤の外に出る石があるため移動できません")
             return
         }
         applyLine(shifted)
@@ -423,11 +423,11 @@ class BoardViewModel @Inject constructor(
         val moves = PositionLink.fromText(text, size)
             ?: BoardTransform.fromPositionString(text.trim(), size).takeIf { it.isNotEmpty() }
         if (moves == null) {
-            _notice.value = tr("국면 문자열을 읽을 수 없습니다", "That position string could not be read", "无法读取局面代码")
+            _notice.value = tr("국면 문자열을 읽을 수 없습니다", "That position string could not be read", "无法读取局面代码", "局面の文字列を読み取れません")
             return
         }
         applyLine(moves)
-        _notice.value = tr("${moves.size}수를 불러왔습니다", "Loaded ${moves.size} moves", "已载入 ${moves.size} 手")
+        _notice.value = tr("${moves.size}수를 불러왔습니다", "Loaded ${moves.size} moves", "已载入 ${moves.size} 手", "${moves.size}手を読み込みました")
     }
 
     // ---- links and files ---------------------------------------------------
@@ -444,10 +444,10 @@ class BoardViewModel @Inject constructor(
         val pos = position.value
         val moves = PositionLink.fromText(text, pos.size)
         if (moves == null) {
-            _notice.value = tr("링크의 국면을 읽을 수 없습니다", "The link's position could not be read", "无法读取链接中的局面")
+            _notice.value = tr("링크의 국면을 읽을 수 없습니다", "The link's position could not be read", "无法读取链接中的局面", "リンクの局面を読み取れません")
             return
         }
-        val opened = tr("링크의 국면을 열었습니다", "Opened the linked position", "已打开链接中的局面")
+        val opened = tr("링크의 국면을 열었습니다", "Opened the linked position", "已打开链接中的局面", "リンクの局面を開きました")
         if (pos.moves.isNotEmpty() && pos.moves != moves) keepBoard(LinkBackup(pos.moves, pos.size, opened))
         applyLine(moves)
         _notice.value = opened
@@ -473,6 +473,7 @@ class BoardViewModel @Inject constructor(
                 "두던 판은 ${backup.size}×${backup.size} 입니다. 판 크기를 맞추면 돌아갈 수 있습니다",
                 "That game is on a ${backup.size}×${backup.size} board; set that size to go back to it",
                 "该对局是 ${backup.size}×${backup.size} 棋盘，改为该尺寸后即可返回",
+                "打ちかけの盤は ${backup.size}×${backup.size} です。盤の大きさを合わせると戻れます",
             )
             return
         }
@@ -495,7 +496,7 @@ class BoardViewModel @Inject constructor(
                 else GameFileFormat.entries.firstNotNullOfOrNull { GameFile.parse(b, it, size)?.takeIf { m -> m.isNotEmpty() } }
             }
             if (moves.isNullOrEmpty()) {
-                _notice.value = tr("기보를 읽을 수 없습니다", "That game file could not be read", "无法读取棋谱")
+                _notice.value = tr("기보를 읽을 수 없습니다", "That game file could not be read", "无法读取棋谱", "棋譜を読み取れません")
                 return@launch
             }
             researchBusy()?.let {
@@ -504,7 +505,7 @@ class BoardViewModel @Inject constructor(
             }
             records.value = emptyList()
             game.loadLine(moves, GameFile.baseName(name))
-            _notice.value = tr("${moves.size}수를 열었습니다", "Opened ${moves.size} moves", "已打开 ${moves.size} 手")
+            _notice.value = tr("${moves.size}수를 열었습니다", "Opened ${moves.size} moves", "已打开 ${moves.size} 手", "${moves.size}手を開きました")
         }
     }
 
@@ -516,8 +517,8 @@ class BoardViewModel @Inject constructor(
                 else -> GameFile.writeSav(pos.moves, pos.size)
             }
             _notice.value = runCatching { fileIo.write(uri, bytes) }.fold(
-                onSuccess = { tr("기보를 저장했습니다", "Game saved", "棋谱已保存") },
-                onFailure = { e -> tr("저장 실패: ${e.message}", "Could not save: ${e.message}", "保存失败: ${e.message}") },
+                onSuccess = { tr("기보를 저장했습니다", "Game saved", "棋谱已保存", "棋譜を保存しました") },
+                onFailure = { e -> tr("저장 실패: ${e.message}", "Could not save: ${e.message}", "保存失败: ${e.message}", "保存できませんでした: ${e.message}") },
             )
         }
     }
@@ -554,11 +555,11 @@ class BoardViewModel @Inject constructor(
             if (position.value != target) return@launch
             val legal = moves.filter { it.isInside(target.size) && it !in target.moves }
             if (legal.isEmpty()) {
-                _notice.value = tr("균형점을 찾지 못했습니다", "No balancing move was found", "未找到平衡点")
+                _notice.value = tr("균형점을 찾지 못했습니다", "No balancing move was found", "未找到平衡点", "均衡点が見つかりませんでした")
                 return@launch
             }
             game.replaceLine(target.moves + legal)
-            _notice.value = tr("균형점: ", "Balance: ", "平衡点:") + legal.joinToString(" ") { it.label(target.size) }
+            _notice.value = tr("균형점: ", "Balance: ", "平衡点:", "均衡点: ") + legal.joinToString(" ") { it.label(target.size) }
         }
     }
 
@@ -613,8 +614,8 @@ class BoardViewModel @Inject constructor(
     fun onSaveImage(uri: Uri, bytes: ByteArray) {
         viewModelScope.launch {
             _notice.value = runCatching { imageIo.write(uri, bytes) }.fold(
-                onSuccess = { tr("이미지를 저장했습니다", "Image saved", "图片已保存") },
-                onFailure = { e -> tr("이미지 저장 실패: ${e.message}", "Could not save the image: ${e.message}", "图片保存失败: ${e.message}") },
+                onSuccess = { tr("이미지를 저장했습니다", "Image saved", "图片已保存", "画像を保存しました") },
+                onFailure = { e -> tr("이미지 저장 실패: ${e.message}", "Could not save the image: ${e.message}", "图片保存失败: ${e.message}", "画像を保存できませんでした: ${e.message}") },
             )
         }
     }
@@ -736,8 +737,8 @@ class BoardViewModel @Inject constructor(
      * `reviewactive || proveactive` (main.c:2661, 4524).
      */
     private fun researchBusy(): String? = when {
-        review.progress.value.running -> tr("게임 리뷰가 진행 중입니다. 먼저 중지하세요", "A game review is running. Stop it first", "正在进行对局复盘，请先停止")
-        prove.progress.value.running -> tr("국면 증명이 진행 중입니다. 먼저 중지하세요", "A proof is running. Stop it first", "正在进行局面证明，请先停止")
+        review.progress.value.running -> tr("게임 리뷰가 진행 중입니다. 먼저 중지하세요", "A game review is running. Stop it first", "正在进行对局复盘，请先停止", "棋譜レビューの実行中です。先に止めてください")
+        prove.progress.value.running -> tr("국면 증명이 진행 중입니다. 먼저 중지하세요", "A proof is running. Stop it first", "正在进行局面证明，请先停止", "局面の証明を実行中です。先に止めてください")
         else -> null
     }
 

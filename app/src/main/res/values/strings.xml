@@ -1,10 +1,11 @@
 <!--
-  Default (English) resources. Korean lives in values-ko/, Chinese in values-zh/.
+  Default (English) resources. Korean lives in values-ko/, Chinese in values-zh/,
+  Japanese in values-ja/.
 
-  The app ships exactly three languages, declared in xml/locales_config.xml and
+  The app ships exactly four languages, declared in xml/locales_config.xml and
   enforced by `localeFilters` in build.gradle.kts: a system set to anything else
   gets this file. The UI text itself is in the Kotlin sources, as
-  `tr(ko, en, zh)` (core/i18n/Tr.kt).
+  `tr(ko, en, zh, ja)` (core/i18n/Tr.kt).
 -->
 <resources>
     <string name="app_name">Zenyth</string>

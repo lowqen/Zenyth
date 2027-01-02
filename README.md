@@ -57,7 +57,7 @@
   <img src="docs/readme/showcase-light.png" width="100%" alt="Zenyth screens: welcome, analysis board, engine sheet and settings">
 </picture>
 
-<p align="center"><sub>Shown in Korean. The app speaks English, Korean and Simplified Chinese (简体中文).</sub></p>
+<p align="center"><sub>Shown in Korean. The app speaks English, Korean, Japanese (日本語) and Simplified Chinese (简体中文).</sub></p>
 
 ---
 
@@ -107,8 +107,8 @@
       </p>
       <p>
         36 bots with characters of their own and 25 engine levels, with hints,
-        blindfold games and an estimate of your Renju rating. Play free Renju,
-        swap after the first move, or Taraguchi-10.
+        blindfold games and an estimate of your Renju rating. Play free Renju
+        or Taraguchi-10.
       </p>
     </td>
     <td width="50%" valign="top">

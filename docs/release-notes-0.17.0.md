@@ -23,6 +23,8 @@ release brings over most of what Zenyth Web had and the app did not.
   board*. Settings moved to the gear at the top right, which took the place of
   the light and dark switch; the theme is under Settings ▸ Design.
 * **The tab bar floats**, with the name on the chosen tab only.
+* **Japanese (日本語).** The whole app, the bots and their lines included. The
+  official joseki courses are shown in English until they have a Japanese text.
 * **Settings are tiles** with a picture of what each holds, a key that changes the
   theme at once, and a search behind the key at the top right.
 

@@ -61,9 +61,9 @@ import dev.gomoku.zenyth.core.i18n.tr
 internal fun ThemeButtons(selected: Int, onSelect: (Int) -> Unit) {
     ConnectedButtons(
         options = listOf(
-            ConnectedOption(0, tr("시스템", "System", "系统"), Icons.Outlined.BrightnessAuto),
-            ConnectedOption(1, tr("밝은", "Light", "浅色"), Icons.Outlined.LightMode),
-            ConnectedOption(2, tr("어두운", "Dark", "深色"), Icons.Outlined.DarkMode),
+            ConnectedOption(0, tr("시스템", "System", "系统", "システム"), Icons.Outlined.BrightnessAuto),
+            ConnectedOption(1, tr("밝은", "Light", "浅色", "明るい"), Icons.Outlined.LightMode),
+            ConnectedOption(2, tr("어두운", "Dark", "深色", "暗い"), Icons.Outlined.DarkMode),
         ),
         selected = selected,
         onSelect = onSelect,
@@ -79,11 +79,11 @@ internal fun ThemeButtons(selected: Int, onSelect: (Int) -> Unit) {
 internal fun LanguageGroup() {
     val context = LocalContext.current
     if (!AppLocales.supported(context)) {
-        Hint(tr("언어는 기기 설정에서 바꿉니다", "Change the language in the phone's settings", "请在系统设置中更改语言"))
+        Hint(tr("언어는 기기 설정에서 바꿉니다", "Change the language in the phone's settings", "请在系统设置中更改语言", "言語は端末の設定で変更します"))
         return
     }
     val current = AppLocales.current(context)
-    ConnectedGroup(title = tr("언어", "Language", "语言")) {
+    ConnectedGroup(title = tr("언어", "Language", "语言", "言語")) {
         AppLocales.choices().forEach { (tag, label) ->
             row(
                 onClick = { AppLocales.set(context, tag) },
@@ -153,7 +153,7 @@ internal fun LinkRow(
  * the page). It looks through the app's own settings and the desktop's.
  */
 @Composable
-internal fun SearchPill(query: String, onQuery: (String) -> Unit, takeFocus: Boolean = false, hint: String = tr("설정 검색", "Search settings", "搜索设置")) {
+internal fun SearchPill(query: String, onQuery: (String) -> Unit, takeFocus: Boolean = false, hint: String = tr("설정 검색", "Search settings", "搜索设置", "設定を検索")) {
     val focus = remember { FocusRequester() }
     LaunchedEffect(takeFocus) { if (takeFocus) runCatching { focus.requestFocus() } }
     val face = MaterialTheme.colorScheme.surfaceContainerHigh
@@ -165,7 +165,7 @@ internal fun SearchPill(query: String, onQuery: (String) -> Unit, takeFocus: Boo
         trailingIcon = if (query.isNotEmpty()) {
             {
                 IconButton(onClick = { onQuery("") }) {
-                    Icon(Icons.Filled.Close, contentDescription = tr("지우기", "Clear", "清除"))
+                    Icon(Icons.Filled.Close, contentDescription = tr("지우기", "Clear", "清除", "消去"))
                 }
             }
         } else {

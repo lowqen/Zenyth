@@ -134,6 +134,14 @@ class OnboardingScreenshotTest(private val variant: Variant) {
     fun languageChinese() = once("setup_language_zh") { setup(SetupStep.Language) }
 
     @Test
+    @Config(qualifiers = "+ja-rJP")
+    fun welcomeJapanese() = once("setup_welcome_ja") { setup(SetupStep.Welcome) }
+
+    @Test
+    @Config(qualifiers = "+ja-rJP")
+    fun languageJapanese() = once("setup_language_ja") { setup(SetupStep.Language) }
+
+    @Test
     fun welcomeLargestFont() = once("setup_welcome_200", fontScale = 2f) { setup(SetupStep.Welcome) }
 
     @Test

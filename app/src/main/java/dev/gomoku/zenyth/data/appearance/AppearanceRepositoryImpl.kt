@@ -72,7 +72,7 @@ class AppearanceRepositoryImpl @Inject constructor(
                 }.orEmpty()
 
                 // The desktop ships seven `.lng` files; this app speaks Korean,
-                // English and Chinese, so a PC set to Japanese, Russian or
+                // English, Chinese and Japanese, so a PC set to Russian or
                 // Vietnamese would otherwise put those labels on buttons in an
                 // app that speaks none of them. Those fall back to English, which
                 // is what the desktop's own `TL(idx, "…")` defaults are written in;
@@ -84,24 +84,24 @@ class AppearanceRepositoryImpl @Inject constructor(
 
                 if (toolbar.isNotEmpty()) {
                     _toolbar.value = toolbar
-                    found += tr("툴바 ${toolbar.size}개", "${toolbar.size} toolbar items", "工具栏 ${toolbar.size} 项")
+                    found += tr("툴바 ${toolbar.size}개", "${toolbar.size} toolbar items", "工具栏 ${toolbar.size} 项", "ツールバー ${toolbar.size}個")
                 }
                 if (hotkeys.isNotEmpty()) {
                     _hotkeys.value = hotkeys
-                    found += tr("핫키 ${hotkeys.size}개", "${hotkeys.size} hotkeys", "快捷键 ${hotkeys.size} 个")
+                    found += tr("핫키 ${hotkeys.size}개", "${hotkeys.size} hotkeys", "快捷键 ${hotkeys.size} 个", "ホットキー ${hotkeys.size}個")
                 }
                 if (lng != null && lng.size > 0) {
                     _language.value = lng
                     val name = lng.languageName.ifEmpty { "$lngIndex.lng" }
-                    found += tr("언어 $name (${lng.size}개)", "language $name (${lng.size})", "语言 $name (${lng.size} 条)")
+                    found += tr("언어 $name (${lng.size}개)", "language $name (${lng.size})", "语言 $name (${lng.size} 条)", "言語 ${name} (${lng.size}個)")
                 }
                 if (found.isEmpty()) {
                     error(
-                        tr("function/toolbar1.txt 도 language/$lngIndex.lng 도 없습니다 — ", "Neither function/toolbar1.txt nor language/$lngIndex.lng is there — ", "既没有 function/toolbar1.txt 也没有 language/$lngIndex.lng，") +
-                            tr("Yixin.exe 가 있는 폴더를 선택하세요", "pick the folder Yixin.exe is in", "请选择 Yixin.exe 所在的文件夹"),
+                        tr("function/toolbar1.txt 도 language/$lngIndex.lng 도 없습니다 — ", "Neither function/toolbar1.txt nor language/$lngIndex.lng is there — ", "既没有 function/toolbar1.txt 也没有 language/$lngIndex.lng，", "function/toolbar1.txt も language/${lngIndex}.lng もありません — ") +
+                            tr("Yixin.exe 가 있는 폴더를 선택하세요", "pick the folder Yixin.exe is in", "请选择 Yixin.exe 所在的文件夹", "Yixin.exe のあるフォルダを選んでください"),
                     )
                 }
-                val label = saf.displayName() ?: tr("선택한 폴더", "the chosen folder", "所选文件夹")
+                val label = saf.displayName() ?: tr("선택한 폴더", "the chosen folder", "所选文件夹", "選んだフォルダ")
                 _source.value = label
                 store.save(
                     AppearanceStore.Saved(
@@ -111,7 +111,7 @@ class AppearanceRepositoryImpl @Inject constructor(
                         source = label,
                     ),
                 )
-                found.joinToString(" · ") + tr(" 불러옴", " loaded", " 已载入")
+                found.joinToString(" · ") + tr(" 불러옴", " loaded", " 已载入", " を読み込みました")
             }
         }
 
@@ -134,6 +134,7 @@ class AppearanceRepositoryImpl @Inject constructor(
         /** `language/<n>.lng` indices this app will read (main.c:14278). */
         const val LNG_ENGLISH = 0
         const val LNG_KOREAN = 3
-        val LNG_SUPPORTED = setOf(1, 2, LNG_KOREAN)
+        const val LNG_JAPANESE = 4
+        val LNG_SUPPORTED = setOf(1, 2, LNG_KOREAN, LNG_JAPANESE)
     }
 }

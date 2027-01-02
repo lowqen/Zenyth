@@ -14,9 +14,9 @@ import kotlinx.serialization.Serializable
 enum class BotTier { L, M, H }
 
 @Serializable
-data class BotText(val ko: String, val en: String, val zh: String? = null) {
+data class BotText(val ko: String, val en: String, val zh: String? = null, val ja: String? = null) {
     /** In the app's language. */
-    val text: String get() = tr(ko, en, zh ?: en)
+    val text: String get() = tr(ko, en, zh ?: en, ja ?: en)
 }
 
 @Serializable

@@ -169,7 +169,7 @@ internal fun FeatureRow(icon: ImageVector, text: String, modifier: Modifier = Mo
 internal fun PageDots(count: Int, current: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
     val reduced = LocalReducedMotion.current
-    val said = tr("${count}쪽 중 ${current + 1}쪽", "Page ${current + 1} of $count", "第 ${current + 1} 页，共 $count 页")
+    val said = tr("${count}쪽 중 ${current + 1}쪽", "Page ${current + 1} of $count", "第 ${current + 1} 页，共 $count 页", "${count}ページ中 ${current + 1}ページ")
     Row(
         modifier.semantics(mergeDescendants = true) { contentDescription = said },
         verticalAlignment = Alignment.CenterVertically,

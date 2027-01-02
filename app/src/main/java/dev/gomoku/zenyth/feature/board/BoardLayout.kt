@@ -147,7 +147,7 @@ internal fun BoardPortrait(
 ) {
     StoneTheme {
     Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
-        ZenythTopBar(title = tr("보드", "Board", "棋盘"), height = 48.dp)
+        ZenythTopBar(title = tr("보드", "Board", "棋盘", "盤"), height = 48.dp)
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             // A 4dp gutter left of the bar, so it does not touch the screen edge.
             val bar = if (showBar) evalBarWidth(compact = true) + 8.dp else 0.dp
@@ -321,7 +321,7 @@ private fun SheetRule(timedRun: () -> TimedRun?) {
 @Composable
 internal fun BoardPaneTabs(showLog: Boolean, onSelect: (Boolean) -> Unit, modifier: Modifier = Modifier) {
     ZenythSegmented(
-        options = listOf(false to tr("개요", "Overview", "概览"), true to tr("로그", "Log", "日志")),
+        options = listOf(false to tr("개요", "Overview", "概览", "概要"), true to tr("로그", "Log", "日志", "ログ")),
         selection = showLog,
         onSelect = onSelect,
         modifier = modifier,

@@ -145,7 +145,7 @@ object LibraryUiMapper {
     fun chips(sources: List<LibrarySourceView>): List<SourceChip> = sources.map {
         SourceChip(
             id = it.id,
-            label = if (it.kind == SourceKind.APP) tr("이 기기", "This device", "本机") else tr("폴더: ${it.label}", "Folder: ${it.label}", "文件夹: ${it.label}"),
+            label = if (it.kind == SourceKind.APP) tr("이 기기", "This device", "本机", "この端末") else tr("폴더: ${it.label}", "Folder: ${it.label}", "文件夹: ${it.label}", "フォルダ: ${it.label}"),
             folder = it.kind == SourceKind.SAF,
             lost = it.access == SourceAccess.LOST,
         )
@@ -157,7 +157,7 @@ object LibraryUiMapper {
         val scan = s.scan?.takeIf { it.entryId == item.id }
         val sub = when {
             scan != null && stats == null -> scan.early?.let { LibraryFormat.subtitle(it, item.size) }
-                ?: tr("세는 중 ${(scan.fraction * 100).toInt()}%", "Counting ${(scan.fraction * 100).toInt()}%", "统计中 ${(scan.fraction * 100).toInt()}%")
+                ?: tr("세는 중 ${(scan.fraction * 100).toInt()}%", "Counting ${(scan.fraction * 100).toInt()}%", "统计中 ${(scan.fraction * 100).toInt()}%", "集計中 ${(scan.fraction * 100).toInt()}%")
             else -> LibraryFormat.subtitle(stats, item.size)
         }
         return LibraryCard(
@@ -241,7 +241,7 @@ object LibraryUiMapper {
             LibraryFormat.mainRule(stats?.rules),
             stats?.let { LibraryFormat.positions(it.records) },
             item.size.takeIf { it > 0 }?.let { LibraryFormat.bytes(it) },
-            tr("마지막 저장 ", "Saved ", "最后保存 ") + LibraryFormat.date(e.updatedAt),
+            tr("마지막 저장 ", "Saved ", "最后保存 ", "最終保存 ") + LibraryFormat.date(e.updatedAt),
             e.file.takeIf { inFolder },
         )
         return LibraryDetailUi(

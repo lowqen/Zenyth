@@ -53,7 +53,7 @@ fun LicensesDialog(onDismiss: () -> Unit) {
         val name = selected ?: return@remember emptyList()
         runCatching {
             licenseParagraphs(context.assets.open("$LICENSE_DIR/$name").use { it.readBytes() }.decodeToString())
-        }.getOrElse { e -> listOf(tr("읽지 못했습니다: ${e.message}", "Could not read it: ${e.message}", "无法读取: ${e.message}")) }
+        }.getOrElse { e -> listOf(tr("읽지 못했습니다: ${e.message}", "Could not read it: ${e.message}", "无法读取: ${e.message}", "読み込めませんでした: ${e.message}")) }
     }
     // A new file starts at its top.
     val scroll = remember(selected) { ScrollState(0) }
@@ -62,8 +62,8 @@ fun LicensesDialog(onDismiss: () -> Unit) {
 
         modifier = Modifier.dialogIn(),
         onDismissRequest = onDismiss,
-        confirmButton = { TextButton(onClick = onDismiss) { Text(tr("닫기", "Close", "关闭")) } },
-        title = { Text(tr("라이선스 전문", "Licence texts", "许可证全文")) },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(tr("닫기", "Close", "关闭", "閉じる")) } },
+        title = { Text(tr("라이선스 전문", "Licence texts", "许可证全文", "ライセンス全文")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (files.isEmpty()) {
@@ -72,6 +72,7 @@ fun LicensesDialog(onDismiss: () -> Unit) {
                             "라이선스 파일을 찾지 못했습니다 (assets/licenses).",
                             "No licence files found (assets/licenses).",
                             "未找到许可证文件 (assets/licenses)。",
+                            "ライセンスファイルが見つかりませんでした (assets/licenses)。",
                         ),
                         style = MaterialTheme.typography.bodySmall,
                     )

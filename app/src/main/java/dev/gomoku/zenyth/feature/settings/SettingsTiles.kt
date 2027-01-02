@@ -177,9 +177,9 @@ private val ThemeKey = 68.dp
 internal fun DesignTile(choice: Int, onClick: () -> Unit, onTheme: (Int) -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val names = listOf(
-        tr("기기 설정에 맞춤", "Follows the phone", "跟随系统"),
-        tr("밝은 테마", "Light theme", "浅色主题"),
-        tr("어두운 테마", "Dark theme", "深色主题"),
+        tr("기기 설정에 맞춤", "Follows the phone", "跟随系统", "端末の設定に合わせる"),
+        tr("밝은 테마", "Light theme", "浅色主题", "明るいテーマ"),
+        tr("어두운 테마", "Dark theme", "深色主题", "暗いテーマ"),
     )
     val next = (choice + 1) % names.size
     Box(Modifier.fillMaxWidth()) {
@@ -200,7 +200,7 @@ internal fun DesignTile(choice: Int, onClick: () -> Unit, onTheme: (Int) -> Unit
                 Spacer(Modifier.width(ThemeKey * 0.68f))
             }
         }
-        val action = tr("테마 바꾸기: ${names[next]}", "Change the theme: ${names[next]}", "更改主题：${names[next]}")
+        val action = tr("테마 바꾸기: ${names[next]}", "Change the theme: ${names[next]}", "更改主题：${names[next]}", "テーマを変える: ${names[next]}")
         Surface(
             onClick = { onTheme(next) },
             modifier = Modifier
@@ -318,23 +318,28 @@ private fun DrawScope.drawBoardScreen(scheme: ColorScheme, skin: BoardSkin) {
 
 // ---- the other pictures ---------------------------------------------------------------
 
-/** 일반: hello in the app's three languages, its own first. */
+/** 일반: hello in the app's languages, its own first. */
 @Composable
 internal fun LanguageArt() {
-    val hello = mapOf(AppLanguage.KOREAN to "안녕하세요", AppLanguage.ENGLISH to "Hello", AppLanguage.CHINESE to "你好")
+    val hello = mapOf(
+        AppLanguage.KOREAN to "안녕하세요",
+        AppLanguage.ENGLISH to "Hello",
+        AppLanguage.CHINESE to "你好",
+        AppLanguage.JAPANESE to "こんにちは",
+    )
     val mine = appLanguage()
     val order = listOf(mine) + AppLanguage.entries.filter { it != mine }
     // A picture: as large at every font size.
-    val size = with(LocalDensity.current) { 21.dp.toSp() }
-    val line = with(LocalDensity.current) { 31.dp.toSp() }
+    val size = with(LocalDensity.current) { 18.dp.toSp() }
+    val line = with(LocalDensity.current) { 25.dp.toSp() }
     Column(
-        Modifier.fillMaxSize().padding(start = TilePadding, top = 22.dp).clearAndSetSemantics {},
+        Modifier.fillMaxSize().padding(start = TilePadding, top = 18.dp).clearAndSetSemantics {},
     ) {
         order.forEachIndexed { i, language ->
             Text(
                 hello.getValue(language),
                 style = MaterialTheme.typography.titleLarge.copy(fontSize = size, lineHeight = line, fontWeight = FontWeight.Bold),
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = listOf(0.92f, 0.42f, 0.2f)[i]),
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = listOf(0.92f, 0.46f, 0.28f, 0.16f)[i]),
                 maxLines = 1,
             )
         }

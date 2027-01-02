@@ -56,10 +56,10 @@ data class MoveOrderRow(
 )
 
 data class MoveOrderUiState(
-    val headline: String = tr("보드에 돌을 먼저 놓으세요.", "Put some stones on the board first.", "请先在棋盘上放置棋子。"),
+    val headline: String = tr("보드에 돌을 먼저 놓으세요.", "Put some stones on the board first.", "请先在棋盘上放置棋子。", "先に盤に石を置いてください。"),
     val note: String = "",
     val openingLabel: String? = null,
-    val breadcrumb: String = tr("처음부터", "from the start", "从头开始"),
+    val breadcrumb: String = tr("처음부터", "from the start", "从头开始", "最初から"),
     val orientation: String? = null,
     val rows: List<MoveOrderRow> = emptyList(),
     val prefix: List<Int> = emptyList(),
@@ -116,10 +116,10 @@ class MoveOrderViewModel @Inject constructor(
                 _ui.update {
                     it.copy(
                         computing = false,
-                        headline = tr("보드에 돌을 먼저 놓으세요.", "Put some stones on the board first.", "请先在棋盘上放置棋子。"),
+                        headline = tr("보드에 돌을 먼저 놓으세요.", "Put some stones on the board first.", "请先在棋盘上放置棋子。", "先に盤に石を置いてください。"),
                         note = "", openingLabel = null, rows = emptyList(),
                         prefix = emptyList(), ghosts = emptyList(),
-                        breadcrumb = tr("처음부터", "from the start", "从头开始"), orientation = null,
+                        breadcrumb = tr("처음부터", "from the start", "从头开始", "最初から"), orientation = null,
                         canBack = false, canApply = false, selected = null,
                     )
                 }
@@ -142,7 +142,7 @@ class MoveOrderViewModel @Inject constructor(
                 _ui.update {
                     it.copy(
                         computing = false,
-                        headline = tr("국면이 너무 큽니다 — 색깔당 최대 ${MO_MAX_STONES}개까지.", "Too many stones — ${MO_MAX_STONES} per colour at most.", "局面太大，每方最多 ${MO_MAX_STONES} 子。"),
+                        headline = tr("국면이 너무 큽니다 — 색깔당 최대 ${MO_MAX_STONES}개까지.", "Too many stones — ${MO_MAX_STONES} per colour at most.", "局面太大，每方最多 ${MO_MAX_STONES} 子。", "局面が大きすぎます — 1色につき最大 ${MO_MAX_STONES}個まで。"),
                         note = "", rows = emptyList(), prefix = emptyList(),
                         ghosts = emptyList(), canBack = false, canApply = false,
                     )
@@ -204,13 +204,13 @@ class MoveOrderViewModel @Inject constructor(
     )
 
     private fun headline(s: MoveOrderSet): String {
-        val stones = tr("흑 ${s.blackCount} · 백 ${s.whiteCount}", "Black ${s.blackCount} · White ${s.whiteCount}", "黑 ${s.blackCount} · 白 ${s.whiteCount}")
+        val stones = tr("흑 ${s.blackCount} · 백 ${s.whiteCount}", "Black ${s.blackCount} · White ${s.whiteCount}", "黑 ${s.blackCount} · 白 ${s.whiteCount}", "黒 ${s.blackCount} · 白 ${s.whiteCount}")
         return when {
-            s.overflow -> tr("$stones — 경우의 수가 너무 많아 정확한 집계 생략", "$stones — too many orders to count exactly", "$stones，手顺太多，省略精确统计")
-            s.total <= 0.0 -> tr("$stones — 이 규칙에서는 만들 수 없는 배치", "$stones — this rule cannot produce that shape", "$stones，此规则下不可能形成的摆法")
+            s.overflow -> tr("$stones — 경우의 수가 너무 많아 정확한 집계 생략", "$stones — too many orders to count exactly", "$stones，手顺太多，省略精确统计", "${stones} — 場合の数が多すぎるため正確な集計を省略")
+            s.total <= 0.0 -> tr("$stones — 이 규칙에서는 만들 수 없는 배치", "$stones — this rule cannot produce that shape", "$stones，此规则下不可能形成的摆法", "${stones} — このルールでは作れない配置")
             s.variantCount > 1 ->
-                tr("$stones — 수순 ${MoveOrderFormat.count(s.total)}가지 (배치 ${s.variantCount}종)", "$stones — ${MoveOrderFormat.count(s.total)} orders (${s.variantCount} placements)", "$stones，手顺 ${MoveOrderFormat.count(s.total)} 种 (摆法 ${s.variantCount} 种)")
-            else -> tr("$stones — 수순 ${MoveOrderFormat.count(s.total)}가지", "$stones — ${MoveOrderFormat.count(s.total)} orders", "$stones，手顺 ${MoveOrderFormat.count(s.total)} 种")
+                tr("$stones — 수순 ${MoveOrderFormat.count(s.total)}가지 (배치 ${s.variantCount}종)", "$stones — ${MoveOrderFormat.count(s.total)} orders (${s.variantCount} placements)", "$stones，手顺 ${MoveOrderFormat.count(s.total)} 种 (摆法 ${s.variantCount} 种)", "${stones} — 手順 ${MoveOrderFormat.count(s.total)}通り (配置 ${s.variantCount}種)")
+            else -> tr("$stones — 수순 ${MoveOrderFormat.count(s.total)}가지", "$stones — ${MoveOrderFormat.count(s.total)} orders", "$stones，手顺 ${MoveOrderFormat.count(s.total)} 种", "${stones} — 手順 ${MoveOrderFormat.count(s.total)}通り")
         }
     }
 
@@ -220,14 +220,14 @@ class MoveOrderViewModel @Inject constructor(
         val size = _ui.value.boardSize
         val opts = _ui.value.options
         if (s.total > 0.0 && opts.symmetry && s.variantCount > 1) {
-            return tr("(회전·반전 ${s.variantCount}종을 같은 모양으로 합산)", "(${s.variantCount} rotations and mirrors counted as one shape)", "(旋转·翻转的 ${s.variantCount} 种摆法按同一形状合计)")
+            return tr("(회전·반전 ${s.variantCount}종을 같은 모양으로 합산)", "(${s.variantCount} rotations and mirrors counted as one shape)", "(旋转·翻转的 ${s.variantCount} 种摆法按同一形状合计)", "(回転・反転 ${s.variantCount}種を同じ形として合算)")
         }
         if (s.total > 0.0 || s.overflow || !opts.openingRule) return ""
-        if (size % 2 == 0) return tr("(오프닝 규칙은 홀수 판에서만 적용됩니다)", "(opening rules apply on odd-sized boards only)", "(开局规则只适用于奇数大小的棋盘)")
+        if (size % 2 == 0) return tr("(오프닝 규칙은 홀수 판에서만 적용됩니다)", "(opening rules apply on odd-sized boards only)", "(开局规则只适用于奇数大小的棋盘)", "(開局規定は奇数の盤でのみ適用されます)")
         val ctr = size / 2
         val tengen = ctr * size + ctr
         if (line.none { it.y * size + it.x == tengen }) {
-            return tr("(천원에 흑돌이 없습니다: 1수는 반드시 중앙이어야 합니다)", "(no black stone on the centre point: move 1 has to be there)", "(天元上没有黑子：第1手必须在中央)")
+            return tr("(천원에 흑돌이 없습니다: 1수는 반드시 중앙이어야 합니다)", "(no black stone on the centre point: move 1 has to be there)", "(天元上没有黑子：第1手必须在中央)", "(天元に黒石がありません: 1手目は必ず中央です)")
         }
         val r2 = MoveOrderSet.rule2Cells(size)
         if (opts.move2Fix && r2 != null) {
@@ -238,11 +238,11 @@ class MoveOrderViewModel @Inject constructor(
                 }
             }
             if (!hasR2) {
-                return if (opts.symmetry) tr("(어떤 배치에서도 2수가 H9/I9에 오지 않습니다)", "(no placement puts move 2 on H9 or I9)", "(没有任何摆法能让第2手落在 H9/I9)")
-                else tr("(H9/I9에 백돌이 없습니다 — 환원을 켜 보세요)", "(no white stone on H9 or I9 — try folding rotations)", "(H9/I9 上没有白子，试试开启合并旋转)")
+                return if (opts.symmetry) tr("(어떤 배치에서도 2수가 H9/I9에 오지 않습니다)", "(no placement puts move 2 on H9 or I9)", "(没有任何摆法能让第2手落在 H9/I9)", "(どの配置でも2手目が H9/I9 に来ません)")
+                else tr("(H9/I9에 백돌이 없습니다 — 환원을 켜 보세요)", "(no white stone on H9 or I9 — try folding rotations)", "(H9/I9 上没有白子，试试开启合并旋转)", "(H9/I9 に白石がありません — 回転・反転をまとめてみてください)")
             }
         }
-        return tr("(3×3 / 5×5 / 7×7 상자를 만족하는 수순이 없습니다)", "(no order satisfies the 3×3 / 5×5 / 7×7 boxes)", "(没有满足 3×3 / 5×5 / 7×7 范围的手顺)")
+        return tr("(3×3 / 5×5 / 7×7 상자를 만족하는 수순이 없습니다)", "(no order satisfies the 3×3 / 5×5 / 7×7 boxes)", "(没有满足 3×3 / 5×5 / 7×7 范围的手顺)", "(3×3 / 5×5 / 7×7 の枠を満たす手順がありません)")
     }
 
     /** The opening follows the **drilled** order once it is 3+ plies deep —
@@ -256,18 +256,18 @@ class MoveOrderViewModel @Inject constructor(
         }
         val id = MoveOrderFormat.opening26(src[0], src[1], src[2], size) ?: return null
         val tag = if (id < 13) "D${id + 1}" else "I${id - 12}"
-        return tr("주형: ", "Opening: ", "开局:") + "${Opening26.name(id)} ($tag)"
+        return tr("주형: ", "Opening: ", "开局:", "珠型: ") + "${Opening26.name(id)} ($tag)"
     }
 
     private fun breadcrumb(s: MoveOrderSet, size: Int): String =
-        if (s.prefix.isEmpty()) tr("처음부터", "from the start", "从头开始")
-        else tr("수순: ", "Order:", "手顺:") + s.prefix.joinToString(" ") { MoveOrderFormat.cellName(it, size) }
+        if (s.prefix.isEmpty()) tr("처음부터", "from the start", "从头开始", "最初から")
+        else tr("수순: ", "Order:", "手顺:", "手順: ") + s.prefix.joinToString(" ") { MoveOrderFormat.cellName(it, size) }
 
     private fun orientation(s: MoveOrderSet): String? {
         if (!_ui.value.options.symmetry || s.variantCount <= 1) return null
         val alive = s.aliveCount()
         return if (alive == 1) MoveOrderSet.xformName(s.soleAliveTransform() ?: 0)
-        else tr("배치 ${alive}종 진행 중", "${alive} placements still live", "仍有 ${alive} 种摆法")
+        else tr("배치 ${alive}종 진행 중", "${alive} placements still live", "仍有 ${alive} 种摆法", "配置 ${alive}種が進行中")
     }
 
     // ---- interaction --------------------------------------------------------
@@ -322,23 +322,23 @@ class MoveOrderViewModel @Inject constructor(
         viewModelScope.launch {
             val done = lock.withLock { withContext(Dispatchers.Default) { s.complete() } }
             if (done == null) {
-                _ui.update { it.copy(notice = tr("여기서 완성할 수 있는 수순이 없습니다", "No order can be completed from here", "从这里无法完成任何手顺")) }
+                _ui.update { it.copy(notice = tr("여기서 완성할 수 있는 수순이 없습니다", "No order can be completed from here", "从这里无法完成任何手顺", "ここから完成できる手順がありません")) }
                 return@launch
             }
             if (done.transform != 0 && !confirmed) {
                 _ui.update {
                     it.copy(
-                        applyPrompt = tr("이 수순은 ", "This order is in the ", "此手顺属于") +
+                        applyPrompt = tr("이 수순은 ", "This order is in the ", "此手顺属于", "この手順は ") +
                             MoveOrderSet.xformName(done.transform) +
-                            tr(" 배치에 ", " placement", " 摆法，") +
-                            tr("있습니다 — 돌 위치가 지금 보드와 달라집니다. 그래도 놓을까요?", " — the stones will sit differently from the board. Place it anyway?", "棋子位置会与当前棋盘不同。仍要放置吗?"),
+                            tr(" 배치에 ", " placement", " 摆法，", " の配置に") +
+                            tr("있습니다 — 돌 위치가 지금 보드와 달라집니다. 그래도 놓을까요?", " — the stones will sit differently from the board. Place it anyway?", "棋子位置会与当前棋盘不同。仍要放置吗?", "なります — 石の位置が今の盤と変わります。それでも並べますか？"),
                     )
                 }
                 return@launch
             }
             game.replaceLine(done.order.map { Move(it % size, it / size) })
             _ui.update {
-                it.copy(applyPrompt = null, notice = tr("보드를 이 수순으로 다시 놓았습니다", "The board has been replayed in this order", "已按此手顺重新摆放棋盘"))
+                it.copy(applyPrompt = null, notice = tr("보드를 이 수순으로 다시 놓았습니다", "The board has been replayed in this order", "已按此手顺重新摆放棋盘", "盤をこの手順で並べ直しました"))
             }
         }
     }
@@ -354,8 +354,8 @@ class MoveOrderViewModel @Inject constructor(
     /** Board writes are refused while a research run owns the engine
      *  (main.c:6225 — `reviewactive || proveactive || queueactive`). */
     private fun busy(): String? = when {
-        review.progress.value.running -> tr("게임 리뷰가 진행 중입니다 — 먼저 중지하세요", "A game review is running — stop it first", "正在进行对局复盘，请先停止")
-        prove.progress.value.running -> tr("국면 증명이 진행 중입니다 — 먼저 중지하세요", "A proof is running — stop it first", "正在进行局面证明，请先停止")
+        review.progress.value.running -> tr("게임 리뷰가 진행 중입니다 — 먼저 중지하세요", "A game review is running — stop it first", "正在进行对局复盘，请先停止", "棋譜レビューの実行中です — 先に止めてください")
+        prove.progress.value.running -> tr("국면 증명이 진행 중입니다 — 먼저 중지하세요", "A proof is running — stop it first", "正在进行局面证明，请先停止", "局面の証明を実行中です — 先に止めてください")
         else -> null
     }
 }

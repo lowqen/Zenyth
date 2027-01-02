@@ -100,16 +100,16 @@ fun OpeningExplorerSection(
         AlertDialog(
             modifier = Modifier.dialogIn(),
             onDismissRequest = { confirmLoad = null },
-            title = { Text(tr("기보를 보드에 올릴까요?", "Put this game on the board?", "要把这局棋谱放到棋盘上吗?")) },
-            text = { Text(tr("지금 보드의 대국은 이 기보로 바뀝니다.", "The game on the board is replaced by this one.", "棋盘上的对局会被此棋谱替换。")) },
+            title = { Text(tr("기보를 보드에 올릴까요?", "Put this game on the board?", "要把这局棋谱放到棋盘上吗?", "棋譜を盤に並べますか？")) },
+            text = { Text(tr("지금 보드의 대국은 이 기보로 바뀝니다.", "The game on the board is replaced by this one.", "棋盘上的对局会被此棋谱替换。", "今の盤の対局は、この棋譜に置き換わります。")) },
             confirmButton = {
                 TextButton(onClick = {
                     viewModel.onLoadGame(id)
                     confirmLoad = null
-                }) { Text(tr("올리기", "Put it on", "放上")) }
+                }) { Text(tr("올리기", "Put it on", "放上", "並べる")) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmLoad = null }) { Text(tr("취소", "Cancel", "取消")) }
+                TextButton(onClick = { confirmLoad = null }) { Text(tr("취소", "Cancel", "取消", "キャンセル")) }
             },
         )
     }
@@ -129,7 +129,7 @@ fun OpeningExplorerSection(
                 softItem("i5") {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            tr("이 국면 ", "This position ", "此局面"),
+                            tr("이 국면 ", "This position ", "此局面", "この局面 "),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -138,7 +138,7 @@ fun OpeningExplorerSection(
                 }
             }
             if (pos.next.isNotEmpty()) {
-                softItem("i6") { SectionTitle(tr("다음 수", "Next moves", "后续着法")) }
+                softItem("i6") { SectionTitle(tr("다음 수", "Next moves", "后续着法", "次の手")) }
                 softItems(pos.next, key = { it.move.x * 100 + it.move.y }) { row ->
                     NextRow(row, ui.barScale, pos.games) { viewModel.onPlayNext(row.move) }
                 }
@@ -156,15 +156,15 @@ fun OpeningExplorerSection(
                 OutlinedTextField(
                     value = ui.filter,
                     onValueChange = viewModel::onFilterChange,
-                    label = { Text(tr("선수 이름", "Player name", "棋手姓名")) },
+                    label = { Text(tr("선수 이름", "Player name", "棋手姓名", "対局者名")) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
             softItem("i9") {
                 SectionTitle(
-                    tr("대국 ${ui.games.matched}판", "${ui.games.matched} games", "对局 ${ui.games.matched} 盘") +
-                        if (ui.games.matched > ui.games.shown) tr(" (${ui.games.shown}판 표시)", " (${ui.games.shown} shown)", " (显示 ${ui.games.shown} 盘)") else "",
+                    tr("대국 ${ui.games.matched}판", "${ui.games.matched} games", "对局 ${ui.games.matched} 盘", "対局 ${ui.games.matched}局") +
+                        if (ui.games.matched > ui.games.shown) tr(" (${ui.games.shown}판 표시)", " (${ui.games.shown} shown)", " (显示 ${ui.games.shown} 盘)", " (${ui.games.shown}局を表示)") else "",
                 )
             }
             softItems(ui.games.rows, key = { it.id }) { row ->
@@ -184,23 +184,23 @@ fun OpeningExplorerSection(
             softItem("i11") {
                 dev.gomoku.zenyth.core.designsystem.component.DisclosureCard(
                     id = "explorer-data",
-                    title = if (packs.own) tr("내 기보", "My games", "我的棋谱") else tr("RenjuNet 자료", "RenjuNet data", "RenjuNet 数据"),
-                    summary = tr("${packs.totalGames}판", "${packs.totalGames} games", "${packs.totalGames} 盘"),
+                    title = if (packs.own) tr("내 기보", "My games", "我的棋谱", "自分の棋譜") else tr("RenjuNet 자료", "RenjuNet data", "RenjuNet 数据", "RenjuNet のデータ"),
+                    summary = tr("${packs.totalGames}판", "${packs.totalGames} games", "${packs.totalGames} 盘", "${packs.totalGames}局"),
                 ) {
                     Text(
-                        tr("대국 ${packs.totalGames}판 · 국면 ${packs.positions}개 · ${packs.dateText}", "${packs.totalGames} games · ${packs.positions} positions · ${packs.dateText}", "对局 ${packs.totalGames} 盘 · 局面 ${packs.positions} 个 · ${packs.dateText}"),
+                        tr("대국 ${packs.totalGames}판 · 국면 ${packs.positions}개 · ${packs.dateText}", "${packs.totalGames} games · ${packs.positions} positions · ${packs.dateText}", "对局 ${packs.totalGames} 盘 · 局面 ${packs.positions} 个 · ${packs.dateText}", "対局 ${packs.totalGames}局 · 局面 ${packs.positions}個 · ${packs.dateText}"),
                         style = MaterialTheme.typography.bodySmall,
                     )
                     Text(
-                        tr("시작 ${packs.maxPlies}수 이내, ${packs.minGames}판 이상 나온 국면", "Positions within ${packs.maxPlies} moves, seen in ${packs.minGames}+ games", "开局 ${packs.maxPlies} 手以内、出现 ${packs.minGames} 盘以上的局面"),
+                        tr("시작 ${packs.maxPlies}수 이내, ${packs.minGames}판 이상 나온 국면", "Positions within ${packs.maxPlies} moves, seen in ${packs.minGames}+ games", "开局 ${packs.maxPlies} 手以内、出现 ${packs.minGames} 盘以上的局面", "最初の ${packs.maxPlies}手以内で、${packs.minGames}局以上に現れた局面"),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     if (packs.own) Text(
-                        tr("보드의 판과 리뷰한 기보로 센 것입니다. RenjuNet 파일을 넣으면 세계 대국으로 바뀝니다.", "Counted from your board and the games you reviewed. Adding a RenjuNet file switches to the world's games.", "根据棋盘和已复盘的棋谱统计。添加 RenjuNet 文件后会切换为世界对局。"),
+                        tr("보드의 판과 리뷰한 기보로 센 것입니다. RenjuNet 파일을 넣으면 세계 대국으로 바뀝니다.", "Counted from your board and the games you reviewed. Adding a RenjuNet file switches to the world's games.", "根据棋盘和已复盘的棋谱统计。添加 RenjuNet 文件后会切换为世界对局。", "盤の対局とレビューした棋譜を数えたものです。RenjuNet のファイルを入れると、世界の対局に切り替わります。"),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    ) else OutlinedButton(onClick = viewModel::onClearPacks) { Text(tr("자료 지우기", "Clear the data", "清除数据")) }
+                    ) else OutlinedButton(onClick = viewModel::onClearPacks) { Text(tr("자료 지우기", "Clear the data", "清除数据", "データを消去")) }
                 }
             }
         }
@@ -262,10 +262,10 @@ private fun ExplorerBoard(
             onTap = viewModel::onTapBoard,
         )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-            NavButton(Icons.Filled.FirstPage, tr("처음으로", "To start", "到开头"), ui.stones.isNotEmpty(), viewModel::onStart)
-            NavButton(Icons.Filled.ChevronLeft, tr("한 수 뒤로", "Back one", "后退一步"), ui.stones.isNotEmpty(), viewModel::onBack)
-            NavButton(Icons.Filled.ChevronRight, tr("한 수 앞으로", "Forward one", "前进一步"), ui.ahead > 0, viewModel::onForward)
-            NavButton(Icons.AutoMirrored.Filled.LastPage, tr("끝으로", "To end", "到末尾"), ui.ahead > 0, viewModel::onEnd)
+            NavButton(Icons.Filled.FirstPage, tr("처음으로", "To start", "到开头", "最初へ"), ui.stones.isNotEmpty(), viewModel::onStart)
+            NavButton(Icons.Filled.ChevronLeft, tr("한 수 뒤로", "Back one", "后退一步", "一手戻る"), ui.stones.isNotEmpty(), viewModel::onBack)
+            NavButton(Icons.Filled.ChevronRight, tr("한 수 앞으로", "Forward one", "前进一步", "一手進む"), ui.ahead > 0, viewModel::onForward)
+            NavButton(Icons.AutoMirrored.Filled.LastPage, tr("끝으로", "To end", "到末尾", "最後へ"), ui.ahead > 0, viewModel::onEnd)
         }
     }
 }
@@ -304,11 +304,11 @@ private fun HeaderCard(ui: OpeningExplorerUiState) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             when (ui.status) {
                 ExplorerStatus.NO_PACKS ->
-                    Text(tr("실전 통계 없음 · 이름과 유불리는 그대로 나옵니다", "No real-game statistics · names and grades still work", "无实战统计 · 名称和优劣评级照常显示"), style = MaterialTheme.typography.bodyMedium)
+                    Text(tr("실전 통계 없음 · 이름과 유불리는 그대로 나옵니다", "No real-game statistics · names and grades still work", "无实战统计 · 名称和优劣评级照常显示", "実戦の統計なし · 名称と優劣はそのまま表示されます"), style = MaterialTheme.typography.bodyMedium)
                 ExplorerStatus.WRONG_SIZE ->
-                    Text(tr("15×15 판에서만 동작합니다", "Works on a 15×15 board only", "仅适用于 15×15 棋盘"), style = MaterialTheme.typography.titleMedium)
+                    Text(tr("15×15 판에서만 동작합니다", "Works on a 15×15 board only", "仅适用于 15×15 棋盘", "15×15 の盤でのみ使えます"), style = MaterialTheme.typography.titleMedium)
                 ExplorerStatus.NO_STATS ->
-                    Text(tr("이 국면의 통계가 없습니다", "No statistics for this position", "此局面没有统计"), style = MaterialTheme.typography.titleMedium)
+                    Text(tr("이 국면의 통계가 없습니다", "No statistics for this position", "此局面没有统计", "この局面の統計はありません"), style = MaterialTheme.typography.titleMedium)
                 ExplorerStatus.OK ->
                     Text(
                         ui.position?.line.orEmpty(),
@@ -355,10 +355,10 @@ private fun NameChain(chain: List<String>) {
 private fun KpiRow(pos: ExplorerPosition) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         val colors = ZenythTheme.colors
-        Kpi(tr("대국", "Games", "对局"), pos.games, null, null, Modifier.weight(1f))
-        Kpi(tr("결과 흑승", "Result B", "结果 黑胜"), pos.blackWins, pos.percent(pos.blackWins), colors.resultBlack, Modifier.weight(1f))
-        Kpi(tr("결과 백승", "Result W", "结果 白胜"), pos.whiteWins, pos.percent(pos.whiteWins), colors.resultWhite, Modifier.weight(1f))
-        Kpi(tr("결과 무승부", "Result D", "结果 和棋"), pos.draws, pos.percent(pos.draws), null, Modifier.weight(1f))
+        Kpi(tr("대국", "Games", "对局", "対局"), pos.games, null, null, Modifier.weight(1f))
+        Kpi(tr("결과 흑승", "Result B", "结果 黑胜", "結果 黒勝ち"), pos.blackWins, pos.percent(pos.blackWins), colors.resultBlack, Modifier.weight(1f))
+        Kpi(tr("결과 백승", "Result W", "结果 白胜", "結果 白勝ち"), pos.whiteWins, pos.percent(pos.whiteWins), colors.resultWhite, Modifier.weight(1f))
+        Kpi(tr("결과 무승부", "Result D", "结果 和棋", "結果 引き分け"), pos.draws, pos.percent(pos.draws), null, Modifier.weight(1f))
     }
 }
 
@@ -366,14 +366,14 @@ private fun KpiRow(pos: ExplorerPosition) {
 @Composable
 private fun FrequencyLine(pos: ExplorerPosition, total: Int) {
     val parts = listOfNotNull(
-        pos.shareOfParent?.let { tr("직전 국면의 %.1f%%", "%.1f%% of the move before", "占上一手的 %.1f%%").format(it) },
+        pos.shareOfParent?.let { tr("직전 국면의 %.1f%%", "%.1f%% of the move before", "占上一手的 %.1f%%", "直前の局面の %.1f%%").format(it) },
         pos.shareOfAll(total)?.let {
-            tr("전체 대비 %.2f%% (%,d판)", "%.2f%% of all games (%,d)", "占全部的 %.2f%% (%,d 盘)").format(it, total)
+            tr("전체 대비 %.2f%% (%,d판)", "%.2f%% of all games (%,d)", "占全部的 %.2f%% (%,d 盘)", "全体の %.2f%% (%,d局)").format(it, total)
         },
     )
     if (parts.isEmpty()) return
     Text(
-        tr("빈도: ", "Frequency: ", "频率:") + parts.joinToString(" · "),
+        tr("빈도: ", "Frequency: ", "频率:", "頻度: ") + parts.joinToString(" · "),
         style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
@@ -396,7 +396,8 @@ private fun TranspositionCard(rows: List<Transposition>) {
             Text(
                 tr("환원 · 같은 돌에 이르는 다른 수순 ${rows.size}가지",
                     "${rows.size} other move orders reaching the same stones",
-                    "同型 · 到达相同棋子的其他手顺 ${rows.size} 种"),
+                    "同型 · 到达相同棋子的其他手顺 ${rows.size} 种",
+                    "合流 · 同じ石の形になる別の手順 ${rows.size}通り"),
                 style = MaterialTheme.typography.labelLarge,
             )
             for (r in rows) {
@@ -405,7 +406,7 @@ private fun TranspositionCard(rows: List<Transposition>) {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        r.chain.joinToString(" › ").ifEmpty { tr("이름 없음", "unnamed", "无名称") },
+                        r.chain.joinToString(" › ").ifEmpty { tr("이름 없음", "unnamed", "无名称", "名前なし") },
                         style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.weight(1f),
                     )
@@ -484,7 +485,7 @@ private fun NextRow(row: ExplorerNext, scale: Int, parentGames: Int, onPlay: () 
                 }
                 Spacer(Modifier.weight(1f))
                 if (row.games > 0) {
-                    Text(tr("${row.games}판", "${row.games} games", "${row.games} 盘"), style = MaterialTheme.typography.bodySmall.tabular())
+                    Text(tr("${row.games}판", "${row.games} games", "${row.games} 盘", "${row.games}局"), style = MaterialTheme.typography.bodySmall.tabular())
                     if (parentGames > 0) {
                         Text(
                             "  %.1f%%".format(100.0 * row.games / parentGames),
@@ -569,7 +570,7 @@ private fun GameRow(
                 style = MaterialTheme.typography.titleSmall,
                 fontFamily = FontFamily.Monospace,
             )
-            TextButton(onClick = onLoad) { Text(tr("올리기", "Put it on", "放上")) }
+            TextButton(onClick = onLoad) { Text(tr("올리기", "Put it on", "放上", "並べる")) }
         }
     }
 }
@@ -583,16 +584,16 @@ private fun GameDetail(g: RjGame, rule: String?, opening: String?, own: Boolean)
 
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(tr("대국 #${g.id}", "Game #${g.id}", "对局 #${g.id}"), style = MaterialTheme.typography.titleSmall)
+            Text(tr("대국 #${g.id}", "Game #${g.id}", "对局 #${g.id}", "対局 #${g.id}"), style = MaterialTheme.typography.titleSmall)
             Text("● ${mark(g.result, 0)} ${g.black}${country(g.blackCountry)}")
             Text("○ ${mark(g.result, 2)} ${g.white}${country(g.whiteCountry)}")
             HorizontalDivider(Modifier.padding(vertical = 4.dp))
             val bits = buildList {
-                rule?.let { add(tr("규칙 $it", "Rule $it", "规则 $it")) }
-                if (g.rated) add(tr("레이팅", "Rating", "等级分"))
-                add(tr("${g.cells.size}수", "${g.cells.size} moves", "${g.cells.size} 手"))
-                if (useful(g.swap)) add(tr("스왑 ${g.swap}", "Swap ${g.swap}", "交换 ${g.swap}"))
-                if (useful(g.alt)) add(tr("대체 ${g.alt}", "Alt ${g.alt}", "打点 ${g.alt}"))
+                rule?.let { add(tr("규칙 $it", "Rule $it", "规则 $it", "規定 ${it}")) }
+                if (g.rated) add(tr("레이팅", "Rating", "等级分", "レーティング"))
+                add(tr("${g.cells.size}수", "${g.cells.size} moves", "${g.cells.size} 手", "${g.cells.size}手"))
+                if (useful(g.swap)) add(tr("스왑 ${g.swap}", "Swap ${g.swap}", "交换 ${g.swap}", "スワップ ${g.swap}"))
+                if (useful(g.alt)) add(tr("대체 ${g.alt}", "Alt ${g.alt}", "打点 ${g.alt}", "代替 ${g.alt}"))
                 if (useful(g.info)) add(g.info)
             }
             Text(bits.joinToString("  ·  "), style = MaterialTheme.typography.bodySmall)
@@ -606,14 +607,14 @@ private fun GameDetail(g: RjGame, rule: String?, opening: String?, own: Boolean)
             val tour = listOfNotNull(
                 dates.takeIf { it.isNotEmpty() },
                 g.tourCountry.takeIf { useful(it) },
-                g.round.takeIf { useful(it) }?.let { tr("라운드 $it", "Round $it", "第 $it 轮") },
+                g.round.takeIf { useful(it) }?.let { tr("라운드 $it", "Round $it", "第 $it 轮", "ラウンド ${it}") },
             )
             if (tour.isNotEmpty()) {
                 Text(tour.joinToString("  ·  "), style = MaterialTheme.typography.labelSmall)
             }
-            opening?.let { Text(tr("주형: $it", "Opening: $it", "开局: $it"), style = MaterialTheme.typography.bodySmall) }
+            opening?.let { Text(tr("주형: $it", "Opening: $it", "开局: $it", "珠型: ${it}"), style = MaterialTheme.typography.bodySmall) }
             if (!own) Text(
-                tr("renju.net 기보 번호 #${g.id}", "renju.net game #${g.id}", "renju.net 棋谱编号 #${g.id}"),
+                tr("renju.net 기보 번호 #${g.id}", "renju.net game #${g.id}", "renju.net 棋谱编号 #${g.id}", "renju.net 棋譜番号 #${g.id}"),
                 style = MaterialTheme.typography.labelSmall,
             )
         }

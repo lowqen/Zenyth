@@ -33,7 +33,7 @@ android {
     // label over a screen the app cannot translate. Chinese is listed with its
     // regions because AndroidX keeps its Chinese strings in values-zh-rCN/-rTW/-rHK.
     androidResources {
-        localeFilters += listOf("en", "ko", "zh", "zh-rCN", "zh-rTW", "zh-rHK")
+        localeFilters += listOf("en", "ko", "zh", "zh-rCN", "zh-rTW", "zh-rHK", "ja")
         // The NNUE weights are already LZ4 and the classical model is dense
         // binary: deflating them again costs install time and copy time and
         // saves nothing.

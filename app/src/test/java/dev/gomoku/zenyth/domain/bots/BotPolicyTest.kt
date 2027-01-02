@@ -31,6 +31,7 @@ class BotPolicyTest {
         File(assets, "bots/roster.json").readText(),
         File(assets, "bots/engine-levels.json").readText(),
         File(assets, "bots/zh.json").readText(),
+        File(assets, "bots/ja.json").readText(),
         File(assets, "bots/adaptive.json").readText(),
     )
     private val fifthMoves = File(assets, "opening_evals.txt").readLines()
@@ -165,7 +166,7 @@ class BotPolicyTest {
         val spoken = catalog.characters.map { it.id to it.lines } + catalog.adaptive.map { it.id to it.lines }
         for ((id, lines) in spoken) {
             assertWithMessage(id).that(lines.keys).isEqualTo(BotLineEvent.entries.map { it.key }.toSet())
-            assertWithMessage(id).that(lines.values.flatten().filter { it.zh.isNullOrBlank() }).isEmpty()
+            assertWithMessage(id).that(lines.values.flatten().filter { it.zh.isNullOrBlank() || it.ja.isNullOrBlank() }).isEmpty()
         }
     }
 

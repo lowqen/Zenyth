@@ -170,9 +170,9 @@ internal fun CoursePage(
 @Composable
 private fun CourseBar(course: Course, onBack: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        RoundBackButton(onBack, Modifier.padding(end = 12.dp), label = tr("목록으로", "Back to courses", "返回课程列表"))
+        RoundBackButton(onBack, Modifier.padding(end = 12.dp), label = tr("목록으로", "Back to courses", "返回课程列表", "一覧へ戻る"))
         Text(
-            tr("공식 커리큘럼", "Curriculum", "官方课程") + " › " + course.level.label,
+            tr("공식 커리큘럼", "Curriculum", "官方课程", "公式カリキュラム") + " › " + course.level.label,
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
@@ -202,9 +202,9 @@ private fun CourseHead(course: Course, done: Set<String>, finished: Int, onStart
                     Icon(Icons.Filled.PlayArrow, null, Modifier.size(18.dp))
                     Text(
                         when {
-                            finished == 0 -> tr("시작", "Start", "开始")
-                            finished < total -> tr("이어서 배우기", "Continue", "继续学习")
-                            else -> tr("처음부터 다시", "Start over", "从头再来")
+                            finished == 0 -> tr("시작", "Start", "开始", "始める")
+                            finished < total -> tr("이어서 배우기", "Continue", "继续学习", "続きから学ぶ")
+                            else -> tr("처음부터 다시", "Start over", "从头再来", "最初からやり直す")
                         },
                         Modifier.padding(start = 6.dp),
                     )
@@ -219,7 +219,7 @@ private fun CourseHead(course: Course, done: Set<String>, finished: Int, onStart
 @Composable
 private fun LessonsHead(count: Int) {
     Row(Modifier.padding(start = 4.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(tr("레슨", "Lessons", "课程"), style = MaterialTheme.typography.titleMedium)
+        Text(tr("레슨", "Lessons", "课程", "レッスン"), style = MaterialTheme.typography.titleMedium)
         Text("$count", style = MaterialTheme.typography.titleMedium.tabular(), color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
@@ -239,7 +239,7 @@ private fun LessonRow(number: Int, lesson: Lesson, best: Int?, next: Boolean, on
             .then(if (next) Modifier.border(BorderStroke(2.dp, scheme.primary), shape) else Modifier)
             .clip(shape)
             .clickable(role = Role.Button, onClick = onClick)
-            .semantics { if (next) stateDescription = tr("다음 레슨", "Next lesson", "下一课") },
+            .semantics { if (next) stateDescription = tr("다음 레슨", "Next lesson", "下一课", "次のレッスン") },
     ) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             if (best != null) {
@@ -269,7 +269,7 @@ private fun LessonRow(number: Int, lesson: Lesson, best: Int?, next: Boolean, on
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Filled.Check, null, Modifier.size(14.dp), tint = scheme.primary)
                         Text(
-                            tr("최고 ${best}점", "Best $best pts", "最高 $best 分"),
+                            tr("최고 ${best}점", "Best $best pts", "最高 $best 分", "最高 ${best}点"),
                             style = MaterialTheme.typography.labelMedium.tabular(),
                             color = scheme.primary,
                             modifier = Modifier.padding(start = 4.dp),
@@ -293,27 +293,27 @@ private fun CourseFacts(course: Course, finished: Int, progress: Boolean, onOpen
     val stats = CurriculumCatalog.courseStats(course)
     val ops = CurriculumCatalog.courseOpenings(course)
     CalmCard(spacing = 10.dp) {
-        Text(tr("코스 정보", "Course info", "课程信息"), style = MaterialTheme.typography.titleMedium)
-        Fact(tr("수준", "Level", "水平")) { FactText(course.level.label) }
-        course.kind?.let { k -> Fact(tr("유형", "Type", "类型")) { FactText(k.label) } }
+        Text(tr("코스 정보", "Course info", "课程信息", "コース情報"), style = MaterialTheme.typography.titleMedium)
+        Fact(tr("수준", "Level", "水平", "レベル")) { FactText(course.level.label) }
+        course.kind?.let { k -> Fact(tr("유형", "Type", "类型", "種類")) { FactText(k.label) } }
         if (ops.isNotEmpty()) {
             // A pill keeps the 48dp touch target, so its label sits at its middle.
-            Fact(tr("주형", "Openings", "开局"), center = true) {
+            Fact(tr("주형", "Openings", "开局", "珠型"), center = true) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     ops.forEach { o -> OpeningLink(o) { onOpening(o) } }
                 }
             }
         }
-        Fact(tr("관점", "Side", "视角")) { FactText(CurriculumCatalog.courseSide(course).label) }
-        Fact(tr("레슨", "Lessons", "课数")) { FactText(tr("${stats.lessons}개", "${stats.lessons}", "${stats.lessons} 课")) }
-        Fact(tr("예상 시간", "Time", "预计时间")) {
-            FactText(tr("약 ${stats.minutes}분", "About ${stats.minutes} min", "约 ${stats.minutes} 分钟"))
+        Fact(tr("관점", "Side", "视角", "立場")) { FactText(CurriculumCatalog.courseSide(course).label) }
+        Fact(tr("레슨", "Lessons", "课数", "レッスン")) { FactText(tr("${stats.lessons}개", "${stats.lessons}", "${stats.lessons} 课", "${stats.lessons}個")) }
+        Fact(tr("예상 시간", "Time", "预计时间", "目安の時間")) {
+            FactText(tr("약 ${stats.minutes}분", "About ${stats.minutes} min", "约 ${stats.minutes} 分钟", "約 ${stats.minutes}分"))
         }
-        Fact(tr("도전", "Challenges", "挑战")) { FactText(tr("${stats.challenges}개", "${stats.challenges}", "${stats.challenges} 个")) }
-        course.updated?.let { d -> Fact(tr("갱신", "Updated", "更新")) { FactText(d) } }
+        Fact(tr("도전", "Challenges", "挑战", "チャレンジ")) { FactText(tr("${stats.challenges}개", "${stats.challenges}", "${stats.challenges} 个", "${stats.challenges}個")) }
+        course.updated?.let { d -> Fact(tr("갱신", "Updated", "更新", "更新")) { FactText(d) } }
         if (progress && course.lessons.isNotEmpty()) {
             Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(tr("진도", "Progress", "进度"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(tr("진도", "Progress", "进度", "進み具合"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 CourseMeter(finished, course.lessons.size, always = true)
             }
         }
@@ -351,7 +351,7 @@ private fun OpeningLink(abbr: String, onClick: () -> Unit) {
         color = scheme.secondaryContainer,
         contentColor = scheme.onSecondaryContainer,
         modifier = Modifier.semantics {
-            contentDescription = tr("$abbr ${openingName(abbr)} — 주형 도감에서 보기", "$abbr ${openingName(abbr)} — show in the atlas", "$abbr ${openingName(abbr)} — 在开局图鉴中查看")
+            contentDescription = tr("$abbr ${openingName(abbr)} — 주형 도감에서 보기", "$abbr ${openingName(abbr)} — show in the atlas", "$abbr ${openingName(abbr)} — 在开局图鉴中查看", "${abbr} ${openingName(abbr)} — 珠型図鑑で見る")
         },
     ) {
         Row(Modifier.padding(horizontal = 10.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -366,7 +366,7 @@ private fun OpeningLink(abbr: String, onClick: () -> Unit) {
 private fun RelatedCourses(related: List<Course>, onCourse: (String) -> Unit) {
     val scheme = MaterialTheme.colorScheme
     CalmCard(spacing = 4.dp) {
-        Text(tr("관련 코스", "Related courses", "相关课程"), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(bottom = 6.dp))
+        Text(tr("관련 코스", "Related courses", "相关课程", "関連コース"), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(bottom = 6.dp))
         related.forEach { r ->
             Row(
                 Modifier

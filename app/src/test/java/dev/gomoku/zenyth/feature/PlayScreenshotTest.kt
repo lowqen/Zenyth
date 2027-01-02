@@ -42,7 +42,7 @@ import org.robolectric.annotation.GraphicsMode
 class PlayScreenshotTest {
 
     private fun asset(name: String) = File("src/main/assets/bots/$name").readText()
-    private val catalog = BotCatalog.parse(asset("roster.json"), asset("engine-levels.json"), asset("zh.json"), asset("adaptive.json"))
+    private val catalog = BotCatalog.parse(asset("roster.json"), asset("engine-levels.json"), asset("zh.json"), asset("ja.json"), asset("adaptive.json"))
     private val cells = "H8 I9 I7 G9 H9 H10 G8 J11 F7 E6 J8 K8".split(' ').map { Move.fromLabel(it)!! }.map { it.y * 15 + it.x }
     private val setup = PlaySetup(category = "intermediate", botId = "gorae", mode = PlayMode.CUSTOM)
     private val game = PlayGame("a", setup, "gorae", 1, 1, 0, humanBlack = true, cells = cells)
@@ -50,12 +50,12 @@ class PlayScreenshotTest {
         "a", 1_767_200_000_000, "gorae", 1, PlayOpening.NONE, true, 1.0, PlayEnd.FIVE, PlayMode.CHALLENGE, 0, 0, emptyList(), cells,
     )
 
-    private fun shot(name: String, state: PlayState, width: Int = 411, height: Int = 820, dark: Boolean = false, rating: Boolean = false) =
+    private fun shot(name: String, state: PlayState, width: Int = 411, height: Int = 820, dark: Boolean = false, rating: Boolean = false, open: Boolean = false) =
         captureRoboImage("src/test/screenshots/play_$name.png") {
             ZenythTheme(darkTheme = dark) {
                 Surface(color = MaterialTheme.colorScheme.surface) {
                     Box(Modifier.requiredSize(width.dp, height.dp)) {
-                        PlayContent(state.copy(catalog = catalog), showNumbers = true, actions = PlayActions(null), onBack = {}, showRating = rating)
+                        PlayContent(state.copy(catalog = catalog), showNumbers = true, actions = PlayActions(null), onBack = {}, showRating = rating, openOptions = open)
                     }
                 }
             }
@@ -77,7 +77,7 @@ class PlayScreenshotTest {
     @Test
     fun askedToSwap() = shot(
         "swap",
-        PlayState(game = game.copy(setup = PlaySetup(opening = PlayOpening.SWAP_FIRST), botId = "engine-10", humanBlack = false, cells = listOf(22))),
+        PlayState(game = game.copy(setup = PlaySetup(opening = PlayOpening.TARAGUCHI10), botId = "engine-10", humanBlack = false, cells = listOf(112), t10 = PlayT10())),
         dark = true,
     )
 
@@ -85,8 +85,12 @@ class PlayScreenshotTest {
     fun setupOfAnAdaptiveBot() = shot(
         "setup_adaptive",
         PlayState(setup = PlaySetup(category = "adaptive", botId = "meari", opening = PlayOpening.TARAGUCHI10, blind = PlayBlind.FOUR)),
-        height = 1100,
+        height = 1100, open = true,
     )
+
+    @Test
+    @Config(qualifiers = "+ja-rJP")
+    fun setupInJapanese() = shot("setup_ja", PlayState(setup = setup), height = 1100, open = true)
 
     @Test
     fun blindfold() = shot(

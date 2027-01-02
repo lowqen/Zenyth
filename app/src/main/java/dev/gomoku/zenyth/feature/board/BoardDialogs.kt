@@ -49,12 +49,12 @@ internal fun GamePromptDialog(
 ) {
     when (prompt) {
         is GamePrompt.Forbidden -> InfoDialog(
-            tr("금수", "Forbidden", "禁手"),
-            tr("${prompt.cell.label(size)}는 흑의 금수입니다.", "${prompt.cell.label(size)} is forbidden for Black.", "${prompt.cell.label(size)} 是黑棋的禁手。"),
+            tr("금수", "Forbidden", "禁手", "禁手"),
+            tr("${prompt.cell.label(size)}는 흑의 금수입니다.", "${prompt.cell.label(size)} is forbidden for Black.", "${prompt.cell.label(size)} 是黑棋的禁手。", "${prompt.cell.label(size)} は黒の禁手です。"),
             onDismiss,
         )
-        GamePrompt.Timeout -> InfoDialog(tr("시간 초과", "Time out", "超时"), tr("제한 시간을 모두 사용했습니다.", "The time limit has run out.", "限定时间已用完。"), onDismiss)
-        is GamePrompt.Info -> InfoDialog(tr("보드", "Board", "棋盘"), prompt.text, onDismiss)
+        GamePrompt.Timeout -> InfoDialog(tr("시간 초과", "Time out", "超时", "時間切れ"), tr("제한 시간을 모두 사용했습니다.", "The time limit has run out.", "限定时间已用完。", "制限時間を使い切りました。"), onDismiss)
+        is GamePrompt.Info -> InfoDialog(tr("보드", "Board", "棋盘", "盤"), prompt.text, onDismiss)
         else -> Unit
     }
 }
@@ -66,7 +66,7 @@ private fun InfoDialog(title: String, text: String, onDismiss: () -> Unit) {
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = { Text(text) },
-        confirmButton = { Button(onClick = onDismiss) { Text(tr("확인", "OK", "确定")) } },
+        confirmButton = { Button(onClick = onDismiss) { Text(tr("확인", "OK", "确定", "OK")) } },
     )
 }
 
@@ -80,18 +80,18 @@ internal fun BalanceDialog(onDismiss: () -> Unit, onConfirm: (Boolean, Int) -> U
     var bias by remember { mutableStateOf("0") }
     val value = bias.trim().toIntOrNull() ?: 0
     ZenythSheet(
-        title = tr("균형점 찾기", "Balance", "平衡点"),
+        title = tr("균형점 찾기", "Balance", "平衡点", "均衡点を探す"),
         onDismiss = onDismiss,
         dismiss = {
-            TextButton(onClick = onDismiss) { Text(tr("취소", "Cancel", "取消")) }
-            Button(onClick = { onConfirm(true, value) }) { Text(tr("두 수", "Two moves", "两手")) }
+            TextButton(onClick = onDismiss) { Text(tr("취소", "Cancel", "取消", "キャンセル")) }
+            Button(onClick = { onConfirm(true, value) }) { Text(tr("두 수", "Two moves", "两手", "二手")) }
         },
         confirm = {
-            Button(onClick = { onConfirm(false, value) }) { Text(tr("한 수", "One move", "一手")) }
+            Button(onClick = { onConfirm(false, value) }) { Text(tr("한 수", "One move", "一手", "一手")) }
         },
     ) {
         Text(
-            tr("승률 50 %에 가장 가까운 수를 찾아 바로 둡니다", "Finds the move nearest 50 % and plays it", "寻找最接近 50 % 的着法并直接落子"),
+            tr("승률 50 %에 가장 가까운 수를 찾아 바로 둡니다", "Finds the move nearest 50 % and plays it", "寻找最接近 50 % 的着法并直接落子", "勝率が 50 % に最も近い手を探して、そのまま打ちます"),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -100,7 +100,7 @@ internal fun BalanceDialog(onDismiss: () -> Unit, onConfirm: (Boolean, Int) -> U
             onValueChange = { bias = it },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
-            label = { Text(tr("치우침 (0 = 완전 균형)", "Bias (0 = dead even)", "偏差 (0 = 完全均势)")) },
+            label = { Text(tr("치우침 (0 = 완전 균형)", "Bias (0 = dead even)", "偏差 (0 = 完全均势)", "偏り (0 = 完全な均衡)")) },
         )
     }
 }
@@ -121,23 +121,23 @@ internal fun PositionDialog(
     val scope = rememberCoroutineScope()
     var draft by remember { mutableStateOf("") }
     ZenythSheet(
-        title = tr("국면 문자열", "Position string", "局面代码"),
+        title = tr("국면 문자열", "Position string", "局面代码", "局面の文字列"),
         onDismiss = onDismiss,
-        dismiss = { TextButton(onClick = onDismiss) { Text(tr("닫기", "Close", "关闭")) } },
+        dismiss = { TextButton(onClick = onDismiss) { Text(tr("닫기", "Close", "关闭", "閉じる")) } },
         confirm = {
-            Button(onClick = { onLoad(draft) }, enabled = draft.isNotBlank()) { Text(tr("불러오기", "Load", "载入")) }
+            Button(onClick = { onLoad(draft) }, enabled = draft.isNotBlank()) { Text(tr("불러오기", "Load", "载入", "読み込む")) }
         },
     ) {
         // This board's line, with the button that takes it away beside it.
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(
-                    ui.positionString.ifEmpty { tr("(빈 판)", "(empty board)", "(空棋盘)") },
+                    ui.positionString.ifEmpty { tr("(빈 판)", "(empty board)", "(空棋盘)", "(空の盤)") },
                     style = MaterialTheme.typography.bodyMedium
                         .copy(fontFamily = FontFamily.Monospace),
                 )
                 Text(
-                    tr("${ui.moveCount}수", "${ui.moveCount} moves", "${ui.moveCount} 手") + if (ui.futureCount > 0) tr(" · 되돌린 ${ui.futureCount}수는 제외", " · ${ui.futureCount} undone moves excluded", " · 不含已悔的 ${ui.futureCount} 手") else "",
+                    tr("${ui.moveCount}수", "${ui.moveCount} moves", "${ui.moveCount} 手", "${ui.moveCount}手") + if (ui.futureCount > 0) tr(" · 되돌린 ${ui.futureCount}수는 제외", " · ${ui.futureCount} undone moves excluded", " · 不含已悔的 ${ui.futureCount} 手", " · 戻した ${ui.futureCount}手は除く") else "",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -151,7 +151,7 @@ internal fun PositionDialog(
                     }
                 },
                 enabled = ui.positionString.isNotEmpty(),
-            ) { Text(tr("복사", "Copy", "复制")) }
+            ) { Text(tr("복사", "Copy", "复制", "コピー")) }
         }
         // A line to load, with the button that fills it from the clipboard.
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -160,10 +160,10 @@ internal fun PositionDialog(
                 onValueChange = { draft = it },
                 singleLine = true,
                 modifier = Modifier.weight(1f),
-                label = { Text(tr("불러올 문자열 (예: h8i9g7)", "String to load (e.g. h8i9g7)", "要载入的代码 (例: h8i9g7)")) },
+                label = { Text(tr("불러올 문자열 (예: h8i9g7)", "String to load (e.g. h8i9g7)", "要载入的代码 (例: h8i9g7)", "読み込む文字列 (例: h8i9g7)")) },
             )
             TextButton(onClick = { scope.launch { draft = clipboard.plainText().orEmpty() } }) {
-                Text(tr("붙여넣기", "Paste", "粘贴"))
+                Text(tr("붙여넣기", "Paste", "粘贴", "貼り付け"))
             }
         }
     }
@@ -184,11 +184,11 @@ internal fun BoardTextDialog(
 ) {
     var text by remember(cell) { mutableStateOf(initial) }
     ZenythSheet(
-        title = tr("보드 텍스트  ${cell.label(size)}", "Board text  ${cell.label(size)}", "棋盘文字  ${cell.label(size)}"),
+        title = tr("보드 텍스트  ${cell.label(size)}", "Board text  ${cell.label(size)}", "棋盘文字  ${cell.label(size)}", "盤の文字  ${cell.label(size)}"),
         onDismiss = onDismiss,
-        dismiss = { TextButton(onClick = onDismiss) { Text(tr("취소", "Cancel", "取消")) } },
+        dismiss = { TextButton(onClick = onDismiss) { Text(tr("취소", "Cancel", "取消", "キャンセル")) } },
         confirm = {
-            Button(onClick = { onConfirm(text) }, enabled = editable) { Text(tr("확인", "OK", "确定")) }
+            Button(onClick = { onConfirm(text) }, enabled = editable) { Text(tr("확인", "OK", "确定", "OK")) }
         },
     ) {
         OutlinedTextField(
@@ -197,11 +197,11 @@ internal fun BoardTextDialog(
             singleLine = true,
             enabled = editable,
             modifier = Modifier.fillMaxWidth(),
-            label = { Text(tr("최대 6자", "6 characters max", "最多 6 个字")) },
+            label = { Text(tr("최대 6자", "6 characters max", "最多 6 个字", "6文字まで")) },
         )
         Text(
-            if (editable) tr("비우고 확인하면 라벨이 삭제됩니다.", "Confirming an empty value deletes the label.", "留空并确认会删除该标签。")
-            else tr("읽기 전용 상태에서는 편집할 수 없습니다.", "Nothing can be edited while the database is read-only.", "数据库只读时无法编辑。"),
+            if (editable) tr("비우고 확인하면 라벨이 삭제됩니다.", "Confirming an empty value deletes the label.", "留空并确认会删除该标签。", "空のまま確定すると文字が消えます。")
+            else tr("읽기 전용 상태에서는 편집할 수 없습니다.", "Nothing can be edited while the database is read-only.", "数据库只读时无法编辑。", "読み取り専用のため編集できません。"),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -234,11 +234,11 @@ internal fun CommentDialog(
 ) {
     var text by remember { mutableStateOf(initial) }
     ZenythSheet(
-        title = tr("국면 주석", "Position comment", "局面注释"),
+        title = tr("국면 주석", "Position comment", "局面注释", "局面のコメント"),
         onDismiss = onDismiss,
-        dismiss = { TextButton(onClick = onDismiss) { Text(tr("취소", "Cancel", "取消")) } },
+        dismiss = { TextButton(onClick = onDismiss) { Text(tr("취소", "Cancel", "取消", "キャンセル")) } },
         confirm = {
-            Button(onClick = { onConfirm(text) }, enabled = editable) { Text(tr("저장", "Save", "保存")) }
+            Button(onClick = { onConfirm(text) }, enabled = editable) { Text(tr("저장", "Save", "保存", "保存")) }
         },
     ) {
         // settings.txt line 47, the desktop's second "Database Comment Font":
