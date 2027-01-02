@@ -1,5 +1,8 @@
 package dev.gomoku.zenyth.feature.explorer
 
+import dev.gomoku.zenyth.core.designsystem.component.softItems
+import dev.gomoku.zenyth.core.designsystem.component.softItem
+import dev.gomoku.zenyth.core.designsystem.component.dialogIn
 import dev.gomoku.zenyth.core.designsystem.component.aboveBar
 import dev.gomoku.zenyth.core.designsystem.component.rememberCalmFling
 import androidx.compose.foundation.background
@@ -19,7 +22,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.LastPage
 import androidx.compose.material.icons.filled.ChevronLeft
@@ -96,6 +98,7 @@ fun OpeningExplorerSection(
 
     confirmLoad?.let { id ->
         AlertDialog(
+            modifier = Modifier.dialogIn(),
             onDismissRequest = { confirmLoad = null },
             title = { Text(tr("기보를 보드에 올릴까요?", "Put this game on the board?", "要把这局棋谱放到棋盘上吗?")) },
             text = { Text(tr("지금 보드의 대국은 이 기보로 바뀝니다.", "The game on the board is replaced by this one.", "棋盘上的对局会被此棋谱替换。")) },
@@ -114,16 +117,16 @@ fun OpeningExplorerSection(
     val info: androidx.compose.foundation.lazy.LazyListScope.() -> Unit = {
         // With no data, adding it is the thing to do next: first, above all
         // else (R2) — a card, or the banner it folds into.
-        if (dataForm != GameDataPrompt.Form.NONE) item { GameDataPromptSlot() }
-        item { HeaderCard(ui) }
+        if (dataForm != GameDataPrompt.Form.NONE) softItem("i1") { GameDataPromptSlot() }
+        softItem("i2") { HeaderCard(ui) }
 
         ui.position?.let { pos ->
             if (pos.games > 0) {
-                item { KpiRow(pos) }
-                item { FrequencyLine(pos, ui.packs?.totalGames ?: 0) }
+                softItem("i3") { KpiRow(pos) }
+                softItem("i4") { FrequencyLine(pos, ui.packs?.totalGames ?: 0) }
             }
             pos.grade?.let { g ->
-                item {
+                softItem("i5") {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             tr("이 국면 ", "This position ", "此局面"),
@@ -135,8 +138,8 @@ fun OpeningExplorerSection(
                 }
             }
             if (pos.next.isNotEmpty()) {
-                item { SectionTitle(tr("다음 수", "Next moves", "后续着法")) }
-                items(pos.next, key = { it.move.x * 100 + it.move.y }) { row ->
+                softItem("i6") { SectionTitle(tr("다음 수", "Next moves", "后续着法")) }
+                softItems(pos.next, key = { it.move.x * 100 + it.move.y }) { row ->
                     NextRow(row, ui.barScale, pos.games) { viewModel.onPlayNext(row.move) }
                 }
             }
@@ -144,12 +147,12 @@ fun OpeningExplorerSection(
 
         // 환원 is pure computation from the board: true with no packs too.
         if (ui.transpositions.isNotEmpty()) {
-            item { TranspositionCard(ui.transpositions) }
+            softItem("i7") { TranspositionCard(ui.transpositions) }
         }
 
         if (ui.status == ExplorerStatus.OK) {
             // Own games are «흑 · 백» with no names to search.
-            if (ui.packs?.own != true) item {
+            if (ui.packs?.own != true) softItem("i8") {
                 OutlinedTextField(
                     value = ui.filter,
                     onValueChange = viewModel::onFilterChange,
@@ -158,13 +161,13 @@ fun OpeningExplorerSection(
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
-            item {
+            softItem("i9") {
                 SectionTitle(
                     tr("대국 ${ui.games.matched}판", "${ui.games.matched} games", "对局 ${ui.games.matched} 盘") +
                         if (ui.games.matched > ui.games.shown) tr(" (${ui.games.shown}판 표시)", " (${ui.games.shown} shown)", " (显示 ${ui.games.shown} 盘)") else "",
                 )
             }
-            items(ui.games.rows, key = { it.id }) { row ->
+            softItems(ui.games.rows, key = { it.id }) { row ->
                 GameRow(
                     row = row,
                     selected = ui.selected?.id == row.id,
@@ -173,12 +176,12 @@ fun OpeningExplorerSection(
                 )
             }
             ui.selected?.let { g ->
-                item { GameDetail(g, ui.selectedRule, ui.selectedOpening, own = ui.packs?.own == true) }
+                softItem("i10") { GameDetail(g, ui.selectedRule, ui.selectedOpening, own = ui.packs?.own == true) }
             }
         }
 
         ui.packs?.let { packs ->
-            item {
+            softItem("i11") {
                 dev.gomoku.zenyth.core.designsystem.component.DisclosureCard(
                     id = "explorer-data",
                     title = if (packs.own) tr("내 기보", "My games", "我的棋谱") else tr("RenjuNet 자료", "RenjuNet data", "RenjuNet 数据"),
@@ -223,7 +226,7 @@ fun OpeningExplorerSection(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 flingBehavior = rememberCalmFling(),
             ) {
-                item { ExplorerBoard(ui, viewModel, Modifier.fillMaxWidth()) }
+                softItem("i12") { ExplorerBoard(ui, viewModel, Modifier.fillMaxWidth()) }
                 info()
             }
         }

@@ -1,5 +1,6 @@
 package dev.gomoku.zenyth.feature.library
 
+import dev.gomoku.zenyth.core.designsystem.component.dialogIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -81,6 +82,7 @@ fun LibrarySplitSheet(ui: SplitUi, job: JobLine?, actions: SplitSheetActions) {
     }
     if (ui.confirmMove) {
         AlertDialog(
+            modifier = Modifier.dialogIn(),
             onDismissRequest = actions.onDismissConfirm,
             title = { Text(tr("원본에서 빼서 옮길까요?", "Move them out of the original?", "从原件中移出？")) },
             text = { Text(tr("«${ui.title}» 에는 남는 것만 둡니다. 원본 사본은 휴지통에 백업됩니다.", "«${ui.title}» keeps only the rest. A copy of the original is backed up in the trash.", "«${ui.title}»只保留剩余部分。原件副本会备份到回收站。")) },

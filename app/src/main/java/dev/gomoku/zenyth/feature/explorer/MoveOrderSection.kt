@@ -1,5 +1,8 @@
 package dev.gomoku.zenyth.feature.explorer
 
+import dev.gomoku.zenyth.core.designsystem.component.softItems
+import dev.gomoku.zenyth.core.designsystem.component.softItem
+import dev.gomoku.zenyth.core.designsystem.component.dialogIn
 import dev.gomoku.zenyth.core.designsystem.component.aboveBar
 import dev.gomoku.zenyth.core.designsystem.component.ChipRow
 import dev.gomoku.zenyth.core.designsystem.component.ZenythFilterChip
@@ -23,7 +26,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import dev.gomoku.zenyth.core.designsystem.component.Button
@@ -84,6 +86,7 @@ fun MoveOrderSection(
 
     ui.applyPrompt?.let { prompt ->
         AlertDialog(
+            modifier = Modifier.dialogIn(),
             onDismissRequest = viewModel::onDismissApplyPrompt,
             title = { Text(tr("돌 위치가 바뀝니다", "The stones will move", "棋子位置会改变")) },
             text = { Text(prompt) },
@@ -102,7 +105,7 @@ fun MoveOrderSection(
         verticalArrangement = Arrangement.spacedBy(10.dp),
         flingBehavior = rememberCalmFling(),
     ) {
-        item {
+        softItem("i1") {
             Card(Modifier.fillMaxWidth()) {
                 Column(
                     Modifier.padding(12.dp),
@@ -120,14 +123,14 @@ fun MoveOrderSection(
             }
         }
 
-        item {
+        softItem("i2") {
             dev.gomoku.zenyth.core.designsystem.component.DisclosureCard(
                 id = "sequence-options",
                 title = tr("규칙", "Rules", "规则"),
             ) { OptionChips(ui, viewModel::onOptionsChange) }
         }
 
-        item {
+        softItem("i3") {
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp)) {
                     Text(
@@ -156,7 +159,7 @@ fun MoveOrderSection(
             }
         }
 
-        item {
+        softItem("i4") {
             MiniBoard(
                 ui = ui,
                 onTapCell = { cell ->
@@ -166,13 +169,13 @@ fun MoveOrderSection(
         }
 
         if (ui.rows.isNotEmpty()) {
-            item {
+            softItem("i5") {
                 Text(
                     tr("다음 수 ${ui.rows.size}가지", "${ui.rows.size} continuations", "后续着法 ${ui.rows.size} 种"),
                     style = MaterialTheme.typography.titleSmall,
                 )
             }
-            items(ui.rows, key = { it.cell }) { row ->
+            softItems(ui.rows, key = { it.cell }) { row ->
                 CandidateRow(
                     row = row,
                     selected = ui.selected == row.cell,

@@ -1,5 +1,6 @@
 package dev.gomoku.zenyth.feature.board
 
+import dev.gomoku.zenyth.core.designsystem.component.dialogIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -61,6 +62,7 @@ internal fun GamePromptDialog(
 @Composable
 private fun InfoDialog(title: String, text: String, onDismiss: () -> Unit) {
     AlertDialog(
+        modifier = Modifier.dialogIn(),
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = { Text(text) },

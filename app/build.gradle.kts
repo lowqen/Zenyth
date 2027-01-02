@@ -91,6 +91,16 @@ android {
                 "proguard-rules.pro",
             )
         }
+        // What a phone test runs: the release app - shrunk, not debuggable, its
+        // profile compiled in - under the debug build's ID and key. A debuggable
+        // app is interpreted where a release is compiled, so its animations
+        // stutter and say nothing about the app that ships.
+        create("preview") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".debug"
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += "release"
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

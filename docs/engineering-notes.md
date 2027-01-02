@@ -98,6 +98,14 @@ Mornye(GPL-3.0, Flutter)의 코드는 옮기지 않았다. 구조(토큰 한 곳
 캐시를 꺼야 한다 — verify 녹색이면 로그에 `testDebugUnitTest FROM-CACHE` 가 없는지 본다. 토큰(`ZenythTokens`)은 값 불변
 (`TokensTest`), 대비는 `ThemeContrastTest` 가 지킨다(새 스킴은 이 시험을 통과해야 들어온다).
 
+**나타나는 방식 (2027-01-02).** 전환이 «툭» 보인 까닭은 새 화면의 첫 프레임(구성 · 측정)이 전환 시간보다 길어서, 그려질 때는 이미 끝나
+있었기 때문이다. `core/designsystem/component/Arriving.kt` 가 규칙을 한곳에 둔다: 제때 온 프레임을 기다린 뒤(`awaitCalm`, 최대 8프레임)
+시작하고, 불투명도와 몇 dp 이동만 그리기 단계에서 바꾼다. 화면은 `Arriving`, 같은 자리의 교체는 `QuietSwitch`, 카드는 `CardFace` 의
+`appear`(스크롤로 들어온 카드는 제외), 대화상자는 `dialogIn`, 목록은 `softItem(s)`.
+
+**폰 시험은 `preview` 빌드로.** 디버그 APK 는 화면 코드를 미리 컴파일하지 않아 느리다. `preview` 는 릴리스와 같은 설정(R8, 비디버그,
+프로필)에 디버그 ID 와 키만 쓴다. CI 아티팩트 `Zenyth-<버전>-test-<커밋>`. `run-as` 나 `LibraryBench` 가 필요하면 디버그 APK 를 쓴다.
+
 ---
 
 ## §3. 리팩토링 · 성능 · 위생 (Phase 0 ~ 7, 2026-10-29 ~ 31)
@@ -123,7 +131,7 @@ Mornye(GPL-3.0, Flutter)의 코드는 옮기지 않았다. 구조(토큰 한 곳
 - **Phase 7-6.** 동결 사본 대조 시험을 `EngineIoGoldenTest`(파서 · 집계기 출력 해시 25개, `engine_io_golden.txt`)로 대체.
 
 **하지 않은 것.** 판 정적 층 캐싱(아낄 몫 < 픽셀 변화 위험) · `analyze()` 를 Default 디스패처로(정지 → 최선수 두기 순서가
-경합에 노출) · Baseline Profile(CI 에뮬레이터에서 7회 실패, 흔적 제거) · 시계 틱 주기 변경(엔진이 받는 남은 시간이 달라짐) ·
+경합에 노출) · Baseline Profile 자동 수집(CI 에뮬레이터에서 7회 실패, 흔적 제거. 2027-01-02 부터 앱 코드 전체를 적은 손글 `baseline-prof.txt`) · 시계 틱 주기 변경(엔진이 받는 남은 시간이 달라짐) ·
 엔진 정지 경로의 `NonCancellable` 정리 · 가중치 40 MB 줄이기(오프라인 앱의 성격이 바뀜).
 
 ---

@@ -1,5 +1,8 @@
 package dev.gomoku.zenyth.feature.joseki
 
+import dev.gomoku.zenyth.core.designsystem.component.softItems
+import dev.gomoku.zenyth.core.designsystem.component.softItem
+import dev.gomoku.zenyth.core.designsystem.component.dialogIn
 import dev.gomoku.zenyth.core.designsystem.component.aboveBar
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.ui.draw.clip
@@ -26,7 +29,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -97,14 +99,14 @@ internal fun MyJosekiList(
         verticalArrangement = Arrangement.spacedBy(10.dp),
         flingBehavior = rememberCalmFling(),
     ) {
-        item {
+        softItem("i1") {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = { vm.onNewJoseki(fromBoard = false) }) { Text(tr("새 정석", "New", "新建")) }
                 OutlinedButton(onClick = { vm.onNewJoseki(fromBoard = true) }) { Text(tr("보드에서 만들기", "From the board", "从棋盘新建")) }
             }
         }
         if (ui.hits.isNotEmpty()) {
-            item {
+            softItem("i2") {
                 CalmCard {
                     CardTitle(tr("지금 보드 국면", "The board's position", "当前棋盘局面"))
                     ui.hits.forEach { hit ->
@@ -119,17 +121,17 @@ internal fun MyJosekiList(
             }
         }
         if (ui.trees.isEmpty()) {
-            item { Hint(tr("아직 정석이 없습니다", "No joseki yet", "还没有定式")) }
+            softItem("i3") { Hint(tr("아직 정석이 없습니다", "No joseki yet", "还没有定式")) }
         }
         if (rows.size > 1) {
-            item(key = "find") {
+            softItem(key = "find") {
                 JosekiFindTools(live, categories, tags) { filter = it }
             }
             if (shown.isEmpty()) {
-                item(key = "find-empty") { Hint(tr("맞는 정석이 없습니다", "No joseki match", "没有匹配的定式")) }
+                softItem(key = "find-empty") { Hint(tr("맞는 정석이 없습니다", "No joseki match", "没有匹配的定式")) }
             }
         }
-        items(shown, key = { it.tree.id }) { row ->
+        softItems(shown, key = { it.tree.id }) { row ->
             val tree = row.tree
             val cls = row.cls
             // An item card (M4): the line as the tile, the move count as the
@@ -151,7 +153,7 @@ internal fun MyJosekiList(
                 },
             )
         }
-        item {
+        softItem("i4") {
             dev.gomoku.zenyth.core.designsystem.component.DisclosureCard(id = "joseki-files", title = tr("파일", "Files", "文件")) {
                 Hint(tr("Zenyth Web 과 같은 JSON · 기보 파일은 초안으로", "Same JSON as Zenyth Web; game files become drafts", "与 Zenyth Web 相同的 JSON；棋谱文件会成为草稿"))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -163,6 +165,7 @@ internal fun MyJosekiList(
     }
     confirmDelete?.let { t ->
         AlertDialog(
+            modifier = Modifier.dialogIn(),
             onDismissRequest = { confirmDelete = null },
             title = { Text(tr("«${t.title}» 을 지울까요?", "Delete «${t.title}»?", "要删除 «${t.title}» 吗?")) },
             confirmButton = {
@@ -384,6 +387,7 @@ internal fun JosekiEditor(ui: JosekiUiState, tree: JosekiTree, vm: JosekiViewMod
 
     if (confirmDelete) {
         AlertDialog(
+            modifier = Modifier.dialogIn(),
             onDismissRequest = { confirmDelete = false },
             title = { Text(tr("이 가지를 지울까요?", "Delete this branch?", "要删除此分支吗?")) },
             text = { Text(tr("이 수와 그 아래가 모두 지워집니다", "This move and everything after it go", "这一手及其后的所有着法都会被删除")) },

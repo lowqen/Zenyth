@@ -1,5 +1,7 @@
 package dev.gomoku.zenyth.navigation
 
+import androidx.compose.runtime.SideEffect
+import dev.gomoku.zenyth.core.designsystem.component.Arriving
 import dev.gomoku.zenyth.feature.board.MiniAnalysisBar
 import dev.gomoku.zenyth.feature.board.ResearchMiniBar
 import dev.gomoku.zenyth.feature.board.BoardViewModel
@@ -225,6 +227,16 @@ fun ZenythRoot() {
     }
     val blur = LocalUiPrefs.current?.effectBlur?.state?.collectAsStateWithLifecycle()?.value == true
     val frost = rememberFrost()
+    // The tab on the screen, for the next one to know which side it comes from; -1 before the first.
+    val lastTab = remember { intArrayOf(-1) }
+    val tabPage: @Composable (Destination, @Composable () -> Unit) -> Unit = { tab, content ->
+        val side = remember {
+            val from = lastTab[0]
+            if (from < 0 || from == tab.ordinal || !plan.tabs) null else if (tab.ordinal > from) 1 else -1
+        }
+        SideEffect { lastTab[0] = tab.ordinal }
+        Arriving(side, Modifier.fillMaxSize(), content)
+    }
 
     CompositionLocalProvider(
         LocalSnackbarHostState provides snackbarHostState,
@@ -318,10 +330,10 @@ fun ZenythRoot() {
                         popExitTransition = { motion.exit(this, back = true) },
                     ) {
                         composable(Destination.Board.route) {
-                            Box(Modifier.padding(bottom = foot)) { BoardScreen(engineLog = hiltViewModel<ConnectionViewModel>()) }
+                            tabPage(Destination.Board) { Box(Modifier.padding(bottom = foot)) { BoardScreen(engineLog = hiltViewModel<ConnectionViewModel>()) } }
                         }
-                        composable(Destination.Research.route) { UnderBar(foot) { ResearchScreen(open = researchLink, onOpened = shell::researchOpened) } }
-                        composable(Destination.Joseki.route) { UnderBar(foot) { JosekiScreen() } }
+                        composable(Destination.Research.route) { tabPage(Destination.Research) { UnderBar(foot) { ResearchScreen(open = researchLink, onOpened = shell::researchOpened) } } }
+                        composable(Destination.Joseki.route) { tabPage(Destination.Joseki) { UnderBar(foot) { JosekiScreen() } } }
                         // The library tab's own graph, so a page under it keeps the
                         // tab lit and its stack survives a trip to another tab.
                         // One LibraryViewModel for the graph: the grid and a page
@@ -329,12 +341,12 @@ fun ZenythRoot() {
                         navigation(route = Destination.Library.route, startDestination = Routes.LIBRARY_HOME) {
                             composable(Routes.LIBRARY_HOME) { entry ->
                                 val vm = libraryViewModel(navController, entry)
-                                UnderBar(foot, flights?.let { HeroStage(it, this) }) { LibraryScreen(
+                                tabPage(Destination.Library) { UnderBar(foot, flights?.let { HeroStage(it, this) }) { LibraryScreen(
                                     viewModel = vm,
                                     onOpenDetail = { id -> navController.navigate(Routes.libraryDetail(id)) },
                                     onBoard = onBoard,
                                     onEditor = { navController.navigate(Routes.LIBRARY_EDIT) },
-                                ) }
+                                ) } }
                             }
                             composable(
                                 Routes.LIBRARY_DETAIL,
@@ -342,7 +354,7 @@ fun ZenythRoot() {
                             ) { entry ->
                                 val vm = libraryViewModel(navController, entry)
                                 val id = entry.arguments?.getString("id").orEmpty()
-                                UnderBar(foot, flights?.let { HeroStage(it, this) }) { LibraryDetailScreen(
+                                tabPage(Destination.Library) { UnderBar(foot, flights?.let { HeroStage(it, this) }) { LibraryDetailScreen(
                                     viewModel = vm,
                                     id = id,
                                     // Idempotent: a trash sends «back» and the page also
@@ -353,17 +365,17 @@ fun ZenythRoot() {
                                     },
                                     onBoard = onBoard,
                                     onEditor = { navController.navigate(Routes.LIBRARY_EDIT) },
-                                ) }
+                                ) } }
                             }
                             composable(Routes.LIBRARY_EDIT) {
-                                Box(Modifier.padding(bottom = foot)) {
+                                tabPage(Destination.Library) { Box(Modifier.padding(bottom = foot)) {
                                     DatabaseScreen(onLibrary = { navController.popBackStack(Routes.LIBRARY_HOME, inclusive = false) })
-                                }
+                                } }
                             }
                         }
-                        composable(Destination.Play.route) { Box(Modifier.padding(bottom = foot)) { PlayScreen() } }
+                        composable(Destination.Play.route) { tabPage(Destination.Play) { Box(Modifier.padding(bottom = foot)) { PlayScreen() } } }
                         composable(Routes.SETTINGS) {
-                            UnderBar(foot) { SettingsScreen(onBack = { navController.popBackStack(Routes.SETTINGS, inclusive = true) }) }
+                            Arriving(null, Modifier.fillMaxSize()) { UnderBar(foot) { SettingsScreen(onBack = { navController.popBackStack(Routes.SETTINGS, inclusive = true) }) } }
                         }
                         // The two tabs L5-5 took away, kept as routes so a back stack
                         // saved by the older app (or a link) still lands somewhere.

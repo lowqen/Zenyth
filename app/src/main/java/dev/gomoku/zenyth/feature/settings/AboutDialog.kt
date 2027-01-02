@@ -1,5 +1,6 @@
 package dev.gomoku.zenyth.feature.settings
 
+import dev.gomoku.zenyth.core.designsystem.component.dialogIn
 import dev.gomoku.zenyth.core.designsystem.component.rememberCalmFling
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -39,6 +40,7 @@ fun AboutDialog(
     onShowWhatsNew: (() -> Unit)? = null,
 ) {
     AlertDialog(
+        modifier = Modifier.dialogIn(),
         onDismissRequest = onDismiss,
         confirmButton = { TextButton(onClick = onDismiss) { Text(tr("확인", "OK", "确定")) } },
         // Name and version are one block, the way an About screen reads: the

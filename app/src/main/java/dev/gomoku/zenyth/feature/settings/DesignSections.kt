@@ -1,5 +1,6 @@
 package dev.gomoku.zenyth.feature.settings
 
+import dev.gomoku.zenyth.core.designsystem.component.dialogIn
 import android.os.Build
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -378,6 +379,7 @@ internal fun ColourDialog(from: Accent, onDismiss: () -> Unit, onDelete: (() -> 
     var chroma by rememberSaveable { mutableFloatStateOf(from.chroma) }
     val made = Accent(hue.roundToInt().toFloat() % 360f, (chroma * 1000).roundToInt() / 1000f)
     AlertDialog(
+        modifier = Modifier.dialogIn(),
         onDismissRequest = onDismiss,
         title = { Text(if (onDelete == null) tr("색 만들기", "Make a colour", "自定义颜色") else tr("색 고치기", "Change the colour", "修改颜色")) },
         text = {

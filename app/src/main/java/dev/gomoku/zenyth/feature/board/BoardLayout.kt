@@ -1,5 +1,6 @@
 package dev.gomoku.zenyth.feature.board
 
+import dev.gomoku.zenyth.core.designsystem.component.QuietSwitch
 import dev.gomoku.zenyth.core.designsystem.theme.TonalRamp
 import dev.gomoku.zenyth.core.designsystem.component.WavyProgress
 import androidx.compose.ui.graphics.luminance
@@ -170,7 +171,7 @@ internal fun BoardPortrait(
                     summary()
                     SheetRule(timedRun)
                     paneTabs?.invoke()
-                    if (showLog) {
+                    QuietSwitch(showLog, Modifier.fillMaxWidth()) { log -> if (log) {
                         // The sheet's full height: the console wants what is left.
                         logPane(Modifier.fillMaxWidth().fillMaxHeight().padding(ZenythTheme.tokens.screenPadding))
                     } else {
@@ -182,7 +183,7 @@ internal fun BoardPortrait(
                             verticalArrangement = Arrangement.spacedBy(ZenythTheme.tokens.listGap),
                             content = cards,
                         )
-                    }
+                    } }
                 },
             ) {
                 Column(Modifier.fillMaxWidth()) {
@@ -259,15 +260,15 @@ internal fun BoardLandscape(
                 ShellActions(Modifier.align(Alignment.End))
                 summary()
                 paneTabs?.invoke()
-                if (showLog) {
-                    logPane(Modifier.weight(1f).fillMaxWidth())
+                QuietSwitch(showLog, Modifier.weight(1f).fillMaxWidth()) { log -> if (log) {
+                    logPane(Modifier.fillMaxSize())
                 } else {
                     Column(
-                        Modifier.weight(1f).verticalScroll(rememberScrollState(), flingBehavior = rememberCalmFling()),
+                        Modifier.fillMaxSize().verticalScroll(rememberScrollState(), flingBehavior = rememberCalmFling()),
                         verticalArrangement = Arrangement.spacedBy(ZenythTheme.tokens.listGap),
                         content = cards,
                     )
-                }
+                } }
                 toolbar()
             }
         }

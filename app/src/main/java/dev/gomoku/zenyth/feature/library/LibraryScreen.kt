@@ -1,5 +1,9 @@
 package dev.gomoku.zenyth.feature.library
 
+import dev.gomoku.zenyth.core.designsystem.component.QuietSwitch
+import dev.gomoku.zenyth.core.designsystem.component.softItems
+import dev.gomoku.zenyth.core.designsystem.component.softItem
+import dev.gomoku.zenyth.core.designsystem.component.dialogIn
 import androidx.compose.runtime.CompositionLocalProvider
 import dev.gomoku.zenyth.core.designsystem.component.hero
 import dev.gomoku.zenyth.core.designsystem.component.LocalHeroStage
@@ -47,7 +51,6 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -442,12 +445,12 @@ fun LibraryHome(
                     trailing = { AddKey(enabled = !ui.blocked, actions) },
                 )
             }
-            LazyVerticalGrid(
-                columns = if (ui.list) GridCells.Fixed(1) else GridCells.Adaptive(if (threeAcross()) 104.dp else 148.dp),
+            QuietSwitch(ui.list, Modifier.fillMaxSize()) { asList -> LazyVerticalGrid(
+                columns = if (asList) GridCells.Fixed(1) else GridCells.Adaptive(if (threeAcross()) 104.dp else 148.dp),
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = aboveBar(PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = if (ui.job == null) 24.dp else 96.dp)),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalArrangement = Arrangement.spacedBy(if (ui.list) 8.dp else 14.dp),
+                verticalArrangement = Arrangement.spacedBy(if (asList) 8.dp else 14.dp),
             ) {
                 full("sources") { SourceChips(ui, actions) }
                 ui.folder?.let { f -> full("folder") { FolderLine(f, actions) } }
@@ -479,17 +482,17 @@ fun LibraryHome(
                         }
                     }
                 }
-                items(cards, key = { it.id }) { card ->
+                softItems(cards, key = { it.id }) { card ->
                     val picked = if (ui.picking) card.id in ui.picked else null
                     val onPlay = { actions.onPlay(card.id) }.takeIf { card.hasFile && !card.working && !ui.picking }
-                    if (ui.list) {
+                    if (asList) {
                         ListRow(card, card.id == ui.selectedId, picked, onClick = { onCard(card.id) }, onLongClick = { actions.onStartPick(card.id) }, onPlay = onPlay)
                     } else {
                         CoverCard(card, card.id == ui.selectedId, picked, onClick = { onCard(card.id) }, onLongClick = { actions.onStartPick(card.id) }, onPlay = onPlay)
                     }
                 }
                 if (ui.trash.isNotEmpty()) full("trash") { TrashFold(ui.trash, actions) }
-            }
+            } }
         }
         ui.job?.let { JobBar(it, actions.onCancelJob, Modifier.align(Alignment.BottomEnd).padding(bottom = LocalBarInset.current).padding(16.dp)) }
     }
@@ -525,7 +528,7 @@ private fun AddKey(enabled: Boolean, actions: LibraryHomeActions) {
 private fun threeAcross(): Boolean = LocalDensity.current.fontScale <= 1.15f
 
 private fun LazyGridScope.full(key: String, content: @Composable () -> Unit) {
-    item(key = key, span = { GridItemSpan(maxLineSpan) }) { content() }
+    softItem(key = key, span = { GridItemSpan(maxLineSpan) }) { content() }
 }
 
 @Composable
@@ -875,6 +878,7 @@ internal fun RuleClashDialog(c: RuleClash, onSwitch: () -> Unit, onAnyway: () ->
     val board = LibraryFormat.rule("${names.getOrElse(c.boardRule) { "renju" }}-${c.boardSize}")
     val dbRule = db.substringBeforeLast(' ')
     AlertDialog(
+        modifier = Modifier.dialogIn(),
         onDismissRequest = onDismiss,
         title = { Text(tr("규칙이 다릅니다", "Another rule", "规则不同")) },
         text = {
@@ -906,6 +910,7 @@ internal fun RuleClashDialog(c: RuleClash, onSwitch: () -> Unit, onAnyway: () ->
 @Composable
 internal fun PurgeConfirmDialog(title: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
+        modifier = Modifier.dialogIn(),
         onDismissRequest = onDismiss,
         title = { Text(tr("완전 삭제할까요?", "Delete permanently?", "要永久删除吗?")) },
         text = {

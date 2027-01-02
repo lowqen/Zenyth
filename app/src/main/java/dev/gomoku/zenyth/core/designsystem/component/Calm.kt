@@ -367,7 +367,7 @@ internal fun CardFace(
     content: @Composable () -> Unit,
 ) {
     Surface(
-        modifier = modifier,
+        modifier = Modifier.appear().then(modifier),
         shape = shape,
         color = cardColor(),
         contentColor = MaterialTheme.colorScheme.onSurface,

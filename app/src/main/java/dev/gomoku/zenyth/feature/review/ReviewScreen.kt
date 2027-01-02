@@ -1,5 +1,8 @@
 package dev.gomoku.zenyth.feature.review
 
+import dev.gomoku.zenyth.core.designsystem.component.softItems
+import dev.gomoku.zenyth.core.designsystem.component.softItem
+import dev.gomoku.zenyth.core.designsystem.component.dialogIn
 import dev.gomoku.zenyth.core.designsystem.component.aboveBar
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.FilterChipDefaults
@@ -27,7 +30,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
@@ -107,6 +109,7 @@ fun ReviewScreen(
     var confirmDelete by remember { mutableStateOf<GameReport?>(null) }
     confirmDelete?.let { report ->
         AlertDialog(
+            modifier = Modifier.dialogIn(),
             onDismissRequest = { confirmDelete = null },
             title = { Text(tr("이 리뷰를 지울까요?", "Delete this review?", "要删除此复盘吗?")) },
             text = { Text("${report.title} · ${reviewDate(report.createdAt)}") },
@@ -121,6 +124,7 @@ fun ReviewScreen(
     }
     if (ui.confirmJump != null) {
         AlertDialog(
+            modifier = Modifier.dialogIn(),
             onDismissRequest = viewModel::onCancelJump,
             title = { Text(tr("리뷰한 기보를 보드에 올릴까요?", "Put the reviewed game on the board?", "要把复盘的棋谱放到棋盘上吗?")) },
             text = { Text(tr("지금 보드의 대국은 이 기보로 바뀝니다.", "The game on the board is replaced by this one.", "棋盘上的对局会被此棋谱替换。")) },
@@ -140,7 +144,7 @@ fun ReviewScreen(
         verticalArrangement = Arrangement.spacedBy(10.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        item {
+        softItem("i1") {
             RunCard(
                 ui = ui,
                 onBudget = viewModel::onBudgetChange,
@@ -152,7 +156,7 @@ fun ReviewScreen(
             )
         }
         ui.report?.let { report ->
-            item(span = { GridItemSpan(maxLineSpan) }) {
+            softItem("i7", span = { GridItemSpan(maxLineSpan) }) {
                 ReportHeader(
                     report = report,
                     preset = ui.preset,
@@ -164,8 +168,8 @@ fun ReviewScreen(
                     onExportAll = viewModel::onExportAll,
                 )
             }
-            item(span = { GridItemSpan(maxLineSpan) }) { MoveTableHeader() }
-            items(
+            softItem("i8", span = { GridItemSpan(maxLineSpan) }) { MoveTableHeader() }
+            softItems(
                 report.moves,
                 key = { it.index },
                 span = { GridItemSpan(maxLineSpan) },
@@ -174,14 +178,14 @@ fun ReviewScreen(
             }
         }
         ui.report?.engineLog?.takeIf { it.isNotEmpty() }?.let { lines ->
-            item { EngineLogCard(lines) }
+            softItem("i2") { EngineLogCard(lines) }
         }
         if (ui.reports.isNotEmpty()) {
-            item {
+            softItem("i3") {
                 SavedReviewsCard(ui.reports, ui.report?.id, onSelect = viewModel::onSelectReport, onDelete = { confirmDelete = it })
             }
         }
-        item {
+        softItem("i4") {
             QueueCard(
                 ui = ui,
                 onAdd = { addToQueue.launch(arrayOf("*/*")) },
@@ -191,13 +195,13 @@ fun ReviewScreen(
                 onRemove = viewModel::onRemoveQueued,
             )
         }
-        item {
+        softItem("i5") {
             // The proof drives the same engine as the review, so it lives here,
             // folded at the bottom (Zenyth Web).
             ProveCard(onNotice = { viewModel.onExternalNotice(it) })
         }
         if (ui.log.isNotEmpty()) {
-            item { LogCard(ui.log) }
+            softItem("i6") { LogCard(ui.log) }
         }
     }
 }

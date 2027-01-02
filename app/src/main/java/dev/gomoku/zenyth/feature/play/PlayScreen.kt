@@ -1,5 +1,8 @@
 package dev.gomoku.zenyth.feature.play
 
+import dev.gomoku.zenyth.core.designsystem.component.heldWhile
+import dev.gomoku.zenyth.core.designsystem.component.QuietSwitch
+import dev.gomoku.zenyth.core.designsystem.component.dialogIn
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -154,6 +157,7 @@ fun PlayScreen(viewModel: PlayViewModel = hiltViewModel()) {
     }
     confirmReview?.let { request ->
         AlertDialog(
+            modifier = Modifier.dialogIn(),
             onDismissRequest = viewModel::onCancelReview,
             title = { Text(tr("이 판을 보드에 올려 리뷰할까요?", "Put this game on the board and review it?", "把这局放到棋盘上复盘吗？")) },
             text = {
@@ -188,6 +192,7 @@ private enum class Leaving { RESIGN, LEAVE }
 private fun LeaveDialog(how: Leaving, forfeits: Boolean, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     val resign = how == Leaving.RESIGN
     AlertDialog(
+        modifier = Modifier.dialogIn(),
         onDismissRequest = onDismiss,
         title = { Text(if (resign) tr("기권할까요?", "Resign?", "要认输吗？") else tr("대국을 그만둘까요?", "Stop this game?", "要结束对局吗？")) },
         text = {
@@ -217,7 +222,16 @@ internal fun PlayContent(
     modifier: Modifier = Modifier,
     showRating: Boolean = false,
 ) {
-    Column(modifier.fillMaxSize()) {
+    val live = state
+    val page = when {
+        state.game != null -> PlayPage.GAME
+        showRating -> PlayPage.RATING
+        else -> PlayPage.SETUP
+    }
+    QuietSwitch(page, modifier.fillMaxSize()) { shown ->
+    val state = heldWhile(shown == page, live)
+    val showRating = shown == PlayPage.RATING
+    Column(Modifier.fillMaxSize()) {
         ZenythTopBar(
             title = null,
             leading = {
@@ -262,7 +276,10 @@ internal fun PlayContent(
             }
         }
     }
+    }
 }
+
+private enum class PlayPage { SETUP, RATING, GAME }
 
 @Composable
 private fun Pane(modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {

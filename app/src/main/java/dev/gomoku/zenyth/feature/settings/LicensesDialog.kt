@@ -1,5 +1,6 @@
 package dev.gomoku.zenyth.feature.settings
 
+import dev.gomoku.zenyth.core.designsystem.component.dialogIn
 import dev.gomoku.zenyth.core.designsystem.component.ChipRow
 import dev.gomoku.zenyth.core.designsystem.component.ZenythFilterChip
 import dev.gomoku.zenyth.core.designsystem.component.rememberCalmFling
@@ -58,6 +59,8 @@ fun LicensesDialog(onDismiss: () -> Unit) {
     val scroll = remember(selected) { ScrollState(0) }
 
     AlertDialog(
+
+        modifier = Modifier.dialogIn(),
         onDismissRequest = onDismiss,
         confirmButton = { TextButton(onClick = onDismiss) { Text(tr("닫기", "Close", "关闭")) } },
         title = { Text(tr("라이선스 전문", "Licence texts", "许可证全文")) },

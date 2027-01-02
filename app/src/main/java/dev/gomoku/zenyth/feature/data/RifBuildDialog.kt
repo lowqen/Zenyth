@@ -1,5 +1,6 @@
 package dev.gomoku.zenyth.feature.data
 
+import dev.gomoku.zenyth.core.designsystem.component.dialogIn
 import dev.gomoku.zenyth.core.designsystem.component.rememberCalmFling
 import android.content.Intent
 import android.net.Uri
@@ -63,6 +64,8 @@ fun RifBuildDialog(
     val running = state as? PackBuildState.Running
 
     AlertDialog(
+
+        modifier = Modifier.dialogIn(),
         onDismissRequest = { if (running == null) onDismiss() },
         confirmButton = {
             when {

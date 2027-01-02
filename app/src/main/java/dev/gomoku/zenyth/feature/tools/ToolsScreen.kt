@@ -1,5 +1,6 @@
 package dev.gomoku.zenyth.feature.tools
 
+import dev.gomoku.zenyth.core.designsystem.component.dialogIn
 import dev.gomoku.zenyth.core.designsystem.component.ZenythFilterChip
 import dev.gomoku.zenyth.core.designsystem.component.rememberCalmFling
 import androidx.compose.foundation.layout.Arrangement
@@ -290,6 +291,7 @@ private fun CallbackDialog(
 ) {
     var draft by remember { mutableStateOf(config) }
     AlertDialog(
+        modifier = Modifier.dialogIn(),
         onDismissRequest = onDismiss,
         title = { Text(tr("콜백 스크립트", "Callback scripts", "回调脚本")) },
         text = {

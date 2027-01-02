@@ -1,5 +1,6 @@
 package dev.gomoku.zenyth.feature.database
 
+import dev.gomoku.zenyth.core.designsystem.component.dialogIn
 import dev.gomoku.zenyth.core.designsystem.component.ZenythFilterChip
 import dev.gomoku.zenyth.core.designsystem.component.ZenythSwitch
 import dev.gomoku.zenyth.core.designsystem.component.rememberCalmFling
@@ -107,6 +108,7 @@ fun DatabaseScreen(
 
     ui.pendingDelete?.let { scope ->
         AlertDialog(
+            modifier = Modifier.dialogIn(),
             onDismissRequest = viewModel::onCancelDeleteAll,
             title = { Text(tr("정말 삭제할까요?", "Really delete?", "确定要删除吗?")) },
             text = {

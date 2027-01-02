@@ -1,5 +1,7 @@
 package dev.gomoku.zenyth.feature.settings
 
+import dev.gomoku.zenyth.core.designsystem.component.Arriving
+import dev.gomoku.zenyth.core.designsystem.component.dialogIn
 import dev.gomoku.zenyth.core.designsystem.component.ZenythFilterChip
 import dev.gomoku.zenyth.core.designsystem.component.ZenythSwitch
 import androidx.compose.animation.AnimatedContent
@@ -200,7 +202,7 @@ fun SettingsScreen(
             }
         },
         label = "settingsPage",
-    ) { shown ->
+    ) { shown -> Arriving(null, Modifier.fillMaxSize()) {
         if (shown == SettingsPage.Design && prefs != null) {
             DesignPage(ui, actions, prefs, designTab, { designTab = it }, onBack = up, onSearch = { open(SettingsPage.Search) })
         } else {
@@ -211,7 +213,7 @@ fun SettingsScreen(
                 sections = settingsSections(shown, ui, actions, pro, prefs),
             )
         }
-    }
+    } }
 
     if (showAbout) {
         AboutDialog(
@@ -547,6 +549,7 @@ private fun ChoiceEditor(
     }
     if (open) {
         AlertDialog(
+            modifier = Modifier.dialogIn(),
             onDismissRequest = { open = false },
             title = { Text(title) },
             text = {

@@ -7,8 +7,6 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.RowScope
@@ -47,7 +45,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import dev.gomoku.zenyth.core.designsystem.theme.MOTION_QUICK
 import dev.gomoku.zenyth.core.designsystem.theme.ZenythTheme
 import dev.gomoku.zenyth.core.designsystem.theme.Spacing
 import dev.gomoku.zenyth.core.i18n.tr
@@ -353,25 +350,6 @@ fun engineWord(state: ConnectionState): Pair<String, Color> = when (state) {
         tr("준비 중", "Starting", "启动中") to ZenythTheme.colors.caution
     is ConnectionState.Error -> tr("엔진 오류", "Engine error", "引擎错误") to MaterialTheme.colorScheme.error
     ConnectionState.Disconnected -> tr("엔진 꺼짐", "Engine off", "引擎关闭") to MaterialTheme.colorScheme.outline
-}
-
-/**
- * A crossfade between two things that occupy the same place — the app's only
- * screen transition.
- *
- * Never a slide: three of the four things that swap in this app are boards, and
- * sliding one board out while another arrives is motion sickness rather than
- * polish. 150 ms, so it is felt and not watched.
- */
-@Composable
-fun <T> QuietSwitch(target: T, modifier: Modifier = Modifier, content: @Composable (T) -> Unit) {
-    Crossfade(
-        targetState = target,
-        animationSpec = tween(MOTION_QUICK),
-        label = "quietSwitch",
-        modifier = modifier,
-        content = content,
-    )
 }
 
 /**

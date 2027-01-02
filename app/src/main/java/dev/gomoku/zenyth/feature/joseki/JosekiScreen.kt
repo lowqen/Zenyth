@@ -1,5 +1,6 @@
 package dev.gomoku.zenyth.feature.joseki
 
+import dev.gomoku.zenyth.core.designsystem.component.heldWhile
 import dev.gomoku.zenyth.core.designsystem.component.LocalBarInset
 import dev.gomoku.zenyth.core.designsystem.component.ZenythCollapsingTopBar
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -62,6 +63,15 @@ fun JosekiScreen(
         if (uri != null) viewModel.onExportOne(uri)
     }
 
+    val page = when {
+        ui.lesson != null && ui.course != null -> JosekiPage.LESSON
+        ui.course != null -> JosekiPage.COURSE
+        ui.editing != null -> JosekiPage.EDITOR
+        else -> JosekiPage.LIST
+    }
+    val live = ui
+    QuietSwitch(page, modifier.fillMaxSize()) { shown ->
+    val ui = heldWhile(shown == page, live)
     val lesson = ui.lesson
     val course = ui.course
     val editing = ui.editing
@@ -70,7 +80,7 @@ fun JosekiScreen(
     val onList = lesson == null && course == null && editing == null
     val header = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Column(
-        modifier
+        Modifier
             .fillMaxSize()
             // Only the two lists run under a frosted bar.
             .then(if (onList) Modifier.nestedScroll(header.nestedScrollConnection) else Modifier.padding(bottom = LocalBarInset.current)),
@@ -129,4 +139,8 @@ fun JosekiScreen(
             }
         }
     }
+    }
 }
+
+/** In the order they open over each other. */
+private enum class JosekiPage { LIST, EDITOR, COURSE, LESSON }

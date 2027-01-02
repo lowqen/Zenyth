@@ -1,5 +1,6 @@
 package dev.gomoku.zenyth.feature.prove
 
+import dev.gomoku.zenyth.core.designsystem.component.dialogIn
 import dev.gomoku.zenyth.core.designsystem.component.ZenythFilterChip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -139,6 +140,7 @@ fun ProveCard(
 
     ui.outcome?.let { outcome ->
         AlertDialog(
+            modifier = Modifier.dialogIn(),
             onDismissRequest = viewModel::onDismissOutcome,
             confirmButton = {
                 TextButton(onClick = viewModel::onDismissOutcome) { Text(tr("확인", "OK", "确定")) }
