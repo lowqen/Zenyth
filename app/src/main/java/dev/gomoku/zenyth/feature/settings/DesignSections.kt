@@ -358,8 +358,17 @@ private fun Swatch(accent: Accent, on: Boolean, modifier: Modifier = Modifier) {
             val half = Size(size.width / 2, size.height / 2)
             tones.forEachIndexed { i, tone -> drawRect(tone, Offset(half.width * (i % 2), half.height * (i / 2)), half) }
         }
-        CheckMark(on)
+        RingedCheck(on)
     }
+}
+
+/** The check over a picture: a ring of the page's colour keeps it apart from whatever is under it. */
+@Composable
+private fun RingedCheck(on: Boolean) {
+    Box(
+        Modifier.size(28.dp).clip(CircleShape).background(if (on) MaterialTheme.colorScheme.surfaceContainer else Color.Transparent),
+        contentAlignment = Alignment.Center,
+    ) { CheckMark(on) }
 }
 
 /** A colour by its hue and its strength: the two things the theme takes from it. */
@@ -447,7 +456,7 @@ private fun IconGroup(prefs: UiPrefs) {
                         contentAlignment = Alignment.BottomCenter,
                     ) {
                         ZenythMark(Modifier.size(56.dp), ground = Color(icon.ground))
-                        Box(Modifier.padding(top = 40.dp)) { CheckMark(on) }
+                        Box(Modifier.padding(top = 38.dp)) { RingedCheck(on) }
                     }
                 }
             }
