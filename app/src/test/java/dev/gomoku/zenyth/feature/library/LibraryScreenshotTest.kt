@@ -4,6 +4,9 @@ import dev.gomoku.zenyth.navigation.fadeAbove
 import dev.gomoku.zenyth.navigation.ZenythBottomBar
 import dev.gomoku.zenyth.navigation.Destination
 import dev.gomoku.zenyth.core.model.ConnectionState
+import dev.gomoku.zenyth.data.library.AttachedDbStore
+import dev.gomoku.zenyth.data.library.DbStep
+import dev.gomoku.zenyth.data.library.DbWork
 import dev.gomoku.zenyth.core.designsystem.component.ShellChrome
 import dev.gomoku.zenyth.core.designsystem.component.LocalShellChrome
 import android.app.Application
@@ -123,6 +126,15 @@ class LibraryScreenshotTest(private val variant: Variant) {
                 onBack = {},
             )
         }
+    }
+
+    /** What the bar over the tabs says while a large database is on its way, and after. */
+    @Test
+    fun activityBar() = shot("library_activity") {
+        DbActivityContent(DbActivityViewModel.working(DbWork("렌주 대형 DB", DbStep.CONVERT), 12))
+        DbActivityContent(DbActivityViewModel.working(DbWork("렌주 대형 DB", DbStep.LOAD), 1))
+        DbActivityContent(DbBarUi(DbBarKind.READY, "«렌주 대형 DB» 준비됐어요", "이제 보드에서 바로 볼 수 있어요"))
+        DbActivityContent(DbBarUi(DbBarKind.PROBLEM, "렌주 대형 DB", AttachedDbStore.tooLarge()))
     }
 
     @Test

@@ -77,6 +77,7 @@ import dev.gomoku.zenyth.core.model.EngineTarget
 import dev.gomoku.zenyth.data.prefs.EndpointStore
 import dev.gomoku.zenyth.data.prefs.UiPrefs
 import dev.gomoku.zenyth.domain.repository.EngineRepository
+import dev.gomoku.zenyth.feature.library.DbActivityBar
 import dev.gomoku.zenyth.domain.repository.GameRepository
 import dev.gomoku.zenyth.feature.board.BoardScreen
 import dev.gomoku.zenyth.feature.connection.ConnectionViewModel
@@ -292,6 +293,7 @@ fun ZenythRoot() {
                             // but research, where its own card is — the board
                             // included, and beside the rail too, since the bar is
                             // now the only place its progress and ⏹ are.
+                            DbActivityBar(if (rail) Modifier.navigationBarsPadding() else Modifier)
                             if (selected != Destination.Research) {
                                 ResearchBar(
                                     navController,

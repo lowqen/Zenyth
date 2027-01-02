@@ -281,6 +281,8 @@ data class DbFileState(
     val loaded: Boolean = false,
     /** A save it began has not reported its end yet. */
     val saving: Boolean = false,
+    /** It is reading the file and answers nothing meanwhile. */
+    val loading: Boolean = false,
 )
 
 /** Outcome of a database operation request. */

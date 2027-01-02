@@ -178,6 +178,10 @@ class EngineRepositoryImpl @Inject constructor(
     @Volatile
     private var lastLineAt = 0L
 
+    /** Between the engine's `DATABASE LOAD START` and `DONE`. */
+    @Volatile
+    private var readingDb = false
+
     private var retryJob: Job? = null
 
     override val state: StateFlow<ConnectionState> = connection.state
@@ -232,6 +236,7 @@ class EngineRepositoryImpl @Inject constructor(
             connection.state.collect { state ->
                 if (state is ConnectionState.Disconnected || state is ConnectionState.Error) {
                     databaseGuard.reset()
+                    readingDb = false
                     // The socket died on its own. If the user still wants to be
                     // connected, that is a problem to solve, not to report.
                     if (wantsConnection) {
@@ -281,6 +286,7 @@ class EngineRepositoryImpl @Inject constructor(
                 // running — the engine would only answer it once the search
                 // ended, which is exactly the delay the board values had.
                 if (response is EngineResponse.BestMove) connection.markSettled()
+                if (response is EngineResponse.DbFileEvent && !response.saving) readingDb = response.started
                 _responses.emit(response)
             }
         }
@@ -409,6 +415,8 @@ class EngineRepositoryImpl @Inject constructor(
         while (true) {
             delay(1_000)
             if (connection.state.value !is ConnectionState.Ready) continue
+            // It reads a database in one go and answers nothing until done: busy, not gone.
+            if (readingDb) continue
             val silentFor = (System.currentTimeMillis() - lastLineAt) / 1000
             if (silentFor < LinkHealth.IDLE_PING_SECONDS) continue
             val before = lastLineAt
@@ -518,6 +526,13 @@ class EngineRepositoryImpl @Inject constructor(
             searching.value = false
         }
     }
+
+    override suspend fun tableForConversion(small: Boolean) {
+        if (lastTarget?.isLocal != true || !connection.state.value.isLive) return
+        val mb = if (small) 1 else effective(engineParams).hashSizeMb
+        dispatch(EngineCommand.Info("hash_size", (mb.toLong() shl 10).toString()))
+    }
+
     @Volatile
     private var analysisGen = 0
 

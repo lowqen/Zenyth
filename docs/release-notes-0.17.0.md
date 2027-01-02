@@ -54,9 +54,12 @@ release brings over most of what Zenyth Web had and the app did not.
 * **Connect a folder** on the phone to use the `.db` files in it directly.
 * **A smaller format (ZDB)** for databases kept in the app. A database of 8.17
   million positions went from 79 MB to 9 MB on a Galaxy A16. Each is converted
-  once, when the engine first opens it; that one took about 70 seconds. The
-  original is replaced only after every record has been read back and compared.
+  once, in the background after it is added or when the engine first opens it;
+  that one took about 70 seconds. The original is replaced only after every record has been read back and compared.
   Folder files stay `.db`, and so do exports.
+* **Large databases:** a bar over the tabs says what is happening while one is
+  prepared and opened. One that needs more memory than the phone has free is
+  turned down with the reason.
 
 ### Reviews, research and joseki
 

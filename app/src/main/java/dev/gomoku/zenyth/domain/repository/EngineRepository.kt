@@ -129,6 +129,12 @@ interface EngineRepository {
      * sent before that moment is lost.
      */
     suspend fun awaitIdle() = Unit
+
+    /**
+     * The on-device engine's table down to next to nothing ([small]), or back to
+     * the profile's: a large database being converted beside it needs the memory.
+     */
+    suspend fun tableForConversion(small: Boolean) = Unit
 }
 
 private val NO_SESSION: StateFlow<Boolean> = kotlinx.coroutines.flow.MutableStateFlow(false)

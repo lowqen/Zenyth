@@ -117,6 +117,85 @@ class ZdbStoreTest {
 
     private fun names() = app.dir.list()!!.filter { !it.startsWith(".") && it != LibraryEntries.MANIFEST_FILE }.sorted()
 
+    /** A yixindb header that claims [records], in a file of no more than that. */
+    private fun claims(name: String, records: Int) = File(tmp.root, name).apply {
+        writeBytes(byteArrayOf(records.toByte(), (records shr 8).toByte(), (records shr 16).toByte(), (records shr 24).toByte()) + dbPlainTail)
+    }
+    private val dbPlainTail = ByteArray(64)
+
+    @Test
+    fun `a try that never ended is given two more, across starts`() = runBlocking<Unit> {
+        val e = entry("A", dbA)
+        repeat(3) { n ->
+            engine.during = { throw java.io.IOException("killed") }
+            assertThat(ZdbStore(app, engine, { memory }).upgrade(e)).isEqualTo(e)
+            assertThat(engine.runs).isEqualTo(n + 1)
+        }
+        engine.during = {}
+        assertThat(ZdbStore(app, engine, { memory }).upgrade(e)).isEqualTo(e)
+        assertThat(engine.runs).isEqualTo(3)
+        assertThat(zdb.isPending(e)).isFalse()
+    }
+
+    @Test
+    fun `packing keeps every record`() = runBlocking<Unit> {
+        val all = listOf(Yxdb.metaRecord()) + recsA
+        val out = ByteArrayOutputStream()
+        val w = YxdbWriter(all.size.toLong(), { b, o, l -> out.write(b, o, l) }, compress = false)
+        for ((k, v) in all) w.recordKV(k, 0, k.size, v, 0, v.size)
+        w.finish()
+        val plain = File(tmp.root, "plain.db").apply { writeBytes(out.toByteArray()) }
+        val packed = File(tmp.root, "packed.db")
+        assertThat(ZdbFiles.isPacked(plain)).isFalse()
+        ZdbFiles.pack(plain, packed)
+        assertThat(ZdbFiles.isPacked(packed)).isTrue()
+        assertThat(ZdbFiles.sameRecords(plain, packed)).isTrue()
+    }
+
+    @Test
+    fun `a yixindb too large for the free memory is turned down, a ZDB of as many is not`() {
+        val big = claims("big.db", 8_000_000)
+        val zdbFile = File(tmp.root, "big.zdb").apply {
+            writeBytes(magic + byteArrayOf(1, 0, 0, 0) + big.readBytes().take(4) + ByteArray(48))
+        }
+        assertThat(ZdbFiles.zdbRecordCount(zdbFile)).isEqualTo(8_000_000)
+        memory = 500_000_000
+        assertThat(zdb.hasRoomFor(big)).isFalse()
+        assertThat(zdb.hasRoomFor(zdbFile)).isTrue()
+        memory = 0
+        assertThat(zdb.hasRoomFor(claims("small.db", 100_000))).isTrue()
+    }
+
+    @Test
+    fun `a start leaves out a database there is no room for, and keeps it in the library`() = runBlocking<Unit> {
+        val small = entry("작은 DB", dbA)
+        val big = entry("큰 DB", dbB)
+        val left = ArrayList<String>()
+        val bigFile = app.fileOf(big.file)
+        val store = AttachedDbStore(app, tmp.newFolder("engine2"), hasRoom = { it != bigFile }, onLeftOut = { left += it })
+        store.setAttached(AttachedDb(big.id, app.id, bigFile.absolutePath))
+
+        assertThat(store.bootPath()).isEqualTo(app.fileOf(small.file).absolutePath)
+        assertThat(store.attached()!!.entryId).isEqualTo(small.id)
+        assertThat(left).containsExactly("큰 DB")
+        assertThat(app.readManifest().entries.map { it.id }).containsExactly(small.id, big.id)
+    }
+
+    @Test
+    fun `the bundled database goes in once and stays deleted`() = runBlocking<Unit> {
+        val none = DefaultDb(app, { throw java.io.FileNotFoundException() })
+        assertThat(none.install("기본 DB")).isFalse()
+        val bundled = DefaultDb(app, { (magic + dbA).inputStream() })
+        assertThat(bundled.install("기본 DB")).isTrue()
+        val e = app.readManifest().entries.single()
+        assertThat(e.title).isEqualTo("기본 DB")
+        assertThat(app.fileOf(e.file).readBytes()).isEqualTo(magic + dbA)
+        app.writeManifest(LibraryManifest(emptyList()))
+        app.fileOf(e.file).delete()
+        assertThat(bundled.install("기본 DB")).isFalse()
+        assertThat(app.readManifest().entries).isEmpty()
+    }
+
     // ── converting ─────────────────────────────────────────────────────
 
     @Test

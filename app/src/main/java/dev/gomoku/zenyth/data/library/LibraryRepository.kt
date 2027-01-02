@@ -6,6 +6,7 @@ import android.provider.OpenableColumns
 import android.util.Log
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.gomoku.zenyth.core.i18n.tr
+import dev.gomoku.zenyth.core.model.ConnectionState
 import dev.gomoku.zenyth.core.model.Move
 import dev.gomoku.zenyth.data.library.job.ExpectedFile
 import dev.gomoku.zenyth.data.library.job.JobCopier
@@ -24,16 +25,20 @@ import dev.gomoku.zenyth.domain.library.LibraryEntry
 import dev.gomoku.zenyth.domain.library.LibraryFileNames
 import dev.gomoku.zenyth.domain.library.LibraryPositions
 import dev.gomoku.zenyth.domain.library.StartMode
+import dev.gomoku.zenyth.domain.library.ZdbFiles
 import dev.gomoku.zenyth.domain.library.yxdb.DbStats
 import dev.gomoku.zenyth.domain.library.yxdb.MergePolicy
 import dev.gomoku.zenyth.domain.library.yxdb.SplitPlan
 import dev.gomoku.zenyth.domain.repository.DatabaseRepository
+import dev.gomoku.zenyth.domain.repository.EngineRepository
 import dev.gomoku.zenyth.domain.repository.SettingsRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -142,6 +147,8 @@ class LibraryRepository @Inject constructor(
     private val settings: SettingsRepository,
     private val zdb: ZdbStore,
     private val endpoints: EndpointStore,
+    private val engine: EngineRepository,
+    private val defaultDb: DefaultDb,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val _state = MutableStateFlow(LibraryState())
@@ -162,6 +169,11 @@ class LibraryRepository @Inject constructor(
 
     /** Merge · split (L5-7) — the attached entry folds first, its folder copy goes home. */
     private val ops = LibraryOps(opRunner, attach::foldForJob, unpack = zdb::unpack)
+
+    /** The background conversion ([nextToUpgrade]). */
+    private val upgradeTried: MutableSet<String> = ConcurrentHashMap.newKeySet()
+    @Volatile private var upgradeJob: Job? = null
+    @Volatile private var upgrading: String? = null
 
     /** User ops running now: the background count waits for them ([nextToScan]). */
     private val opsRunning = AtomicInteger(0)
@@ -210,6 +222,7 @@ class LibraryRepository @Inject constructor(
     /** Reads every source: recover · reconcile · 30-day trash, then the sizes. Starts counting. */
     suspend fun load(): Unit = loadLock.withLock {
         start()
+        runCatching { defaultDb.install() }
         val list = runCatching { sources.load() }.getOrElse { listOf<LibrarySource>(sources.app) }
         val taken = HashSet<String>()
         val items = ArrayList<LibraryItem>()
@@ -321,9 +334,13 @@ class LibraryRepository @Inject constructor(
         return try {
             val (display, size) = withContext(Dispatchers.IO) { describe(uri) }
             val title = display.replace(DB_SUFFIX, "").ifEmpty { display }
+            val isZdb = withContext(Dispatchers.IO) { cr.openInputStream(uri)?.use { ZdbFiles.hasMagic(it) } == true }
+            if (isZdb && src.kind != SourceKind.APP) {
+                return tr("ZDB 파일은 이 기기에만 넣을 수 있어요", "A ZDB file can only go into this device's storage", "ZDB 文件只能导入到本机", "ZDB ファイルはこの端末にだけ追加できます")
+            }
             val made = LibraryEntries.newEntry(title, "", LibraryCover.AUTO)
             val file = when (src.kind) {
-                SourceKind.APP -> AppDirSource.fileNameOf(made.id)
+                SourceKind.APP -> if (isZdb) AppDirSource.newFileNameOf(made.id) else AppDirSource.fileNameOf(made.id)
                 SourceKind.SAF -> LibraryFileNames.fileNameFor(title, takenNames(src, null))
             }
             val placed = src.writeAtomic(file) { staged ->
@@ -440,7 +457,9 @@ class LibraryRepository @Inject constructor(
     // ── trash ──────────────────────────────────────────────────────────
 
     /** Into the source's trash — no question, a 10 s «되돌리기» (design §6.2). The attached entry stays. */
-    suspend fun trash(ids: List<String>): String? {
+    suspend fun trash(ids: List<String>): String? = stilled { trashNow(ids) }
+
+    private suspend fun trashNow(ids: List<String>): String? {
         val attached = store.attached()?.entryId
         val done = ArrayList<String>()
         var title = ""
@@ -581,7 +600,9 @@ class LibraryRepository @Inject constructor(
         }
         val src = sourceOf(it0.sourceId) ?: return OpenOutcome.Refused(noFolder())
         if (src.access.value != SourceAccess.GRANTED) return OpenOutcome.Refused(lostFolder())
-        when (val r = attach.switchTo(src, it0.entry)) {
+        // Another entry being converted holds the switch up for a minute: it can wait, this cannot.
+        if (upgrading != null && upgrading != id) stopUpgrade()
+        when (val r = holding(listOf(id)) { attach.switchTo(src, it0.entry) }) {
             is AttachOutcome.Failed -> return OpenOutcome.Refused(r.reason)
             else -> Unit
         }
@@ -641,6 +662,7 @@ class LibraryRepository @Inject constructor(
     // ── merge · split (L5-7) ───────────────────────────────────────────
 
     private suspend fun inputOf(id: String): OpInput? {
+        stopUpgrade()
         val it0 = item(id) ?: return null
         val src = sourceOf(it0.sourceId) ?: return null
         return OpInput(src, it0.entry)
@@ -728,6 +750,22 @@ class LibraryRepository @Inject constructor(
      * job queue — it counts again after, from the start.
      */
     private suspend fun <T> gated(ids: Collection<String>, body: suspend () -> T): T {
+        return stilled { holding(ids, body) }
+    }
+
+    /** [body] with no background conversion at work, and none begun until it ends. */
+    private suspend fun <T> stilled(body: suspend () -> T): T {
+        opsRunning.incrementAndGet()
+        try {
+            stopUpgrade()
+            return body()
+        } finally {
+            opsRunning.decrementAndGet()
+            pump()
+        }
+    }
+
+    private suspend fun <T> holding(ids: Collection<String>, body: suspend () -> T): T {
         opsRunning.incrementAndGet()
         _state.update { it.copy(working = it.working + ids) }
         try {
@@ -749,7 +787,9 @@ class LibraryRepository @Inject constructor(
      * journal with saves not yet folded in would be left behind, so that is
      * refused (web `exportFile`) — attaching folds it.
      */
-    suspend fun export(id: String, target: Uri): String? {
+    suspend fun export(id: String, target: Uri): String? = stilled { exportNow(id, target) }
+
+    private suspend fun exportNow(id: String, target: Uri): String? {
         val it0 = item(id) ?: return null
         val src = sourceOf(it0.sourceId) ?: return noFolder()
         return try {
@@ -783,13 +823,46 @@ class LibraryRepository @Inject constructor(
         pumpJob = scope.launch {
             try {
                 while (true) {
-                    val next = nextToScan() ?: break
-                    scanOne(next)
+                    val next = nextToScan()
+                    if (next != null) {
+                        scanOne(next)
+                        continue
+                    }
+                    // Counted first: a count reads a yixindb, and would have a ZDB unpacked again.
+                    val plain = nextToUpgrade() ?: break
+                    upgradeTried += plain.id
+                    val job = scope.launch(start = CoroutineStart.LAZY) {
+                        engine.state.first { it !is ConnectionState.Thinking }
+                        attach.prepare(plain.entry)
+                    }
+                    upgrading = plain.id
+                    upgradeJob = job
+                    job.join()
+                    upgrading = null
+                    upgradeJob = null
                 }
             } finally {
                 _state.update { it.copy(scan = null) }
             }
         }
+    }
+
+    /** A yixindb in app storage, turned into ZDB ahead of its first open so that is quick too; once a session. */
+    private fun nextToUpgrade(): LibraryItem? {
+        if (opsRunning.get() > 0) return null
+        val s = _state.value
+        return s.items.firstOrNull {
+            it.sourceId == AppDirSource.ID && it.size > 0 && !ZdbFiles.isZdb(it.entry.file) &&
+                it.id != s.attachedId && it.id !in upgradeTried
+        }
+    }
+
+    /** The user wants these files now: the background conversion stops, and the list says what it left. */
+    private suspend fun stopUpgrade() {
+        val job = upgradeJob ?: return
+        upgrading?.let { upgradeTried -= it }
+        job.cancelAndJoin()
+        runCatching { reread(AppDirSource.ID) }
     }
 
     private fun nextToScan(): LibraryItem? {
@@ -949,7 +1022,7 @@ class LibraryRepository @Inject constructor(
         /** The engine's DB6 journal header: a journal no longer than this holds no saves. */
         const val JOURNAL_HEADER = 32L
 
-        private val DB_SUFFIX = Regex("\\.db$", RegexOption.IGNORE_CASE)
+        private val DB_SUFFIX = Regex("\\.z?db$", RegexOption.IGNORE_CASE)
 
         /** What [trash] left out, in a few words — null when nothing. */
         fun keptNote(attached: Boolean, busy: Int): String? = when {

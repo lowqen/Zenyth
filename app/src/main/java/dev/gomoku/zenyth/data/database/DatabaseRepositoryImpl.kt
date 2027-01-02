@@ -134,7 +134,11 @@ class DatabaseRepositoryImpl @Inject constructor(
 
     private fun publishFileState() {
         // Runs from the two setters above; both fields are read as they now stand.
-        _fileState.value = DbFileState(loaded = loadState == LoadState.LOADED, saving = savingSince != null)
+        _fileState.value = DbFileState(
+            loaded = loadState == LoadState.LOADED,
+            saving = savingSince != null,
+            loading = loadState == LoadState.LOADING,
+        )
     }
 
     init {
@@ -251,7 +255,11 @@ class DatabaseRepositoryImpl @Inject constructor(
                 }
             }
             is EngineResponse.Message -> if (looksLikeDbMessage(response.text)) log(response.text)
-            is EngineResponse.Error -> if (looksLikeDbMessage(response.text)) log(tr("오류: ${response.text}", "Error: ${response.text}", "错误: ${response.text}", "エラー: ${response.text}"))
+            is EngineResponse.Error -> if (looksLikeDbMessage(response.text)) {
+                // «Failed to create …»: no DONE follows a load that failed.
+                if (loadState == LoadState.LOADING) loadState = LoadState.NONE
+                log(tr("오류: ${response.text}", "Error: ${response.text}", "错误: ${response.text}", "エラー: ${response.text}"))
+            }
             else -> Unit
         }
     }
