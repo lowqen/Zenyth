@@ -103,9 +103,9 @@ class ResearchScreenshotTest(private val variant: Variant) {
             7 to 7, 7 to 6, 8 to 6, 6 to 8, 8 to 8, 9 to 7, 6 to 6, 5 to 5, 8 to 5, 8 to 7,
             10 to 8, 9 to 9, 7 to 9, 10 to 6, 11 to 7, 5 to 7, 4 to 8, 9 to 5, 11 to 9, 12 to 10,
         ).map { (x, y) -> Move(x, y) }
-        val rates = listOf(.52, .53, .52, .54, .53, .55, .54, .66, .65, .67, .57, .58, .30, .31, .30, .50, .49, .70, .69, .97, .96)
+        val rates = listOf(.52, .53, .52, .54, .53, .53, .54, .55, .66, .66, .67, .55, .56, .30, .31, .31, .50, .50, .58, .58, .96)
         return GameReport.of(
-            title = "h8-h9-i9", data = ReviewData(moves, 15, rates.mapIndexed { i, r -> PositionRecord(r, best = if (i % 3 == 0) moves.getOrNull(i) else Move(3, 10), gap = 0.05) }),
+            title = "h8-h9-i9", data = ReviewData(moves, 15, rates.mapIndexed { i, r -> PositionRecord(r, best = if (i in setOf(6, 9, 14, 18)) moves.getOrNull(i) else Move(3, 10), gap = 0.05) }),
             budget = ReviewBudget(), preset = GradingPreset.DEFAULT, skipOpening = true, createdAt = 0, ruleName = "Renju", id = "a",
             engineLog = List(21) { "$it: d18 52.0%" },
         )

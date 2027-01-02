@@ -121,7 +121,7 @@ internal fun MiniAnalysisContent(ui: BoardUiState, onOpen: () -> Unit, onPause: 
 }
 
 /**
- * A game review or a proof at work, in the same bar (2026-10-31): it took over
+ * A game review at work, in the same bar (2026-10-31): it took over
  * from the coloured badge that sat on the board. The board shows what the
  * engine is doing; this says how far it has got, wherever the user is — the
  * job and its place, the engine's reading, the position in small, the wave,

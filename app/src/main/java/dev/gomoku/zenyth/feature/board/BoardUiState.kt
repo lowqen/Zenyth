@@ -73,7 +73,7 @@ data class BoardUiState(
     val isRenju: Boolean = true,
     /** The rule the engine reads by: 0 freestyle, 1 standard, 2 renju. */
     val baseRule: Int = 2,
-    /** A review or a proof owns the engine right now: the bar over the tabs. */
+    /** A review owns the engine right now: the bar over the tabs. */
     val research: ResearchRun? = null,
     /** The user's own toolbar (`function/toolbar*.txt`) and the labels for it. */
     val toolbar: List<FunctionScripts.ToolbarItem> = emptyList(),

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
@@ -32,6 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -74,7 +76,7 @@ internal fun budgetText(budget: ReviewBudget): String =
 
 @Composable
 internal fun ReportCard(report: GameReport, preset: GradingPreset, actions: ReviewActions) {
-    CalmCard(contentPadding = PaddingValues(16.dp), spacing = 10.dp) {
+    CalmCard(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 14.dp), spacing = 10.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(tr("리포트", "Report", "报告", "レポート"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
@@ -133,14 +135,19 @@ private fun tableOf(report: GameReport): List<Triple<Color, String, Pair<Int, In
     }.filter { (_, _, n) -> n.first + n.second > 0 }
 }
 
+/** Widths that hold text grow with the font. */
+@Composable
+private fun textWidth(at100: Dp): Dp = at100 * LocalDensity.current.fontScale.coerceAtLeast(1f)
+
 private val FigureWidth = 72.dp
 
 @Composable
 private fun TableRow(label: @Composable () -> Unit, black: @Composable () -> Unit, white: @Composable () -> Unit) {
+    val width = textWidth(FigureWidth)
     Row(Modifier.fillMaxWidth().heightIn(min = 28.dp), verticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) { label() }
-        Box(Modifier.width(FigureWidth), contentAlignment = Alignment.CenterEnd) { black() }
-        Box(Modifier.width(FigureWidth), contentAlignment = Alignment.CenterEnd) { white() }
+        Box(Modifier.width(width), contentAlignment = Alignment.CenterEnd) { black() }
+        Box(Modifier.width(width), contentAlignment = Alignment.CenterEnd) { white() }
     }
 }
 
@@ -237,12 +244,13 @@ internal fun MoveRow(move: GradedMove, size: Int, told: Boolean) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     move.move.label(size),
+                    modifier = Modifier.widthIn(min = textWidth(40.dp)),
                     style = MaterialTheme.typography.bodyLarge.tabular(),
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                 )
                 if (move.quality != MoveQuality.NONE) {
-                    Spacer(Modifier.width(12.dp))
+                    Spacer(Modifier.width(8.dp))
                     GradeDot(gradeColor(move.quality))
                     Spacer(Modifier.width(6.dp))
                 }
@@ -303,7 +311,7 @@ private fun StoneDisc(black: Boolean, size: Dp, number: String? = null) {
         Modifier
             .size(size)
             .background(if (black) BlackStone else WhiteStone, CircleShape)
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
+            .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
         if (number != null) {

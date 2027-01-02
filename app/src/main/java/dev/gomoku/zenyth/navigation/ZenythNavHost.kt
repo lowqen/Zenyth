@@ -288,7 +288,7 @@ fun ZenythRoot() {
                                 else -> Modifier.fadeAbove(page)
                             },
                         ) {
-                            // A review or a proof at work (2026-10-31): on every tab
+                            // A review at work (2026-10-31): on every tab
                             // but research, where its own card is — the board
                             // included, and beside the rail too, since the bar is
                             // now the only place its progress and ⏹ are.
