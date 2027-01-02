@@ -1,5 +1,7 @@
 package dev.gomoku.zenyth.feature.library
 
+import dev.gomoku.zenyth.core.designsystem.component.hero
+import dev.gomoku.zenyth.core.designsystem.component.LocalBarInset
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -131,7 +133,7 @@ fun LibraryDetail(
                 }
                 ui.records?.let { RecordsSection(it) }
                 ManageSection(ui, actions)
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(16.dp + LocalBarInset.current))
             }
         }
     }
@@ -146,6 +148,7 @@ private fun DetailHead(ui: LibraryDetailUi, actions: LibraryDetailActions, busy:
             DbCover(
                 ui.coverKey,
                 Modifier
+                    .hero("cover-${ui.id}")
                     .size(side)
                     .clip(RoundedCornerShape(20.dp))
                     .clickable(role = Role.Button, onClickLabel = tr("커버 바꾸기", "Change cover", "更换封面"), onClick = actions.onCover),

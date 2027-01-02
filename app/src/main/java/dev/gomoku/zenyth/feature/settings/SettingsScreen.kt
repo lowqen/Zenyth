@@ -2,7 +2,19 @@ package dev.gomoku.zenyth.feature.settings
 
 import dev.gomoku.zenyth.core.designsystem.component.ZenythFilterChip
 import dev.gomoku.zenyth.core.designsystem.component.ZenythSwitch
-import dev.gomoku.zenyth.core.designsystem.component.QuietSwitch
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.runtime.mutableIntStateOf
+import dev.gomoku.zenyth.core.designsystem.component.aboveBar
+import dev.gomoku.zenyth.core.designsystem.theme.LocalLook
+import dev.gomoku.zenyth.core.designsystem.theme.LocalMotionPlan
+import dev.gomoku.zenyth.core.designsystem.theme.LocalReducedMotion
+import dev.gomoku.zenyth.core.designsystem.theme.MOTION_QUICK
+import dev.gomoku.zenyth.navigation.pageIn
+import dev.gomoku.zenyth.navigation.pageOut
 import androidx.activity.compose.BackHandler
 import dev.gomoku.zenyth.core.designsystem.theme.RowNoteStyle
 import dev.gomoku.zenyth.core.designsystem.theme.RowTitleStyle
@@ -112,6 +124,7 @@ fun SettingsScreen(
     var pageName by rememberSaveable { mutableStateOf(SettingsPage.Root.name) }
     val page = SettingsPage.valueOf(pageName)
     val open: (SettingsPage) -> Unit = { pageName = it.name }
+    var designTab by rememberSaveable { mutableIntStateOf(0) }
     val up = {
         if (page == SettingsPage.Search) viewModel.onQuery("")
         open(SettingsPage.Root)
@@ -135,6 +148,10 @@ fun SettingsScreen(
 
     val actions = SettingsActions(
         onOpen = open,
+        onDesign = {
+            designTab = it
+            open(SettingsPage.Design)
+        },
         onQuery = viewModel::onQuery,
         focusSearch = true,
         onValue = viewModel::onValue,
@@ -168,13 +185,32 @@ fun SettingsScreen(
         onTour = LocalOpenTour.current,
     )
 
-    QuietSwitch(page, modifier.fillMaxSize()) { shown ->
-        SettingsPageFrame(
-            title = shown.title,
-            onBack = if (shown == SettingsPage.Root) onBack else up,
-            onSearch = if (shown == SettingsPage.Root) ({ open(SettingsPage.Search) }) else null,
-            sections = settingsSections(shown, ui, actions, pro, prefs),
-        )
+    val moves = LocalMotionPlan.current.pages && !LocalReducedMotion.current
+    val whole = LocalLook.current.cupertino
+    AnimatedContent(
+        targetState = page,
+        modifier = modifier.fillMaxSize(),
+        transitionSpec = {
+            if (!moves) {
+                fadeIn(tween(MOTION_QUICK)) togetherWith fadeOut(tween(MOTION_QUICK))
+            } else {
+                // Down a page from the right, back up from the left.
+                val side = if (targetState == SettingsPage.Root) -1 else 1
+                (pageIn(side, whole) togetherWith pageOut(side, whole)).apply { targetContentZIndex = if (side > 0) 1f else 0f }
+            }
+        },
+        label = "settingsPage",
+    ) { shown ->
+        if (shown == SettingsPage.Design && prefs != null) {
+            DesignPage(ui, actions, prefs, designTab, { designTab = it }, onBack = up, onSearch = { open(SettingsPage.Search) })
+        } else {
+            SettingsPageFrame(
+                title = shown.title,
+                onBack = if (shown == SettingsPage.Root) onBack else up,
+                onSearch = if (shown == SettingsPage.Root) ({ open(SettingsPage.Search) }) else null,
+                sections = settingsSections(shown, ui, actions, pro, prefs),
+            )
+        }
     }
 
     if (showAbout) {
@@ -220,7 +256,7 @@ private fun SettingsPageFrame(
         val stagger = rememberStagger()
         LazyColumn(
             modifier = Modifier.weight(1f).fillMaxWidth(),
-            contentPadding = PaddingValues(ZenythTheme.tokens.screenPadding),
+            contentPadding = aboveBar(PaddingValues(ZenythTheme.tokens.screenPadding)),
             verticalArrangement = Arrangement.spacedBy(ZenythTheme.tokens.listGap),
             flingBehavior = rememberCalmFling(),
         ) {

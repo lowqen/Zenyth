@@ -1,5 +1,6 @@
 package dev.gomoku.zenyth.feature.joseki
 
+import dev.gomoku.zenyth.core.designsystem.component.LocalBarInset
 import dev.gomoku.zenyth.core.designsystem.component.ZenythCollapsingTopBar
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.material3.TopAppBarDefaults
@@ -71,7 +72,8 @@ fun JosekiScreen(
     Column(
         modifier
             .fillMaxSize()
-            .then(if (onList) Modifier.nestedScroll(header.nestedScrollConnection) else Modifier),
+            // Only the two lists run under a frosted bar.
+            .then(if (onList) Modifier.nestedScroll(header.nestedScrollConnection) else Modifier.padding(bottom = LocalBarInset.current)),
     ) {
         if (onList) {
             ZenythCollapsingTopBar(title = tr("정석", "Joseki", "定式"), scrollBehavior = header)

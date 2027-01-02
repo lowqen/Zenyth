@@ -22,7 +22,11 @@ import androidx.compose.material3.Shapes
  *
  * The numbers live in [ZenythTokens]; this maps them onto the Material slots.
  */
-val Shapes = ZenythTokens.Standard.let { t ->
+val Shapes = shapesOf(ZenythTokens.Standard)
+
+internal val CupertinoShapes = shapesOf(ZenythTokens.Cupertino)
+
+private fun shapesOf(t: ZenythTokens) =
     Shapes(
         extraSmall = RoundedCornerShape(t.radiusBar),
         small = RoundedCornerShape(t.radiusChip),
@@ -30,4 +34,3 @@ val Shapes = ZenythTokens.Standard.let { t ->
         large = RoundedCornerShape(t.radiusCard),
         extraLarge = RoundedCornerShape(t.radiusSheet),
     )
-}

@@ -1,5 +1,6 @@
 package dev.gomoku.zenyth.feature.joseki
 
+import dev.gomoku.zenyth.core.designsystem.component.aboveBar
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.ui.draw.clip
 import dev.gomoku.zenyth.core.designsystem.component.TileShape
@@ -92,7 +93,7 @@ internal fun MyJosekiList(
     val shown = remember(rows, live) { rows.filter { it.matches(live) } }
     LazyColumn(
         Modifier.fillMaxSize().widthIn(max = ReadingWidth),
-        contentPadding = PaddingValues(12.dp),
+        contentPadding = aboveBar(PaddingValues(12.dp)),
         verticalArrangement = Arrangement.spacedBy(10.dp),
         flingBehavior = rememberCalmFling(),
     ) {

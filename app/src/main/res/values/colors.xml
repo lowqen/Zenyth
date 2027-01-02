@@ -19,4 +19,15 @@
       artwork, not of the theme, so there is no `values-night` twin.
     -->
     <color name="launch_icon_background">#DDB27C</color>
+
+    <!-- The grounds of the other launcher icons: the board's maple lightness, a hue each
+         (OKLCH chroma 0.075, L* 72). core/common/AppIcon.kt has the same numbers. -->
+    <color name="icon_violet">#B8A9DD</color>
+    <color name="icon_indigo">#A0AFE2</color>
+    <color name="icon_sky">#84B7DB</color>
+    <color name="icon_teal">#72BDBC</color>
+    <color name="icon_sage">#8CBC95</color>
+    <color name="icon_coral">#DEA293</color>
+    <color name="icon_rose">#DBA0B6</color>
+    <color name="icon_stone">#B3B1B8</color>
 </resources>

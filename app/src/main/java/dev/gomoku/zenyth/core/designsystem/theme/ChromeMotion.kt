@@ -34,6 +34,10 @@ import androidx.compose.runtime.staticCompositionLocalOf
  * scheme public, these become `MotionScheme.expressive()` and nothing else moves.
  */
 object ChromeMotion {
+    /** The system's «remove animations», or the user's own choice ([MotionPlan.springs]). */
+    val still: Boolean
+        @Composable @ReadOnlyComposable get() = LocalReducedMotion.current || !LocalMotionPlan.current.springs
+
     private fun <T> spatialFastSpec(): FiniteAnimationSpec<T> = spring(dampingRatio = 0.6f, stiffness = 800f)
     private fun <T> spatialSpec(): FiniteAnimationSpec<T> = spring(dampingRatio = 0.8f, stiffness = 380f)
     private fun <T> effectsFastSpec(): FiniteAnimationSpec<T> = spring(dampingRatio = 1f, stiffness = 3800f)
@@ -43,23 +47,23 @@ object ChromeMotion {
     @Composable
     @ReadOnlyComposable
     fun <T> spatialFast(fallback: FiniteAnimationSpec<T>): FiniteAnimationSpec<T> =
-        if (LocalReducedMotion.current) fallback else spatialFastSpec()
+        if (still) fallback else spatialFastSpec()
 
     /** List items, panels, content changing size. */
     @Composable
     @ReadOnlyComposable
     fun <T> spatial(fallback: FiniteAnimationSpec<T>): FiniteAnimationSpec<T> =
-        if (LocalReducedMotion.current) fallback else spatialSpec()
+        if (still) fallback else spatialSpec()
 
     @Composable
     @ReadOnlyComposable
     fun <T> effectsFast(fallback: FiniteAnimationSpec<T>): FiniteAnimationSpec<T> =
-        if (LocalReducedMotion.current) fallback else effectsFastSpec()
+        if (still) fallback else effectsFastSpec()
 
     @Composable
     @ReadOnlyComposable
     fun <T> effects(fallback: FiniteAnimationSpec<T>): FiniteAnimationSpec<T> =
-        if (LocalReducedMotion.current) fallback else effectsSpec()
+        if (still) fallback else effectsSpec()
 }
 
 /** The system's «remove animations»; provided by `ZenythTheme`. */

@@ -35,9 +35,7 @@ import dev.gomoku.zenyth.core.designsystem.component.Hint
 import dev.gomoku.zenyth.core.designsystem.component.ZenythSwitch
 import dev.gomoku.zenyth.core.designsystem.theme.RowTitleStyle
 import dev.gomoku.zenyth.core.designsystem.theme.hapticsEnabled
-import dev.gomoku.zenyth.core.designsystem.theme.themeAmoled
 import dev.gomoku.zenyth.core.designsystem.theme.themeFollowsSystem
-import dev.gomoku.zenyth.core.designsystem.theme.themeWallpaperTone
 import dev.gomoku.zenyth.core.designsystem.theme.wallpaperToneAvailable
 import dev.gomoku.zenyth.core.i18n.AppLocales
 import dev.gomoku.zenyth.core.i18n.tr
@@ -85,6 +83,8 @@ internal enum class SettingsPage {
  */
 internal class SettingsActions(
     val onOpen: (SettingsPage) -> Unit = {},
+    /** The design page at one of its two tabs. */
+    val onDesign: (Int) -> Unit = {},
     val onQuery: (String) -> Unit = {},
     /** The search field takes the keyboard as its page opens; off in a screenshot. */
     val focusSearch: Boolean = false,
@@ -132,7 +132,7 @@ internal fun settingsSections(
     when (page) {
         SettingsPage.Root -> rootSections(ui, actions, pro, prefs)
         SettingsPage.Search -> searchSections(ui, actions, pro)
-        SettingsPage.Design -> designSections(ui, actions, prefs)
+        SettingsPage.Design -> designSections(ui, actions)
         SettingsPage.General -> generalSections(prefs)
         SettingsPage.Engine -> engineSections(ui, actions, pro, prefs)
         SettingsPage.Data -> dataSections(actions, prefs)
@@ -153,7 +153,7 @@ private fun SectionsBuilder.searchSections(ui: SettingsUiState, actions: Setting
                 found.forEach { entry ->
                     row(onClick = {
                         actions.onQuery("")
-                        actions.onOpen(entry.page)
+                        if (entry.page == SettingsPage.Design) actions.onDesign(entry.tab) else actions.onOpen(entry.page)
                     }) { LinkRow(entry.page.icon, entry.title, entry.page.title) }
                 }
             }
@@ -241,14 +241,26 @@ private fun chooseTheme(choice: Int, prefs: UiPrefs?, actions: SettingsActions) 
     if (choice != 0) actions.onDark(choice == 2)
 }
 /** A setting of the app's own, as the search knows it: its name, more words for it, its page. */
-private class AppEntry(val page: SettingsPage, val title: String, val words: String = "") {
+private class AppEntry(val page: SettingsPage, val title: String, val words: String = "", val tab: Int = 0) {
     fun matches(q: String): Boolean =
         title.contains(q, ignoreCase = true) || words.contains(q, ignoreCase = true) || page.title.contains(q, ignoreCase = true)
 }
 private fun appEntries(pro: Boolean): List<AppEntry> = buildList {
-    add(AppEntry(SettingsPage.Design, tr("테마", "Theme", "主题"), "테마 다크 라이트 밝은 어두운 theme dark light 深色 浅色"))
-    add(AppEntry(SettingsPage.Design, tr("검은 배경", "Black background", "纯黑背景"), "amoled black 검정"))
-    if (wallpaperToneAvailable) add(AppEntry(SettingsPage.Design, tr("배경화면 색조", "Wallpaper tone", "壁纸色调"), "wallpaper 배경화면"))
+    fun design(tab: Int, title: String, words: String) = add(AppEntry(SettingsPage.Design, title, words, tab))
+    design(0, tr("테마", "Theme", "主题"), "테마 다크 라이트 밝은 어두운 theme dark light 深色 浅色")
+    design(0, tr("앱 스타일", "App style", "应用风格"), "머티리얼 쿠퍼티노 material cupertino ios 아이폰")
+    design(0, tr("부드러운 바탕", "Softer background", "柔和背景"), "soft 눈부심 바탕 배경")
+    design(0, tr("검은 배경", "Black background", "纯黑背景"), "amoled black 검정")
+    if (wallpaperToneAvailable) {
+        design(0, tr("동적 색상", "Dynamic colour", "动态颜色"), "dynamic color wallpaper 배경화면 material you")
+        design(0, tr("배경화면 색조", "Wallpaper tone", "壁纸色调"), "wallpaper 배경화면")
+    }
+    design(0, tr("색상과 팔레트", "Colour and palette", "颜色与调色板"), "색 강조 color accent palette 차분함 선명함 다채로움 충실함")
+    design(0, tr("앱 아이콘", "App icon", "应用图标"), "아이콘 icon launcher 홈 화면")
+    design(1, tr("글꼴", "Font", "字体"), "폰트 font ttf otf 글씨 시스템 글꼴")
+    design(1, tr("애니메이션", "Animations", "动画"), "움직임 motion animation 속도 speed 히어로 hero")
+    design(1, tr("성능 모드", "Performance mode", "性能模式"), "주사율 120 refresh rate hz performance")
+    design(1, tr("블러 효과", "Blur", "模糊效果"), "블러 흐림 반투명 blur glass")
     add(AppEntry(SettingsPage.General, tr("언어", "Language", "语言"), "언어 language 한국어 English 中文"))
     add(AppEntry(SettingsPage.General, tr("진동", "Vibration", "振动"), "진동 haptic vibration"))
     add(AppEntry(SettingsPage.General, tr("앱을 열면 엔진 시작", "Start the engine with the app", "打开应用时启动引擎"), "auto start 자동"))
@@ -280,51 +292,11 @@ private fun SectionsBuilder.desktopGroups(ui: SettingsUiState, actions: Settings
 }
 // ---- 디자인 ----------------------------------------------------------------------------
 
-private fun SectionsBuilder.designSections(ui: SettingsUiState, actions: SettingsActions, prefs: UiPrefs?) {
-    section("preview") { ThemePreview() }
-    if (prefs == null) {
-        section("theme") {
-            ConnectedGroup(title = tr("테마", "Theme", "主题")) {
-                row { SwitchRow(tr("다크 모드", "Dark mode", "深色模式"), null, ui.settings.darkMode, actions.onDark) }
-            }
-        }
-        return
-    }
+/** The page itself is [DesignPage]; this is what is left of it without prefs (a preview). */
+private fun SectionsBuilder.designSections(ui: SettingsUiState, actions: SettingsActions) {
     section("theme") {
-        val follow by prefs.themeFollowsSystem.state.collectAsStateWithLifecycle()
         ConnectedGroup(title = tr("테마", "Theme", "主题")) {
-            row {
-                ThemeButtons(
-                    selected = themeChoice(follow, ui.settings.darkMode),
-                    onSelect = { chooseTheme(it, prefs, actions) },
-                )
-            }
-        }
-    }
-    section("look") {
-        // The black background and the wallpaper tone are the app's own and
-        // change only the look (D1).
-        val amoled by prefs.themeAmoled.state.collectAsStateWithLifecycle()
-        val tone by prefs.themeWallpaperTone.state.collectAsStateWithLifecycle()
-        ConnectedGroup(title = tr("바탕", "Background", "背景")) {
-            row {
-                // Only the dark theme changes, and the row says so rather than
-                // being greyed out: on a light phone it waits for the dark.
-                SwitchRow(
-                    tr("검은 배경", "Black background", "纯黑背景"),
-                    tr("다크 테마에서만", "Dark theme only", "仅深色主题"),
-                    amoled,
-                ) { prefs.themeAmoled.set(it) }
-            }
-            if (wallpaperToneAvailable) {
-                row {
-                    SwitchRow(
-                        tr("배경화면 색조", "Wallpaper tone", "壁纸色调"),
-                        tr("바탕의 회색만 · 판과 값의 색은 그대로", "The greys only · board colours stay", "仅灰色底色 · 棋盘颜色不变"),
-                        tone,
-                    ) { prefs.themeWallpaperTone.set(it) }
-                }
-            }
+            row { SwitchRow(tr("다크 모드", "Dark mode", "深色模式"), null, ui.settings.darkMode, actions.onDark) }
         }
     }
 }

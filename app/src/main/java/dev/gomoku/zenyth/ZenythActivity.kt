@@ -5,6 +5,22 @@ import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
 import android.view.KeyEvent
+import android.view.MotionEvent
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.platform.compositionContext
+import androidx.compose.ui.platform.createLifecycleAwareWindowRecomposer
+import dev.gomoku.zenyth.core.common.AppIcon
+import dev.gomoku.zenyth.core.common.FastDisplay
+import dev.gomoku.zenyth.core.designsystem.theme.AppFont
+import dev.gomoku.zenyth.core.designsystem.theme.AppMotionScale
+import dev.gomoku.zenyth.core.designsystem.theme.LocalMotionPlan
+import dev.gomoku.zenyth.core.designsystem.theme.chosenAccent
+import dev.gomoku.zenyth.core.designsystem.theme.chosenMotion
+import dev.gomoku.zenyth.core.designsystem.theme.icon
+import dev.gomoku.zenyth.core.designsystem.theme.motionFast
+import dev.gomoku.zenyth.core.designsystem.theme.motionSpeed
+import dev.gomoku.zenyth.core.designsystem.theme.styleCupertino
+import dev.gomoku.zenyth.core.designsystem.theme.themeSoft
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -40,8 +56,13 @@ import dev.gomoku.zenyth.navigation.ZenythRoot
 import javax.inject.Inject
 import kotlinx.coroutines.launch
 
+/**
+ * The one activity. The launcher's entries are aliases of it, one per icon
+ * ([AppIcon]); it was called MainActivity until 0.17, and the default alias
+ * still is.
+ */
 @AndroidEntryPoint
-class MainActivity : ComponentActivity() {
+class ZenythActivity : ComponentActivity() {
 
     /** Injected directly: the theme must follow settings.txt line 27 (dark mode)
      *  before any screen — and therefore any ViewModel — exists. */
@@ -67,9 +88,17 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var links: IncomingLinks
 
+    private val display by lazy { FastDisplay(this) }
+
+    @OptIn(ExperimentalComposeUiApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        AppFont.apply(this, uiPrefs)
+        // Every animation in this window runs on one clock, the user's speed included.
+        AppMotionScale.readSystem(this)
+        AppMotionScale.speed = uiPrefs.motionSpeed.value / 100f
+        window.decorView.compositionContext = window.decorView.createLifecycleAwareWindowRecomposer(AppMotionScale, lifecycle)
         lifecycleScope.launch { appearance.restore() }
         debugLog.start()
         if (savedInstanceState == null) takeLink(intent)
@@ -78,6 +107,8 @@ class MainActivity : ComponentActivity() {
             val followSystem by uiPrefs.themeFollowsSystem.state.collectAsStateWithLifecycle()
             val amoled by uiPrefs.themeAmoled.state.collectAsStateWithLifecycle()
             val wallpaperTone by uiPrefs.themeWallpaperTone.state.collectAsStateWithLifecycle()
+            val soft by uiPrefs.themeSoft.state.collectAsStateWithLifecycle()
+            val cupertino by uiPrefs.styleCupertino.state.collectAsStateWithLifecycle()
             // settings.txt line 27, unless the user chose «기기 설정».
             val dark = if (followSystem) isSystemInDarkTheme() else current.darkMode
             // Re-read when the wallpaper changes: Android recreates the activity.
@@ -85,6 +116,7 @@ class MainActivity : ComponentActivity() {
             val chromeHue = remember(wallpaperTone, context) {
                 if (wallpaperTone) wallpaperHue(context) else null
             }
+            val accent = chosenAccent(uiPrefs)
             // The system bars follow *this app's* theme, not the phone's.
             // Without this, a user running the app dark on a light phone got
             // dark status-bar icons on a dark bar — invisible.
@@ -97,11 +129,12 @@ class MainActivity : ComponentActivity() {
             }
             val haptics by uiPrefs.hapticsEnabled.state.collectAsStateWithLifecycle()
             val pro by uiPrefs.proMode.state.collectAsStateWithLifecycle()
-            ZenythTheme(darkTheme = dark, amoled = amoled, chromeHue = chromeHue) {
+            ZenythTheme(darkTheme = dark, amoled = amoled, chromeHue = chromeHue, accent = accent, soft = soft, cupertino = cupertino) {
                 CompositionLocalProvider(
                     LocalUiPrefs provides uiPrefs,
                     LocalHapticsEnabled provides haptics,
                     LocalProMode provides pro,
+                    LocalMotionPlan provides chosenMotion(uiPrefs),
                 ) {
                     // A fresh install sets up first; the notification permission
                     // is asked there, with its reason, not on launch.
@@ -113,6 +146,36 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        picking = false
+        AppMotionScale.readSystem(this)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        display.stop()
+        // Android may close the activity whose launcher entry goes off: never under a file picker.
+        if (!picking) AppIcon.apply(this, uiPrefs.icon)
+    }
+
+    private var picking = false
+
+    @Deprecated("Deprecated in Java")
+    override fun startActivityForResult(intent: Intent, requestCode: Int, options: Bundle?) {
+        picking = true
+        @Suppress("DEPRECATION")
+        super.startActivityForResult(intent, requestCode, options)
+    }
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> display.onTouch(uiPrefs.motionFast.value)
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> display.onLift()
+        }
+        return super.dispatchTouchEvent(event)
     }
 
     /**

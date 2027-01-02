@@ -1,5 +1,6 @@
 package dev.gomoku.zenyth.feature.rankings
 
+import dev.gomoku.zenyth.core.designsystem.component.aboveBar
 import dev.gomoku.zenyth.core.designsystem.component.ChipRow
 import dev.gomoku.zenyth.core.designsystem.component.ZenythFilterChip
 import dev.gomoku.zenyth.core.designsystem.component.rememberCalmFling
@@ -210,7 +211,7 @@ private fun ThreeMoveTab(
         columns = GridCells.Adaptive(minSize = 158.dp),
         state = gridState,
         modifier = modifier,
-        contentPadding = PaddingValues(12.dp),
+        contentPadding = aboveBar(PaddingValues(12.dp)),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -317,7 +318,7 @@ private fun FiveMoveTab(
         columns = GridCells.Adaptive(minSize = 320.dp),
         modifier = modifier,
         state = fiveState,
-        contentPadding = PaddingValues(12.dp),
+        contentPadding = aboveBar(PaddingValues(12.dp)),
         verticalArrangement = Arrangement.spacedBy(6.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {

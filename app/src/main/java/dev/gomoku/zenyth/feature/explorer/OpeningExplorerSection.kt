@@ -1,5 +1,6 @@
 package dev.gomoku.zenyth.feature.explorer
 
+import dev.gomoku.zenyth.core.designsystem.component.aboveBar
 import dev.gomoku.zenyth.core.designsystem.component.rememberCalmFling
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -218,7 +219,7 @@ fun OpeningExplorerSection(
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxHeight().align(Alignment.TopCenter).widthIn(max = ReadingWidth),
-                contentPadding = PaddingValues(12.dp),
+                contentPadding = aboveBar(PaddingValues(12.dp)),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 flingBehavior = rememberCalmFling(),
             ) {

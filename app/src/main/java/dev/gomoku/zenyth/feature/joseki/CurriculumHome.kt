@@ -1,5 +1,6 @@
 package dev.gomoku.zenyth.feature.joseki
 
+import dev.gomoku.zenyth.core.designsystem.component.aboveBar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -119,7 +120,7 @@ internal fun CurriculumHome(
         LazyColumn(
             Modifier.fillMaxSize().widthIn(max = if (atlasWide) AtlasWideWidth else ReadingWidth),
             state = list,
-            contentPadding = PaddingValues(ZenythTheme.tokens.screenPadding),
+            contentPadding = aboveBar(PaddingValues(ZenythTheme.tokens.screenPadding)),
             verticalArrangement = Arrangement.spacedBy(ZenythTheme.tokens.listGap),
             flingBehavior = rememberCalmFling(),
         ) {

@@ -14,8 +14,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import dev.gomoku.zenyth.R
 
 /**
- * Five bottom-bar entries: 보드 · 연구 · 정석 · 라이브러리 · 대국 — in expert
- * mode too. «대국» is the bots' (user request, 2027-01-01): it took the place
+ * Five bottom-bar entries: 보드 · 대국 · 연구 · 정석 · 라이브러리 — in expert
+ * mode too. «대국» is the bots' (user request, 2027-01-01; beside the board since 2027-01-02): it took the place
  * of 설정, which opens from the gear at the right end of every header
  * ([Routes.SETTINGS]), and of the board's own game mode, which is gone.
  *
@@ -41,10 +41,10 @@ enum class Destination(
     val selectedIcon: ImageVector,
 ) {
     Board("board", R.string.tab_board, Icons.Outlined.GridOn, FilledGrid),
+    Play("play", R.string.tab_play, Icons.Outlined.SmartToy, Icons.Filled.SmartToy),
     Research("research", R.string.tab_research, Icons.Outlined.Science, Icons.Filled.Science),
     Joseki("joseki", R.string.tab_joseki, Icons.AutoMirrored.Outlined.MenuBook, Icons.AutoMirrored.Filled.MenuBook),
     Library("library", R.string.tab_library, Icons.Outlined.Inventory2, Icons.Filled.Inventory2),
-    Play("play", R.string.tab_play, Icons.Outlined.SmartToy, Icons.Filled.SmartToy),
 }
 
 /** Routes that are not tabs of their own (design §6.1). */

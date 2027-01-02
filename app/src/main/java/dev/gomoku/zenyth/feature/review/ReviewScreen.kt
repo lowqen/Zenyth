@@ -1,5 +1,6 @@
 package dev.gomoku.zenyth.feature.review
 
+import dev.gomoku.zenyth.core.designsystem.component.aboveBar
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -135,7 +136,7 @@ fun ReviewScreen(
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minSize = 360.dp),
         modifier = modifier.fillMaxSize(),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp),
+        contentPadding = aboveBar(androidx.compose.foundation.layout.PaddingValues(12.dp)),
         verticalArrangement = Arrangement.spacedBy(10.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {

@@ -7,12 +7,28 @@ import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.navArgument
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.Dp
+import dev.gomoku.zenyth.core.designsystem.component.HeroStage
+import dev.gomoku.zenyth.core.designsystem.component.LocalBarInset
+import dev.gomoku.zenyth.core.designsystem.component.LocalHeroStage
+import dev.gomoku.zenyth.core.designsystem.component.LocalUiPrefs
+import dev.gomoku.zenyth.core.designsystem.component.frostSource
+import dev.gomoku.zenyth.core.designsystem.component.rememberFrost
+import dev.gomoku.zenyth.core.designsystem.theme.LocalLook
+import dev.gomoku.zenyth.core.designsystem.theme.LocalMotionPlan
+import dev.gomoku.zenyth.core.designsystem.theme.LocalReducedMotion
+import dev.gomoku.zenyth.core.designsystem.theme.effectBlur
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.background
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -54,7 +70,6 @@ import dev.gomoku.zenyth.core.designsystem.component.LocalShellChrome
 import dev.gomoku.zenyth.core.designsystem.component.LocalSnackbarHostState
 import dev.gomoku.zenyth.core.designsystem.component.RailLayoutMin
 import dev.gomoku.zenyth.core.designsystem.component.ShellChrome
-import dev.gomoku.zenyth.core.designsystem.theme.MOTION_QUICK
 import dev.gomoku.zenyth.core.model.ConnectionState
 import dev.gomoku.zenyth.core.model.EngineTarget
 import dev.gomoku.zenyth.data.prefs.EndpointStore
@@ -143,6 +158,7 @@ class ShellViewModel @Inject constructor(
     fun showEngineLog() = ui.boardLogPane.set(true)
 }
 
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun ZenythRoot() {
     val navController = rememberNavController()
@@ -201,6 +217,14 @@ fun ZenythRoot() {
     // The same five tabs in either mode (L5-5): expert mode guards dangerous
     // writes now, not whole screens — the DB editor is the library's, for all.
     val destinations = Destination.entries
+    val look = LocalLook.current
+    val plan = LocalMotionPlan.current
+    val reduced = LocalReducedMotion.current
+    val motion = remember(look, plan, reduced) {
+        ScreenMotion(tabs = plan.tabs && !reduced, pages = plan.pages && !reduced, cupertino = look.cupertino)
+    }
+    val blur = LocalUiPrefs.current?.effectBlur?.state?.collectAsStateWithLifecycle()?.value == true
+    val frost = rememberFrost()
 
     CompositionLocalProvider(
         LocalSnackbarHostState provides snackbarHostState,
@@ -243,7 +267,15 @@ fun ZenythRoot() {
                         // on scroll was unwanted).
                         // The board and a bot game lay themselves out to the edge; the rest are lists.
                         val list = selected != Destination.Board && selected != Destination.Play
-                        Column(if (list && !rail) Modifier.fadeAbove(MaterialTheme.colorScheme.surface) else Modifier) {
+                        val page = MaterialTheme.colorScheme.surface
+                        Column(
+                            when {
+                                rail || !list -> Modifier
+                                // The list runs on under a frosted bar, and pales toward the screen's edge.
+                                blur -> Modifier.background(Brush.verticalGradient(listOf(page.copy(alpha = 0f), page.copy(alpha = 0.85f))))
+                                else -> Modifier.fadeAbove(page)
+                            },
+                        ) {
                             // A review or a proof at work (2026-10-31): on every tab
                             // but research, where its own card is — the board
                             // included, and beside the rail too, since the bar is
@@ -260,27 +292,36 @@ fun ZenythRoot() {
                                 if (selected != Destination.Board) {
                                     BoardMiniBar(navController, onOpen = onBoard)
                                 }
-                                ZenythBottomBar(selected = selected, onSelect = onSelect, destinations = destinations)
+                                ZenythBottomBar(selected = selected, onSelect = onSelect, destinations = destinations, frost = frost.takeIf { blur && list })
                             }
                         }
                     },
                 ) { padding ->
+                    // Frosted, the lists run to the screen's edge and pad their own ends
+                    // ([aboveBar]); everything else still ends above the bar.
+                    val under = blur && !rail
+                    val foot = if (under) padding.calculateBottomPadding() else 0.dp
+                    val direction = LocalLayoutDirection.current
+                    val outer = if (!under) padding else PaddingValues(
+                        start = padding.calculateStartPadding(direction),
+                        top = padding.calculateTopPadding(),
+                        end = padding.calculateEndPadding(direction),
+                    )
+                    SharedTransitionLayout(Modifier.padding(outer).then(if (under) Modifier.frostSource(frost) else Modifier)) {
+                    val flights = this.takeIf { plan.hero && !reduced }
                     NavHost(
                         navController = navController,
                         startDestination = Destination.Board.route,
-                        modifier = Modifier.padding(padding),
-                        // QuietSwitch's rule for every screen change: a crossfade, 150 ms.
-                        // Navigation's own default is a 700 ms fade.
-                        enterTransition = { fadeIn(tween(MOTION_QUICK)) },
-                        exitTransition = { fadeOut(tween(MOTION_QUICK)) },
-                        popEnterTransition = { fadeIn(tween(MOTION_QUICK)) },
-                        popExitTransition = { fadeOut(tween(MOTION_QUICK)) },
+                        enterTransition = { motion.enter(this, back = false) },
+                        exitTransition = { motion.exit(this, back = false) },
+                        popEnterTransition = { motion.enter(this, back = true) },
+                        popExitTransition = { motion.exit(this, back = true) },
                     ) {
                         composable(Destination.Board.route) {
-                            BoardScreen(engineLog = hiltViewModel<ConnectionViewModel>())
+                            Box(Modifier.padding(bottom = foot)) { BoardScreen(engineLog = hiltViewModel<ConnectionViewModel>()) }
                         }
-                        composable(Destination.Research.route) { ResearchScreen(open = researchLink, onOpened = shell::researchOpened) }
-                        composable(Destination.Joseki.route) { JosekiScreen() }
+                        composable(Destination.Research.route) { UnderBar(foot) { ResearchScreen(open = researchLink, onOpened = shell::researchOpened) } }
+                        composable(Destination.Joseki.route) { UnderBar(foot) { JosekiScreen() } }
                         // The library tab's own graph, so a page under it keeps the
                         // tab lit and its stack survives a trip to another tab.
                         // One LibraryViewModel for the graph: the grid and a page
@@ -288,12 +329,12 @@ fun ZenythRoot() {
                         navigation(route = Destination.Library.route, startDestination = Routes.LIBRARY_HOME) {
                             composable(Routes.LIBRARY_HOME) { entry ->
                                 val vm = libraryViewModel(navController, entry)
-                                LibraryScreen(
+                                UnderBar(foot, flights?.let { HeroStage(it, this) }) { LibraryScreen(
                                     viewModel = vm,
                                     onOpenDetail = { id -> navController.navigate(Routes.libraryDetail(id)) },
                                     onBoard = onBoard,
                                     onEditor = { navController.navigate(Routes.LIBRARY_EDIT) },
-                                )
+                                ) }
                             }
                             composable(
                                 Routes.LIBRARY_DETAIL,
@@ -301,7 +342,7 @@ fun ZenythRoot() {
                             ) { entry ->
                                 val vm = libraryViewModel(navController, entry)
                                 val id = entry.arguments?.getString("id").orEmpty()
-                                LibraryDetailScreen(
+                                UnderBar(foot, flights?.let { HeroStage(it, this) }) { LibraryDetailScreen(
                                     viewModel = vm,
                                     id = id,
                                     // Idempotent: a trash sends «back» and the page also
@@ -312,15 +353,17 @@ fun ZenythRoot() {
                                     },
                                     onBoard = onBoard,
                                     onEditor = { navController.navigate(Routes.LIBRARY_EDIT) },
-                                )
+                                ) }
                             }
                             composable(Routes.LIBRARY_EDIT) {
-                                DatabaseScreen(onLibrary = { navController.popBackStack(Routes.LIBRARY_HOME, inclusive = false) })
+                                Box(Modifier.padding(bottom = foot)) {
+                                    DatabaseScreen(onLibrary = { navController.popBackStack(Routes.LIBRARY_HOME, inclusive = false) })
+                                }
                             }
                         }
-                        composable(Destination.Play.route) { PlayScreen() }
+                        composable(Destination.Play.route) { Box(Modifier.padding(bottom = foot)) { PlayScreen() } }
                         composable(Routes.SETTINGS) {
-                            SettingsScreen(onBack = { navController.popBackStack(Routes.SETTINGS, inclusive = true) })
+                            UnderBar(foot) { SettingsScreen(onBack = { navController.popBackStack(Routes.SETTINGS, inclusive = true) }) }
                         }
                         // The two tabs L5-5 took away, kept as routes so a back stack
                         // saved by the older app (or a link) still lands somewhere.
@@ -334,10 +377,17 @@ fun ZenythRoot() {
                             }
                         }
                     }
+                    }
                 }
             }
         }
     }
+}
+
+/** A screen whose lists run under the frosted bar, and the stage its covers fly on. */
+@Composable
+private fun UnderBar(foot: Dp, stage: HeroStage? = null, content: @Composable () -> Unit) {
+    CompositionLocalProvider(LocalBarInset provides foot, LocalHeroStage provides stage, content = content)
 }
 
 /** The library graph's one view model, kept by the graph's own entry. */

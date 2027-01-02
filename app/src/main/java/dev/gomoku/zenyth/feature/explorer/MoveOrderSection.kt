@@ -1,5 +1,6 @@
 package dev.gomoku.zenyth.feature.explorer
 
+import dev.gomoku.zenyth.core.designsystem.component.aboveBar
 import dev.gomoku.zenyth.core.designsystem.component.ChipRow
 import dev.gomoku.zenyth.core.designsystem.component.ZenythFilterChip
 import dev.gomoku.zenyth.core.designsystem.component.rememberCalmFling
@@ -97,7 +98,7 @@ fun MoveOrderSection(
 
     LazyColumn(
         modifier = modifier.fillMaxHeight().wrapContentWidth().widthIn(max = ReadingWidth),
-        contentPadding = PaddingValues(12.dp),
+        contentPadding = aboveBar(PaddingValues(12.dp)),
         verticalArrangement = Arrangement.spacedBy(10.dp),
         flingBehavior = rememberCalmFling(),
     ) {

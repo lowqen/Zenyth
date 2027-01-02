@@ -1,5 +1,10 @@
 package dev.gomoku.zenyth.feature.library
 
+import androidx.compose.runtime.CompositionLocalProvider
+import dev.gomoku.zenyth.core.designsystem.component.hero
+import dev.gomoku.zenyth.core.designsystem.component.LocalHeroStage
+import dev.gomoku.zenyth.core.designsystem.component.LocalBarInset
+import dev.gomoku.zenyth.core.designsystem.component.aboveBar
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.automirrored.outlined.ViewList
@@ -201,7 +206,8 @@ fun LibraryScreen(
             LibraryHome(ui, actions)
             RuleClashQuestion(viewModel)
         } else {
-            Row(Modifier.fillMaxSize()) {
+            // The cover and its page are side by side here: nothing to fly.
+            CompositionLocalProvider(LocalHeroStage provides null) { Row(Modifier.fillMaxSize()) {
                 LibraryHome(ui, actions, Modifier.weight(1f))
                 val shownId = ui.selectedId ?: ui.now?.id
                 Box(Modifier.weight(1f).fillMaxSize()) {
@@ -211,7 +217,7 @@ fun LibraryScreen(
                         Hint(tr("왼쪽에서 DB 를 고르세요.", "Choose a DB on the left.", "请在左侧选择数据库。"), Modifier.padding(24.dp))
                     }
                 }
-            }
+            } }
         }
         LibraryOpSheets(viewModel, onMade = { id -> if (wide) viewModel.select(id) })
     }
@@ -278,7 +284,7 @@ fun LibraryDetailScreen(
     Box(Modifier.fillMaxSize()) {
         LibraryDetailPane(viewModel, id, busy, pickers, onBack = onBack, missing = onBack)
         // A copy started here («다른 곳으로») shows its progress and [취소] here too.
-        job?.let { JobBar(it, viewModel::cancelJob, Modifier.align(Alignment.BottomEnd).padding(16.dp)) }
+        job?.let { JobBar(it, viewModel::cancelJob, Modifier.align(Alignment.BottomEnd).padding(bottom = LocalBarInset.current).padding(16.dp)) }
     }
     LibraryOpSheets(viewModel)
 }
@@ -439,7 +445,7 @@ fun LibraryHome(
             LazyVerticalGrid(
                 columns = if (ui.list) GridCells.Fixed(1) else GridCells.Adaptive(if (threeAcross()) 104.dp else 148.dp),
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = if (ui.job == null) 24.dp else 96.dp),
+                contentPadding = aboveBar(PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = if (ui.job == null) 24.dp else 96.dp)),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalArrangement = Arrangement.spacedBy(if (ui.list) 8.dp else 14.dp),
             ) {
@@ -485,7 +491,7 @@ fun LibraryHome(
                 if (ui.trash.isNotEmpty()) full("trash") { TrashFold(ui.trash, actions) }
             }
         }
-        ui.job?.let { JobBar(it, actions.onCancelJob, Modifier.align(Alignment.BottomEnd).padding(16.dp)) }
+        ui.job?.let { JobBar(it, actions.onCancelJob, Modifier.align(Alignment.BottomEnd).padding(bottom = LocalBarInset.current).padding(16.dp)) }
     }
 }
 
@@ -767,6 +773,7 @@ private fun CoverCard(card: LibraryCard, selected: Boolean, picked: Boolean?, on
             DbCover(
                 card.cover,
                 Modifier
+                    .hero("cover-${card.id}")
                     .fillMaxWidth()
                     .aspectRatio(1f)
                     .then(if (ring) Modifier.border(3.dp, scheme.primary, RoundedCornerShape(20.dp)) else Modifier),

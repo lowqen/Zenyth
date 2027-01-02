@@ -1,5 +1,18 @@
 package dev.gomoku.zenyth.core.designsystem
 
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Box
+import dev.gomoku.zenyth.feature.settings.motionSections
+import dev.gomoku.zenyth.feature.settings.themeSections
+import dev.gomoku.zenyth.feature.settings.MotionHero
+import dev.gomoku.zenyth.feature.settings.ThemeHero
+import dev.gomoku.zenyth.feature.settings.DesignTabs
+import dev.gomoku.zenyth.feature.settings.DesignHeader
+import dev.gomoku.zenyth.core.designsystem.theme.accentOwn
+import dev.gomoku.zenyth.core.designsystem.theme.motionMode
+import dev.gomoku.zenyth.core.designsystem.theme.MotionMode
+import dev.gomoku.zenyth.core.designsystem.theme.PaletteStyle
+import dev.gomoku.zenyth.core.designsystem.theme.Accent
 import dev.gomoku.zenyth.BuildConfig
 import dev.gomoku.zenyth.core.designsystem.component.WavyProgress
 import dev.gomoku.zenyth.core.designsystem.component.OutlinedButton
@@ -430,9 +443,42 @@ class DesignSystemScreenshotTest(private val variant: Variant) {
         WhatsNewCard(notes.getValue(AppLanguage.KOREAN), onDismiss = {})
     }
 
-    /** 디자인: the round back button, the preview, the theme buttons, check-thumb switches (M3). */
+    /** 디자인 ▸ 테마: the one-line header, the hero, the two tabs, and every group (2027-01-02). */
     @Test
-    fun settingsDesign() = shot("settings_design") { SettingsPageShot(SettingsPage.Design, SettingsUiState()) }
+    fun settingsDesign() = shot("settings_design") { DesignPageShot(0) }
+
+    /** 디자인 ▸ 글자와 움직임, with the four switches of «직접 선택» open. */
+    @Test
+    fun settingsDesignMotion() = shot("settings_design_motion") { DesignPageShot(1) }
+
+    /** The same page in a green accent on soft paper, and as «쿠퍼티노» with its tab bar. */
+    @Test
+    fun settingsDesignLooks() {
+        if (variant.tag != null && variant.tag != "dark") return
+        shot("settings_design_green", accent = Accent(150f, 0.10f, PaletteStyle.VIVID), soft = true) { DesignPageShot(0) }
+        shot("settings_design_cupertino", accent = Accent(240f, 0.10f), cupertino = true) {
+            DesignPageShot(0)
+            ZenythBottomBar(selected = Destination.Play, onSelect = {})
+        }
+    }
+
+    @Composable
+    private fun DesignPageShot(tab: Int) {
+        val context = LocalContext.current
+        val prefs = remember {
+            UiPrefs(context.applicationContext).apply {
+                motionMode.set(if (tab == 1) MotionMode.CHOSEN.key else MotionMode.AUTO.key)
+                accentOwn.set(if (tab == 0) Accent(120f, 0.08f).code() else "")
+            }
+        }
+        CompositionLocalProvider(LocalUiPrefs provides prefs) {
+            DesignHeader({}, {})
+            Box(Modifier.fillMaxWidth().height(198.dp)) { if (tab == 0) ThemeHero() else MotionHero() }
+            DesignTabs(tab, {})
+            val sections = if (tab == 0) themeSections(SettingsUiState(), SettingsActions(), prefs) else motionSections(prefs) {}
+            sections.forEach { it.content() }
+        }
+    }
 
     /** 일반: the language as rows with a check on the chosen one (M3). */
     @Test
@@ -593,13 +639,16 @@ class DesignSystemScreenshotTest(private val variant: Variant) {
         dark: Boolean = variant.dark,
         amoled: Boolean = false,
         chromeHue: Float? = null,
+        accent: Accent? = null,
+        soft: Boolean = false,
+        cupertino: Boolean = false,
         fontScale: Float = variant.fontScale,
         fileTag: String? = variant.tag,
         content: @Composable () -> Unit,
     ) {
         val file = if (fileTag == null) name else "${name}_$fileTag"
         captureRoboImage("src/test/screenshots/$file.png") {
-            ZenythTheme(darkTheme = dark, amoled = amoled, chromeHue = chromeHue) {
+            ZenythTheme(darkTheme = dark, amoled = amoled, chromeHue = chromeHue, accent = accent, soft = soft, cupertino = cupertino) {
                 val density = LocalDensity.current
                 CompositionLocalProvider(
                     LocalDensity provides Density(density.density, fontScale),

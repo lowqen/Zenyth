@@ -66,6 +66,7 @@ import dev.gomoku.zenyth.core.designsystem.component.BoardType
 import dev.gomoku.zenyth.core.designsystem.component.ZenythMark
 import dev.gomoku.zenyth.core.designsystem.component.drawStone
 import dev.gomoku.zenyth.core.designsystem.theme.BoardSkin
+import dev.gomoku.zenyth.core.designsystem.theme.LocalLook
 import dev.gomoku.zenyth.core.designsystem.theme.RowNoteStyle
 import dev.gomoku.zenyth.core.designsystem.theme.ZenythTheme
 import dev.gomoku.zenyth.core.designsystem.theme.colorSchemeFor
@@ -263,24 +264,28 @@ private fun BothThemes(modifier: Modifier) {
     val now = MaterialTheme.colorScheme
     val skin = ZenythTheme.board
     val dark = now.surface.luminance() < 0.5f
-    val other = remember(dark) { colorSchemeFor(!dark, amoled = false, chromeHue = null) }
+    val look = LocalLook.current
+    val other = remember(dark, look) { colorSchemeFor(!dark, amoled = false, look.chromeHue, look.accent, look.soft) }
     val otherSkin = if (dark) BoardSkin.Light else BoardSkin.Dark
-    Canvas(modifier) {
-        val round = CornerRadius(22.dp.toPx())
-        val phone = Path().apply {
-            addRoundRect(RoundRect(Rect(Offset.Zero, size), topLeft = round, topRight = round, bottomRight = CornerRadius.Zero, bottomLeft = CornerRadius.Zero))
+    Canvas(modifier) { drawBothThemes(now, skin, other, otherSkin) }
+}
+
+/** The board's screen as a phone running off the bottom edge, [right] cut in along a slant. */
+internal fun DrawScope.drawBothThemes(left: ColorScheme, leftSkin: BoardSkin, right: ColorScheme, rightSkin: BoardSkin) {
+    val round = CornerRadius(22.dp.toPx())
+    val phone = Path().apply {
+        addRoundRect(RoundRect(Rect(Offset.Zero, size), topLeft = round, topRight = round, bottomRight = CornerRadius.Zero, bottomLeft = CornerRadius.Zero))
+    }
+    clipPath(phone) {
+        drawBoardScreen(left, leftSkin)
+        val slant = Path().apply {
+            moveTo(size.width * 0.66f, 0f)
+            lineTo(size.width, 0f)
+            lineTo(size.width, size.height)
+            lineTo(size.width * 0.40f, size.height)
+            close()
         }
-        clipPath(phone) {
-            drawBoardScreen(now, skin)
-            val slant = Path().apply {
-                moveTo(size.width * 0.66f, 0f)
-                lineTo(size.width, 0f)
-                lineTo(size.width, size.height)
-                lineTo(size.width * 0.40f, size.height)
-                close()
-            }
-            clipPath(slant) { drawBoardScreen(other, otherSkin) }
-        }
+        clipPath(slant) { drawBoardScreen(right, rightSkin) }
     }
 }
 
