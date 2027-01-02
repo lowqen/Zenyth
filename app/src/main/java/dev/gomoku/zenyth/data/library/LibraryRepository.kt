@@ -148,7 +148,6 @@ class LibraryRepository @Inject constructor(
     private val zdb: ZdbStore,
     private val endpoints: EndpointStore,
     private val engine: EngineRepository,
-    private val defaultDb: DefaultDb,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val _state = MutableStateFlow(LibraryState())
@@ -222,7 +221,6 @@ class LibraryRepository @Inject constructor(
     /** Reads every source: recover · reconcile · 30-day trash, then the sizes. Starts counting. */
     suspend fun load(): Unit = loadLock.withLock {
         start()
-        runCatching { defaultDb.install() }
         val list = runCatching { sources.load() }.getOrElse { listOf<LibrarySource>(sources.app) }
         val taken = HashSet<String>()
         val items = ArrayList<LibraryItem>()

@@ -185,21 +185,6 @@ class ZdbStoreTest {
         assertThat(app.readManifest().entries.map { it.id }).containsExactly(small.id, big.id)
     }
 
-    @Test
-    fun `the bundled database goes in once and stays deleted`() = runBlocking<Unit> {
-        val none = DefaultDb(app, { throw java.io.FileNotFoundException() })
-        assertThat(none.install("기본 DB")).isFalse()
-        val bundled = DefaultDb(app, { (magic + dbA).inputStream() })
-        assertThat(bundled.install("기본 DB")).isTrue()
-        val e = app.readManifest().entries.single()
-        assertThat(e.title).isEqualTo("기본 DB")
-        assertThat(app.fileOf(e.file).readBytes()).isEqualTo(magic + dbA)
-        app.writeManifest(LibraryManifest(emptyList()))
-        app.fileOf(e.file).delete()
-        assertThat(bundled.install("기본 DB")).isFalse()
-        assertThat(app.readManifest().entries).isEmpty()
-    }
-
     // ── converting ─────────────────────────────────────────────────────
 
     @Test

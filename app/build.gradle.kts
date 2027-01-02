@@ -37,7 +37,7 @@ android {
         // The NNUE weights are already LZ4 and the classical model is dense
         // binary: deflating them again costs install time and copy time and
         // saves nothing.
-        noCompress += listOf("lz4", "bin", "zdb")
+        noCompress += listOf("lz4", "bin")
     }
 
     // Sideloading needs a signed APK — an unsigned one will not install. The
