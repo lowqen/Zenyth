@@ -35,6 +35,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.gomoku.zenyth.core.designsystem.component.LocalWaveFrames
 import dev.gomoku.zenyth.core.designsystem.theme.expandFadeIn
 import dev.gomoku.zenyth.core.designsystem.theme.shrinkFadeOut
 import dev.gomoku.zenyth.core.i18n.tr
@@ -155,7 +156,11 @@ internal fun DbActivityContent(ui: DbBarUi) {
         ) {
             Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) {
                 when (ui.kind) {
-                    DbBarKind.WORKING -> CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 3.dp)
+                    DbBarKind.WORKING -> if (LocalWaveFrames.current) {
+                        CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 3.dp)
+                    } else {
+                        CircularProgressIndicator(progress = { 0.7f }, modifier = Modifier.size(24.dp), strokeWidth = 3.dp)
+                    }
                     DbBarKind.READY -> Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = scheme.primary)
                     DbBarKind.PROBLEM -> Icon(Icons.Outlined.Info, contentDescription = null, tint = scheme.error)
                 }
