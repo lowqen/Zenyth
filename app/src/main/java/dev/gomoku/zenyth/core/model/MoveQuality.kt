@@ -366,8 +366,10 @@ object MoveGrader {
         val resist = wb <= 0.05 && mb < 0 && ma < 0 && before.recorded && after.recorded
         val shed = if (resist) (-mb - 1) - (-ma) else 0
         val best = coord(before.best, data.size)
-        // Wording taken verbatim from the desktop's Korean table (main.c:407) so
-        // the same review reads the same on both machines.
+        // The wording is the desktop's Korean table (main.c:407), but for the
+        // particle: read aloud, a point ends in its last digit, and 2, 4, 5 and 9
+        // (이 · 사 · 오 · 구) end in a vowel.
+        val closed = best.lastOrNull() !in "2459"
         return when (graded.quality) {
             MoveQuality.BRILLIANT -> tr("찾기 어려운 결정타 — 승부를 결정지었습니다.", "A hard-to-find decisive blow — it settled the game.", "难以发现的决定性一击，决定了胜负。", "見つけにくい決め手 — 勝負を決めました。")
             MoveQuality.GREAT -> tr("국면을 지키는 유일한 수 — 다른 수는 모두 무너집니다.", "The only move that holds — every other move collapses.", "唯一能守住局面的着法，其他着法都会崩溃。", "局面を支える唯一の手 — ほかの手はすべて崩れます。")
@@ -377,23 +379,23 @@ object MoveGrader {
                 before.best != null && before.best == graded.move -> tr("엔진의 최선수입니다.", "The engine's best move.", "这是引擎的最佳着法。", "エンジンの最善手です。")
                 else -> tr("엔진 최선수에 못지않은 수입니다.", "As good as the engine's best move.", "不逊于引擎最佳着法的一手。", "エンジンの最善手に劣らない手です。")
             }
-            MoveQuality.EXCELLENT -> tr("거의 최선 (-${d}%p) — ${best}이(가) 조금 더 정확했습니다.", "Nearly best (-${d}%p) — ${best} was a little more accurate.", "接近最佳(-${d}%p)，${best} 稍微更精确。", "ほぼ最善 (-${d}%p) — ${best} のほうが少し正確でした。")
+            MoveQuality.EXCELLENT -> tr("거의 최선 (-${d}%p) — ${best}${if (closed) "이" else "가"} 조금 더 정확했습니다.", "Nearly best (-${d}%p) — ${best} was a little more accurate.", "接近最佳(-${d}%p)，${best} 稍微更精确。", "ほぼ最善 (-${d}%p) — ${best} のほうが少し正確でした。")
             MoveQuality.GOOD ->
                 if (resist) tr("버틸 만한 방어지만 메이트를 필요 이상 ${shed}수 앞당깁니다.", "A defence that holds, but it brings the mate ${shed} moves closer than needed.", "尚可的防守，但让被杀提前了 ${shed} 手。", "しのげる防御ですが、負けを必要以上に ${shed}手早めます。")
-                else tr("무난하지만 ${d}%p 손해 — ${best}이(가) 더 유리했습니다.", "Reasonable, but ${d}%p lost — ${best} was better.", "尚可，但损失 ${d}%p，${best} 更有利。", "無難ですが ${d}%p の損 — ${best} のほうが有利でした。")
+                else tr("무난하지만 ${d}%p 손해 — ${best}${if (closed) "이" else "가"} 더 유리했습니다.", "Reasonable, but ${d}%p lost — ${best} was better.", "尚可，但损失 ${d}%p，${best} 更有利。", "無難ですが ${d}%p の損 — ${best} のほうが有利でした。")
             MoveQuality.INACCURACY ->
                 if (resist) tr("방어가 느슨합니다 — 메이트가 필요 이상 ${shed}수 빨라집니다.", "A loose defence — the mate comes ${shed} moves sooner than needed.", "防守松懈，被杀提前了 ${shed} 手。", "防御が甘い手です — 負けが必要以上に ${shed}手早まります。")
-                else tr("${d}%p 손실 — ${best}이(가) 더 정확했습니다.", "${d}%p lost — ${best} was more accurate.", "损失 ${d}%p，${best} 更精确。", "${d}%p の損 — ${best} のほうが正確でした。")
+                else tr("${d}%p 손실 — ${best}${if (closed) "이" else "가"} 더 정확했습니다.", "${d}%p lost — ${best} was more accurate.", "损失 ${d}%p，${best} 更精确。", "${d}%p の損 — ${best} のほうが正確でした。")
             MoveQuality.MISTAKE ->
                 if (resist) tr("약한 저항 — 패배까지의 수순을 ${shed}수 단축시킵니다.", "Weak resistance — it cuts the road to defeat by ${shed} moves.", "抵抗薄弱，离失败缩短了 ${shed} 手。", "弱い抵抗 — 負けまでの手順を ${shed}手縮めます。")
-                else tr("${d}%p 손실 — ${best}이(가) 명백히 더 좋았습니다.", "${d}%p lost — ${best} was clearly better.", "损失 ${d}%p，${best} 明显更好。", "${d}%p の損 — ${best} のほうが明らかに良い手でした。")
+                else tr("${d}%p 손실 — ${best}${if (closed) "이" else "가"} 명백히 더 좋았습니다.", "${d}%p lost — ${best} was clearly better.", "损失 ${d}%p，${best} 明显更好。", "${d}%p の損 — ${best} のほうが明らかに良い手でした。")
             MoveQuality.BLUNDER -> when {
                 wb >= 0.65 && wa <= 0.35 ->
                     tr("승세를 날렸습니다 — 이기던 국면(${(wb * 100).roundToInt()}%)이 ", "The win slipped away — a winning position (${(wb * 100).roundToInt()}%) ", "胜势丢失，原本领先的局面(${(wb * 100).roundToInt()}%)", "勝ちを逃しました — 勝っていた局面(${(wb * 100).roundToInt()}%)が ") +
                         tr("지는 국면(${(wa * 100).roundToInt()}%)이 되었습니다.", "became a losing one (${(wa * 100).roundToInt()}%).", "变成了落后的局面(${(wa * 100).roundToInt()}%)。", "負けの局面(${(wa * 100).roundToInt()}%)になりました。")
-                mb >= 0 && ma < 0 -> tr("필패(M${-ma})에 걸려들었습니다 — ${best}을(를) 고려해야 했습니다.", "Walked into a forced loss (M${-ma}) — ${best} deserved a look.", "落入必败(M${-ma})，应考虑 ${best}。", "必敗(M${-ma})にはまりました — ${best} を考えるべきでした。")
+                mb >= 0 && ma < 0 -> tr("필패(M${-ma})에 걸려들었습니다 — ${best}${if (closed) "을" else "를"} 고려해야 했습니다.", "Walked into a forced loss (M${-ma}) — ${best} deserved a look.", "落入必败(M${-ma})，应考虑 ${best}。", "必敗(M${-ma})にはまりました — ${best} を考えるべきでした。")
                 resist -> tr("방어 붕괴 — 메이트가 ${shed}수 가까워졌습니다.", "The defence collapsed — the mate came ${shed} moves closer.", "防守崩溃，被杀提前了 ${shed} 手。", "防御の崩壊 — 負けが ${shed}手近づきました。")
-                else -> tr("${d}%p 손실 — 여기서는 ${best}이(가) 필요했습니다.", "${d}%p lost — ${best} was needed here.", "损失 ${d}%p，这里需要 ${best}。", "${d}%p の損 — ここでは ${best} が必要でした。")
+                else -> tr("${d}%p 손실 — 여기서는 ${best}${if (closed) "이" else "가"} 필요했습니다.", "${d}%p lost — ${best} was needed here.", "损失 ${d}%p，这里需要 ${best}。", "${d}%p の損 — ここでは ${best} が必要でした。")
             }
             MoveQuality.FORCED -> tr("이미 패배가 확정된 국면 — 어떤 방어도 결과를 바꿀 수 없습니다.", "The loss was already certain — no defence could change the result.", "败局已定，任何防守都无法改变结果。", "すでに負けが決まった局面 — どの防御でも結果は変わりません。")
             MoveQuality.NONE -> ""

@@ -50,6 +50,7 @@ import dev.gomoku.zenyth.core.model.GradingPreset
 import dev.gomoku.zenyth.core.model.MoveGrader
 import dev.gomoku.zenyth.core.model.MoveQuality
 import dev.gomoku.zenyth.core.model.ReviewBudget
+import kotlin.math.roundToInt
 
 /*
  * A finished review, in two parts (2027-01-02): one table that compares the two
@@ -282,12 +283,22 @@ internal fun MoveRow(move: GradedMove, size: Int, told: Boolean) {
                 }
             }
             if (told && move.comment.isNotEmpty()) {
-                // The advice is the desktop's text, which writes points in small letters.
-                val text = move.best?.let { move.comment.replace(MoveGrader.coord(it, size), it.label(size)) } ?: move.comment
+                val text = advice(move, size)
                 Text(text, style = MaterialTheme.typography.bodySmall, color = quiet)
             }
         }
     }
+}
+
+/**
+ * The move's comment as the row tells it: without the loss, which stands at the
+ * row's end already, and with its point in the board's capitals.
+ */
+private fun advice(move: GradedMove, size: Int): String {
+    val lost = (move.delta * 100).roundToInt()
+    val text = move.comment.removePrefix(tr("$lost%p 손실 — ", "$lost%p lost — ", "损失 $lost%p，", "$lost%p の損 — "))
+    val best = move.best ?: return text
+    return text.replace(MoveGrader.coord(best, size), best.label(size))
 }
 
 private val Losing = setOf(MoveQuality.INACCURACY, MoveQuality.MISTAKE, MoveQuality.BLUNDER, MoveQuality.MISSED_WIN)
