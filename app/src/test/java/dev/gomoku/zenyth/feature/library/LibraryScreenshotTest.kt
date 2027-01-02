@@ -125,7 +125,7 @@ class LibraryScreenshotTest(private val variant: Variant) {
     fun pickMode() = screen("library_select", 411.dp, 900.dp) { LibraryHome(homeUi.copy(picked = listOf("b", "a")), LibraryHomeActions()) }
 
     private val mergeRows = listOf(
-        MergeRow("b", "화월 연구", CoverKey(1), 0, "렌주 · 4,210 국면", "renju-15"),
+        MergeRow("b", "화월 연구", CoverKey(1), 0, "4,210 국면 · 렌주 15", "renju-15"),
         MergeRow("a", "연습 DB", CoverKey(4), 0, "렌주 · 12,840 국면", "renju-15"),
         MergeRow("e", "자유룰 메모", CoverKey.E0, 2, "자유 · 310 국면", "freestyle-15"),
     )
@@ -210,12 +210,13 @@ class LibraryScreenshotTest(private val variant: Variant) {
             SourceChip("saf1", "폴더: 기보", folder = true, lost = false),
         ),
         sourceId = "app",
-        now = LibraryCard("a", "연습 DB", CoverKey(4), 0, "렌주 · 12,840 국면 · 3.1MB", attached = true),
+        now = LibraryCard("a", "연습 DB", CoverKey(4), 0, "12,840 국면 · 렌주 15", attached = true),
         cards = listOf(
-            LibraryCard("a", "연습 DB", CoverKey(4), 0, "렌주 · 12,840 국면 · 3.1MB", attached = true),
-            LibraryCard("b", "화월 연구", CoverKey(1), 0, "렌주 · 4,210 국면"),
-            LibraryCard("c", "새 DB", CoverKey.E1, 3, "비어 있음"),
+            LibraryCard("a", "연습 DB", CoverKey(4), 0, "12,840 국면 · 렌주 15", attached = true),
+            LibraryCard("b", "화월 연구", CoverKey(1), 0, "4,210 국면 · 렌주 15"),
+            LibraryCard("c", "새 DB", CoverKey.E1, 3, "비어 있음", hasFile = false),
             LibraryCard("d", "포월 정석", CoverKey(16), 0, "세는 중 42%", working = true),
+            LibraryCard("e", "우월 · 직접 20", CoverKey(10), 0, "1.2만 국면 · 렌주 15"),
         ),
         trash = listOf(TrashRow("t", "옛 DB", "2026. 11. 20.")),
     )

@@ -488,6 +488,7 @@ class DesignSystemScreenshotTest(private val variant: Variant) {
     @Test
     fun shellNavigation() = shot("shell_nav") {
         ZenythBottomBar(selected = Destination.Board, onSelect = {})
+        ZenythBottomBar(selected = Destination.Library, onSelect = {})
         Row(Modifier.height(360.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
             // A phone on its side: only the selected tab keeps its label.
             ZenythRail(selected = Destination.Research, onSelect = {}, showLabels = false)

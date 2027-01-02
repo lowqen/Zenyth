@@ -1,5 +1,8 @@
 package dev.gomoku.zenyth.core.designsystem.component
 
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.FilledIconButton
@@ -154,7 +157,8 @@ fun ZenythTopBar(
  *     }
  *
  * A page under another one (a settings page, M3) passes [onBack] and gets the
- * round back button at the start of the bar; [onSearch] puts its twin at the end.
+ * round back button at the start of the bar; [onSearch] puts its twin at the end,
+ * [trailing] another key of the page's own. [note] is a small word after the tall title.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -164,14 +168,31 @@ fun ZenythCollapsingTopBar(
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
     onSearch: (() -> Unit)? = null,
+    note: String? = null,
+    trailing: (@Composable () -> Unit)? = null,
 ) {
+    val tall by remember(scrollBehavior) { derivedStateOf { scrollBehavior.state.collapsedFraction < 0.5f } }
     Column(modifier.fillMaxWidth()) {
         LargeTopAppBar(
-            title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            title = {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(title, Modifier.weight(1f, fill = false).alignByBaseline(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (note != null && tall) {
+                        Text(
+                            note,
+                            Modifier.alignByBaseline(),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            },
             navigationIcon = { if (onBack != null) RoundBackButton(onBack) },
             actions = {
                 ShellActions()
                 if (onSearch != null) RoundSearchButton(onSearch)
+                trailing?.invoke()
                 // Material's bar ends its actions 4dp from the edge, the app's
                 // header 8dp: without this the chip jumps 4dp between tabs.
                 Spacer(Modifier.width(4.dp))
@@ -210,8 +231,9 @@ private fun RoundSearchButton(onClick: () -> Unit) {
     RoundKey(Icons.Filled.Search, tr("검색", "Search", "搜索"), onClick, Modifier.padding(start = 6.dp, end = 4.dp))
 }
 
+/** A header's round key: 44dp, one step off the page. */
 @Composable
-private fun RoundKey(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier) {
+fun RoundKey(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     FilledIconButton(
         onClick = onClick,
         modifier = modifier.size(44.dp),

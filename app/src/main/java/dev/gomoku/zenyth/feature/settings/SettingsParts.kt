@@ -304,14 +304,14 @@ internal fun LinkRow(
  * the page). It looks through the app's own settings and the desktop's.
  */
 @Composable
-internal fun SearchPill(query: String, onQuery: (String) -> Unit, takeFocus: Boolean = false) {
+internal fun SearchPill(query: String, onQuery: (String) -> Unit, takeFocus: Boolean = false, hint: String = tr("설정 검색", "Search settings", "搜索设置")) {
     val focus = remember { FocusRequester() }
     LaunchedEffect(takeFocus) { if (takeFocus) runCatching { focus.requestFocus() } }
     val face = MaterialTheme.colorScheme.surfaceContainerHigh
     TextField(
         value = query,
         onValueChange = onQuery,
-        placeholder = { Text(tr("설정 검색", "Search settings", "搜索设置")) },
+        placeholder = { Text(hint) },
         leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
         trailingIcon = if (query.isNotEmpty()) {
             {

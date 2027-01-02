@@ -241,7 +241,9 @@ fun ZenythRoot() {
                     bottomBar = {
                         // Always there (user request, 2026-10-29: the bar folding away
                         // on scroll was unwanted).
-                        Column {
+                        // The board and a bot game lay themselves out to the edge; the rest are lists.
+                        val list = selected != Destination.Board && selected != Destination.Play
+                        Column(if (list && !rail) Modifier.fadeAbove(MaterialTheme.colorScheme.surface) else Modifier) {
                             // A review or a proof at work (2026-10-31): on every tab
                             // but research, where its own card is — the board
                             // included, and beside the rail too, since the bar is
