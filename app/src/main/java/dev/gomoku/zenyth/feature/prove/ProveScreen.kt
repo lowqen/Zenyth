@@ -70,7 +70,7 @@ fun ProveCard(
         Hint(tr("둘 차례가 이기는지 증명합니다", "Proves whether the side to move wins", "证明轮到的一方能否取胜", "手番側が勝つかどうかを証明します"))
         if (ui.running) {
             RunningState(ui)
-            OutlinedButton(onClick = viewModel::onCancel) { Text(tr("중지", "Stop", "停止", "中止")) }
+            OutlinedButton(onClick = viewModel::onCancel, modifier = Modifier.fillMaxWidth()) { Text(tr("중지", "Stop", "停止", "中止")) }
         } else {
             Button(onClick = viewModel::onStart, enabled = ui.canStart, modifier = Modifier.fillMaxWidth()) {
                 Text(

@@ -67,7 +67,7 @@ class IncomingLinks @Inject constructor() {
 }
 
 /** The research tab's pages, in their order on the screen. */
-enum class ResearchPage { REVIEW, OPENINGS, MOVE_ORDER, RANKINGS }
+enum class ResearchPage { REVIEW, MOVE_ORDER, OPENINGS, RANKINGS }
 
 /**
  * A line for the board from another screen. [title] heads the card that keeps

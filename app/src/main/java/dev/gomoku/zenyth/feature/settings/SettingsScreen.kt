@@ -119,17 +119,23 @@ fun SettingsScreen(
     // rememberSaveable, not remember: a rotation — or the language change,
     // which recreates the activity — is exactly when losing the open page or
     // dialog is most annoying.
-    var showAbout by rememberSaveable { mutableStateOf(false) }
-    var showLicenses by rememberSaveable { mutableStateOf(false) }
     var showWhatsNew by rememberSaveable { mutableStateOf(false) }
     var showRifBuild by rememberSaveable { mutableStateOf(false) }
     var pageName by rememberSaveable { mutableStateOf(SettingsPage.Root.name) }
     val page = SettingsPage.valueOf(pageName)
     val open: (SettingsPage) -> Unit = { pageName = it.name }
+    var licenseId by rememberSaveable { mutableStateOf("") }
+    // The licences open from 정보 and from a search; back goes to 정보 either way.
     var designTab by rememberSaveable { mutableIntStateOf(0) }
     val up = {
         if (page == SettingsPage.Search) viewModel.onQuery("")
-        open(SettingsPage.Root)
+        open(
+            when (page) {
+                SettingsPage.LicenseText -> SettingsPage.Licenses
+                SettingsPage.Licenses -> SettingsPage.About
+                else -> SettingsPage.Root
+            },
+        )
     }
     BackHandler(enabled = page != SettingsPage.Root) { up() }
 
@@ -182,8 +188,11 @@ fun SettingsScreen(
         onClearDebugLog = viewModel::onClearDebugLog,
         onReset = viewModel::onReset,
         onRifBuild = { showRifBuild = true },
-        onAbout = { showAbout = true },
-        onLicenses = { showLicenses = true },
+        onWhatsNew = { showWhatsNew = true },
+        onLicense = {
+            licenseId = it
+            open(SettingsPage.LicenseText)
+        },
         onTour = LocalOpenTour.current,
     )
 
@@ -197,16 +206,20 @@ fun SettingsScreen(
                 fadeIn(tween(MOTION_QUICK)) togetherWith fadeOut(tween(MOTION_QUICK))
             } else {
                 // Down a page from the right, back up from the left.
-                val side = if (targetState == SettingsPage.Root) -1 else 1
+                val side = if (targetState.depth < initialState.depth) -1 else 1
                 (pageIn(side, whole) togetherWith pageOut(side, whole)).apply { targetContentZIndex = if (side > 0) 1f else 0f }
             }
         },
         label = "settingsPage",
     ) { shown -> Arriving(null, Modifier.fillMaxSize()) {
-        if (shown == SettingsPage.Design && prefs != null) {
-            DesignPage(ui, actions, prefs, designTab, { designTab = it }, onBack = up, onSearch = { open(SettingsPage.Search) })
-        } else {
-            SettingsPageFrame(
+        val search = { open(SettingsPage.Search) }
+        when {
+            shown == SettingsPage.Design && prefs != null ->
+                DesignPage(ui, actions, prefs, designTab, { designTab = it }, onBack = up, onSearch = search)
+            shown == SettingsPage.About -> AboutPage(actions, onBack = up, onSearch = search)
+            shown == SettingsPage.Licenses -> LicensesPage(onBack = up, onOpen = actions.onLicense)
+            shown == SettingsPage.LicenseText -> LicenseTextPage(licenseId, onBack = up)
+            else -> SettingsPageFrame(
                 title = shown.title,
                 onBack = if (shown == SettingsPage.Root) onBack else up,
                 onSearch = if (shown == SettingsPage.Root) ({ open(SettingsPage.Search) }) else null,
@@ -215,16 +228,6 @@ fun SettingsScreen(
         }
     } }
 
-    if (showAbout) {
-        AboutDialog(
-            onDismiss = { showAbout = false },
-            onShowLicenses = { showAbout = false; showLicenses = true },
-            onShowWhatsNew = { showAbout = false; showWhatsNew = true },
-        )
-    }
-    if (showLicenses) {
-        LicensesDialog(onDismiss = { showLicenses = false })
-    }
     if (showWhatsNew) {
         val context = LocalContext.current
         val notes = remember { WhatsNew.load(context) }

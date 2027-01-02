@@ -17,6 +17,7 @@
 | **Yixin-Board 로부터의 이식분** (프로토콜·국면 키·오프닝 프레임 키·설정 표 등) | [accreator/Yixin-Board](https://github.com/accreator/Yixin-Board) → [dhbloo/Yixin-Board](https://github.com/dhbloo/Yixin-Board) | **BSD 2-Clause**, © 2009–2017 Kai Sun | 저작권 고지 + 무보증 조항을 **바이너리에 동반되는 문서에 재현** |
 | **Rapfi 엔진** `jniLibs/arm64-v8a/libengine.so` | [dhbloo/rapfi](https://github.com/dhbloo/rapfi) | **GPL-3.0-or-later** | 라이선스 전문 동봉 + **대응 소스 제공** (§3) |
 | **Zstandard 1.6.0** (엔진 안에 정적 링크, ZDB 저장소) | [facebook/zstd](https://github.com/facebook/zstd) | **BSD 3-Clause** | 저작권 고지 동봉(`assets/licenses/BSD-3-Clause-zstd.txt`) |
+| **LZ4 · cpptoml · cxxopts · SIMDe** (엔진 안에 정적 링크) | Rapfi 의 `external/` | **BSD 2-Clause**(LZ4) · **MIT**(나머지) | 고지 동봉(`BSD-2-Clause-LZ4.txt`, `MIT-*.txt`) |
 | **NNUE 가중치** `assets/engine/*.bin.lz4`, `model220723.bin` | [dhbloo/rapfi-networks](https://github.com/dhbloo/rapfi-networks) | **CC0 1.0** (공유 저작물) | 없음 (출처 표기는 예의) |
 | **엔진 설정 템플릿** `assets/engine/config.toml` | Rapfi 배포본의 설정 예시에서 파생 | GPL-3.0 (Rapfi 일부로 취급) | §3 과 함께 |
 | **오프닝 명칭 표** `assets/opening_names.txt` | 이 프로젝트에서 작성 | BSD 2-Clause (이 앱과 동일) | — |
@@ -26,8 +27,8 @@
 | AndroidX · Jetpack Compose · Kotlin · Hilt/Dagger · kotlinx-coroutines · kotlinx-serialization | Google / JetBrains | **Apache-2.0** | 고지 (본 파일) |
 | Okio | Square | **Apache-2.0** | 고지 (본 파일) |
 
-앱 안에서도 볼 수 있다: **설정 ▸ ⓘ ▸ 라이선스 전문**. GPL-3.0 과 BSD 2-Clause
-전문이 `assets/licenses/` 로 APK 에 동봉된다.
+앱 안에서도 볼 수 있다: **설정 ▸ 정보 ▸ 라이선스**. 위 구성요소의 전문이 모두
+`assets/licenses/` 로 APK 에 동봉되고, 화면의 목록(`LicensesPage.kt`)과 파일이 맞는지 시험이 확인한다.
 
 ---
 
@@ -144,6 +145,6 @@ renju.net 에서 직접 받아 자기 기기로 반입한다. 데이터가 없�
 - [ ] 릴리스 노트에 GPL 소스 링크와 이 파일 링크
 - [ ] APK 에 RenjuNet 파생 파일이 없는지 확인:
       `unzip -l app-release.apk | grep -iE "renju_(stats|games)|freq_data"` → **0건**
-- [ ] 앱 안 라이선스 화면이 열리는지 (설정 ▸ ⓘ ▸ 라이선스 전문)
+- [ ] 앱 안 라이선스 화면이 열리는지 (설정 ▸ 정보 ▸ 라이선스)
 - [ ] Play 스토어에 올릴 생각이면 §3 의 주의를 먼저 해결
 - [ ] 키스토어·`keystore.properties` 가 커밋에 없는지

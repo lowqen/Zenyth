@@ -1,7 +1,19 @@
 package dev.gomoku.zenyth.feature.explorer
 
-import dev.gomoku.zenyth.core.designsystem.component.softItems
-import dev.gomoku.zenyth.core.designsystem.component.softItem
+import dev.gomoku.zenyth.feature.research.ResearchLead
+import dev.gomoku.zenyth.feature.research.ResearchTitle
+import dev.gomoku.zenyth.feature.research.ResearchEdges
+import dev.gomoku.zenyth.feature.research.RowGap
+import dev.gomoku.zenyth.feature.research.JoinedRow
+import dev.gomoku.zenyth.feature.research.BoardCard
+import dev.gomoku.zenyth.feature.research.BoardKey
+import dev.gomoku.zenyth.feature.research.block
+import dev.gomoku.zenyth.feature.research.joinedRows
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ChevronLeft
+import androidx.compose.material.icons.filled.FirstPage
+import androidx.compose.material.icons.outlined.AccountTree
+import dev.gomoku.zenyth.core.designsystem.component.DisclosureCard
 import dev.gomoku.zenyth.core.designsystem.component.dialogIn
 import dev.gomoku.zenyth.core.designsystem.component.aboveBar
 import dev.gomoku.zenyth.core.designsystem.component.ChipRow
@@ -9,13 +21,11 @@ import dev.gomoku.zenyth.core.designsystem.component.ZenythFilterChip
 import dev.gomoku.zenyth.core.designsystem.component.rememberCalmFling
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -32,7 +42,6 @@ import dev.gomoku.zenyth.core.designsystem.component.Button
 import dev.gomoku.zenyth.core.designsystem.component.FlatCard as Card
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import dev.gomoku.zenyth.core.designsystem.component.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -99,89 +108,80 @@ fun MoveOrderSection(
         )
     }
 
+    MoveOrderPage(
+        ui,
+        MoveOrderActions(
+            onOptions = viewModel::onOptionsChange,
+            onBack = viewModel::onBack,
+            onRoot = viewModel::onRoot,
+            onApply = { viewModel.onApply() },
+            onDrill = { cell ->
+                viewModel.onSelect(cell)
+                viewModel.onDrill(cell)
+            },
+        ),
+        modifier,
+    )
+}
+
+internal class MoveOrderActions(
+    val onOptions: (MoveOrderOptions) -> Unit = {},
+    val onBack: () -> Unit = {},
+    val onRoot: () -> Unit = {},
+    val onApply: () -> Unit = {},
+    val onDrill: (Int) -> Unit = {},
+)
+
+@Composable
+internal fun MoveOrderPage(ui: MoveOrderUiState, actions: MoveOrderActions, modifier: Modifier = Modifier) {
     LazyColumn(
         modifier = modifier.fillMaxHeight().wrapContentWidth().widthIn(max = ReadingWidth),
-        contentPadding = aboveBar(PaddingValues(12.dp)),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        contentPadding = aboveBar(ResearchEdges),
+        verticalArrangement = Arrangement.spacedBy(RowGap),
         flingBehavior = rememberCalmFling(),
     ) {
-        softItem("i1") {
-            Card(Modifier.fillMaxWidth()) {
-                Column(
-                    Modifier.padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Text(ui.headline, style = MaterialTheme.typography.titleMedium)
-                    if (ui.note.isNotEmpty()) {
-                        Text(ui.note, style = MaterialTheme.typography.bodySmall)
-                    }
-                    ui.openingLabel?.let {
-                        Text(it, style = MaterialTheme.typography.bodySmall)
-                    }
-                    if (ui.computing) LinearProgressIndicator(Modifier.fillMaxWidth())
+        block("lead") {
+            ResearchLead(
+                Icons.Outlined.AccountTree,
+                ui.headline,
+                note = listOfNotNull(ui.openingLabel, ui.note.takeIf { it.isNotEmpty() }).joinToString("\n"),
+            ) {
+                if (ui.computing) LinearProgressIndicator(Modifier.fillMaxWidth())
+                Button(onClick = actions.onApply, enabled = ui.canApply, modifier = Modifier.fillMaxWidth()) {
+                    Text(tr("이 수순을 보드에 놓기", "Put this order on the board", "把此手顺放到棋盘上", "この手順を盤に並べる"))
                 }
             }
         }
 
-        softItem("i2") {
-            dev.gomoku.zenyth.core.designsystem.component.DisclosureCard(
+        block("board") {
+            BoardCard(
+                board = { MiniBoard(ui = ui, onTapCell = { cell -> if (ui.rows.any { it.cell == cell }) actions.onDrill(cell) }) },
+            ) {
+                BoardKey(Icons.Filled.FirstPage, tr("처음으로", "To start", "到开头", "最初へ"), ui.canBack, actions.onRoot)
+                BoardKey(Icons.Filled.ChevronLeft, tr("한 수 뒤로", "Back one", "后退一步", "一手戻る"), ui.canBack, actions.onBack)
+                Text(
+                    ui.breadcrumb + (ui.orientation?.let { "  [$it]" } ?: ""),
+                    modifier = Modifier.weight(1f).padding(start = 6.dp, end = 8.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    fontFamily = FontFamily.Monospace,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+
+        block("rules") {
+            DisclosureCard(
                 id = "sequence-options",
                 title = tr("규칙", "Rules", "规则", "ルール"),
-            ) { OptionChips(ui, viewModel::onOptionsChange) }
-        }
-
-        softItem("i3") {
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(12.dp)) {
-                    Text(
-                        ui.breadcrumb,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontFamily = FontFamily.Monospace,
-                    )
-                    ui.orientation?.let {
-                        Text("[$it]", style = MaterialTheme.typography.labelSmall)
-                    }
-                    Row(
-                        Modifier.padding(top = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        OutlinedButton(onClick = viewModel::onBack, enabled = ui.canBack) {
-                            Text(tr("한 수 뒤로", "Back one", "后退一步", "一手戻る"))
-                        }
-                        OutlinedButton(onClick = viewModel::onRoot, enabled = ui.canBack) {
-                            Text(tr("처음으로", "To start", "到开头", "最初へ"))
-                        }
-                        Button(onClick = { viewModel.onApply() }, enabled = ui.canApply) {
-                            Text(tr("보드에 놓기", "Put on the board", "放到棋盘上", "盤に並べる"))
-                        }
-                    }
-                }
-            }
-        }
-
-        softItem("i4") {
-            MiniBoard(
-                ui = ui,
-                onTapCell = { cell ->
-                    if (ui.rows.any { it.cell == cell }) viewModel.onDrill(cell)
-                },
-            )
+            ) { OptionChips(ui, actions.onOptions) }
         }
 
         if (ui.rows.isNotEmpty()) {
-            softItem("i5") {
-                Text(
-                    tr("다음 수 ${ui.rows.size}가지", "${ui.rows.size} continuations", "后续着法 ${ui.rows.size} 种", "次の手 ${ui.rows.size}通り"),
-                    style = MaterialTheme.typography.titleSmall,
-                )
+            block("next") {
+                ResearchTitle(tr("다음 수 ${ui.rows.size}가지", "${ui.rows.size} continuations", "后续着法 ${ui.rows.size} 种", "次の手 ${ui.rows.size}通り"))
             }
-            softItems(ui.rows, key = { it.cell }) { row ->
-                CandidateRow(
-                    row = row,
-                    selected = ui.selected == row.cell,
-                    onSelect = { viewModel.onSelect(row.cell) },
-                    onDrill = { viewModel.onDrill(row.cell) },
-                )
+            joinedRows(ui.rows, key = { it.cell }) { i, row ->
+                CandidateRow(i, ui.rows.size, row, selected = ui.selected == row.cell, onDrill = { actions.onDrill(row.cell) })
             }
         }
     }
@@ -219,22 +219,20 @@ private fun OptionChips(ui: MoveOrderUiState, onChange: (MoveOrderOptions) -> Un
 
 @Composable
 private fun CandidateRow(
+    index: Int,
+    count: Int,
     row: MoveOrderRow,
     selected: Boolean,
-    onSelect: () -> Unit,
     onDrill: () -> Unit,
 ) {
-    Card(Modifier.fillMaxWidth().clickable { onSelect(); onDrill() }) {
-        Row(
-            Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+    JoinedRow(index, count, onClick = onDrill) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             val skin = ZenythTheme.board
             Box(
                 Modifier.width(30.dp).height(30.dp)
                     .background(if (row.isBlack) skin.blackLow else skin.whiteHigh, CircleShape),
             )
-            Column(Modifier.weight(1f).padding(start = 10.dp)) {
+            Column(Modifier.weight(1f).padding(start = 14.dp)) {
                 Text(
                     row.label + if (row.actual) tr("  ← 실제 대국", "  ← this game", "  ← 实战对局", "  ← 実際の対局") else "",
                     style = MaterialTheme.typography.titleSmall,
@@ -248,11 +246,11 @@ private fun CandidateRow(
             }
             Box(
                 Modifier.width(60.dp).height(8.dp)
-                    .background(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.extraSmall),
+                    .background(MaterialTheme.colorScheme.surfaceContainerHighest, CircleShape),
             ) {
                 Box(
                     Modifier.fillMaxWidth(row.sharePercent / 100f).height(8.dp)
-                        .background(MaterialTheme.colorScheme.primary, MaterialTheme.shapes.extraSmall),
+                        .background(MaterialTheme.colorScheme.primary, CircleShape),
                 )
             }
         }

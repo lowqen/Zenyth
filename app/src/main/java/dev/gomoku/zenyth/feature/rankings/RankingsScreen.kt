@@ -1,5 +1,12 @@
 package dev.gomoku.zenyth.feature.rankings
 
+import dev.gomoku.zenyth.feature.research.Block
+import dev.gomoku.zenyth.feature.research.ResearchLead
+import dev.gomoku.zenyth.feature.research.ResearchEdges
+import dev.gomoku.zenyth.core.designsystem.component.ZenythSegmented
+import androidx.compose.material.icons.outlined.Leaderboard
+import dev.gomoku.zenyth.feature.data.GameDataGate
+import dev.gomoku.zenyth.feature.settings.SearchPill
 import dev.gomoku.zenyth.core.designsystem.component.aboveBar
 import dev.gomoku.zenyth.core.designsystem.component.ChipRow
 import dev.gomoku.zenyth.core.designsystem.component.ZenythFilterChip
@@ -13,7 +20,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -44,9 +50,6 @@ import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -70,43 +73,66 @@ import dev.gomoku.zenyth.core.i18n.tr
 import dev.gomoku.zenyth.core.model.Opening26
 import dev.gomoku.zenyth.core.model.RankSide
 import dev.gomoku.zenyth.core.model.ResultSplit
-import dev.gomoku.zenyth.feature.data.GameDataPrompt
-import dev.gomoku.zenyth.feature.data.GameDataPromptSlot
-import dev.gomoku.zenyth.feature.data.gameDataForm
+
+/**
+ * 랭킹 — how the 26 openings and the five-move shapes did in real games. All of
+ * it is counted from RenjuNet's games, so without them the tab is the guide to
+ * adding them ([GameDataGate]).
+ */
+@Composable
+fun RankingsScreen(modifier: Modifier = Modifier) {
+    GameDataGate(
+        note = tr(
+            "26주형과 5수 모양이 실전에서 얼마나 나왔고 얼마나 이겼는지 볼 수 있어요",
+            "See how often the 26 openings and the 5th-move shapes were played, and how they scored",
+            "可以查看 26 种开局与第 5 手形状在实战中的出现次数和胜率",
+            "26珠型と5手目の形が、実戦でどれだけ現れ、どれだけ勝ったかを見られます",
+        ),
+        modifier = modifier,
+    ) { Rankings() }
+}
 
 @Composable
-fun RankingsScreen(
-    modifier: Modifier = Modifier,
-    viewModel: RankingsViewModel = hiltViewModel(),
-) {
+private fun Rankings(viewModel: RankingsViewModel = hiltViewModel()) {
     val ui by viewModel.uiState.collectAsStateWithLifecycle()
-    // Without the dataset both tabs are near-empty, so the way to fill them
-    // leads each tab's list (R2): the full card, or the banner it folds into.
-    // In the list rather than above the tabs, so it scrolls away with it
-    // instead of pinning half the screen.
-    val dataForm = gameDataForm()
-    LaunchedEffect(viewModel) { viewModel.onShown() }
-
-    // Everything above the list scrolls away with it: the header, the 3/5-move
-    // switch and each tab's filters are the grid's first full-width items, not
-    // a column pinned over it — pinned, they kept a third of a phone screen for
-    // controls nobody touches while reading down the list. Scrolling back up
-    // brings them back.
-    val top: LazyGridScope.() -> Unit = {
-        fullWidth("header") { Header(ui, onFilter = viewModel::onOpenFilter) }
-        ui.error?.let { fullWidth("error") { ErrorBanner(it, viewModel::onDismissError) } }
-        fullWidth("tabs") { TabSwitch(ui.tab, viewModel::onSelectTab) }
-    }
-
-    Box(modifier = modifier.fillMaxSize()) {
-        when (ui.tab) {
-            RankTab.THREE_MOVE -> ThreeMoveTab(ui, viewModel, dataForm, top, Modifier.fillMaxSize())
-            RankTab.FIVE_MOVE -> FiveMoveTab(ui, viewModel, dataForm, top, Modifier.fillMaxSize())
-        }
-    }
-
+    RankingsPage(
+        ui,
+        RankingsActions(
+            onFilter = viewModel::onOpenFilter,
+            onDismissError = viewModel::onDismissError,
+            onTab = viewModel::onSelectTab,
+            onDirect = viewModel::onDirectFilter,
+            onThreeSort = viewModel::onThreeSort,
+            onFiveSort = viewModel::onFiveSort,
+            onFiveQuery = viewModel::onFiveQueryChange,
+        ),
+    )
     if (ui.filterSheetOpen) {
         FilterSheet(ui, viewModel)
+    }
+}
+
+internal class RankingsActions(
+    val onFilter: () -> Unit = {},
+    val onDismissError: () -> Unit = {},
+    val onTab: (RankTab) -> Unit = {},
+    val onDirect: (DirectFilter) -> Unit = {},
+    val onThreeSort: (RankSort) -> Unit = {},
+    val onFiveSort: (RankSort) -> Unit = {},
+    val onFiveQuery: (String) -> Unit = {},
+)
+
+@Composable
+internal fun RankingsPage(ui: RankingsUiState, actions: RankingsActions, modifier: Modifier = Modifier) {
+    // The lead card scrolls away with the list: pinned, it kept a third of a
+    // phone screen for controls nobody touches while reading down the list.
+    val top: LazyGridScope.() -> Unit = {
+        fullWidth("lead") { Block { Lead(ui, actions) } }
+        ui.error?.let { fullWidth("error") { ErrorBanner(it, actions.onDismissError) } }
+    }
+    when (ui.tab) {
+        RankTab.THREE_MOVE -> ThreeMoveTab(ui, top, modifier.fillMaxSize())
+        RankTab.FIVE_MOVE -> FiveMoveTab(ui, actions, top, modifier.fillMaxSize())
     }
 }
 
@@ -115,49 +141,54 @@ private fun LazyGridScope.fullWidth(key: String, content: @Composable () -> Unit
     item(key = key, span = { GridItemSpan(maxLineSpan) }) { content() }
 }
 
-/**
- * A segmented control, not a second tab row. This screen already sits inside
- * the research tabs, and tabs nested in tabs read as one broken row rather
- * than two levels; a segmented button says "two views of the same thing",
- * which is what these are.
- */
+/** How many games are counted, the filter, which of the two lists, and its order. */
 @Composable
-private fun TabSwitch(current: RankTab, onSelect: (RankTab) -> Unit) {
-    val tabs = listOf(
-        RankTab.THREE_MOVE to tr("3수 (주형)", "Move 3 (openings)", "第3手 (开局)", "3手目 (珠型)"),
-        RankTab.FIVE_MOVE to tr("5수 모양", "Move 5 shapes", "第5手形状", "5手目の形"),
-    )
-    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-        tabs.forEachIndexed { i, (tab, label) ->
-            SegmentedButton(
-                selected = current == tab,
-                onClick = { onSelect(tab) },
-                shape = SegmentedButtonDefaults.itemShape(i, tabs.size),
-            ) { Text(label, maxLines = 1) }
-        }
-    }
-}
-
-@Composable
-private fun Header(ui: RankingsUiState, onFilter: () -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
+private fun Lead(ui: RankingsUiState, actions: RankingsActions) {
+    val counted = if (ui.tab == RankTab.THREE_MOVE && ui.filterActive) ui.threeTotalGames else ui.freqGameCount
+    ResearchLead(
+        Icons.Outlined.Leaderboard,
+        title = tr("실전 %,d판", "%,d games", "实战 %,d 盘", "実戦 %,d局").format(counted),
+        note = if (ui.filterActive) tr("필터: ", "Filter: ", "筛选：", "フィルター: ") + selectedLabel(ui) else tr("RenjuNet 대국 전체", "All RenjuNet games", "全部 RenjuNet 对局", "RenjuNet の全対局"),
+        trailing = {
+            ZenythFilterChip(
+                selected = ui.filterActive,
+                onClick = actions.onFilter,
+                label = { Text(tr("필터", "Filter", "筛选", "フィルター")) },
+                leadingIcon = { Icon(Icons.Filled.FilterList, contentDescription = null, modifier = Modifier.size(18.dp)) },
+            )
+        },
     ) {
-        Column(Modifier.weight(1f)) {
-            // No title of its own: the tab above already says 랭킹, and a screen
-            // that repeats its own tab label spends a line saying nothing.
-            val sub = if (ui.freqLoaded) {
-                (if (ui.freqOwn) tr("내 기보 %,d판", "My games: %,d", "我的棋谱 %,d 盘", "自分の棋譜 %,d局") else tr("실전 %,d판", "%,d games", "实战 %,d 盘", "実戦 %,d局")).format(ui.freqGameCount)
-            } else {
-                tr("실전 데이터 없음", "No game data", "无实战数据", "実戦データなし")
+        ZenythSegmented(
+            options = listOf(
+                RankTab.THREE_MOVE to tr("3수 (주형)", "Move 3 (openings)", "第3手 (开局)", "3手目 (珠型)"),
+                RankTab.FIVE_MOVE to tr("5수 모양", "Move 5 shapes", "第5手形状", "5手目の形"),
+            ),
+            selection = ui.tab,
+            onSelect = actions.onTab,
+            fill = true,
+        )
+        if (ui.tab == RankTab.THREE_MOVE) {
+            ChipRow {
+                DirectFilter.entries.forEach { df ->
+                    ZenythFilterChip(
+                        selected = ui.directFilter == df,
+                        onClick = { actions.onDirect(df) },
+                        label = {
+                            Text(
+                                when (df) {
+                                    DirectFilter.ALL -> tr("전체", "All", "全部", "すべて")
+                                    DirectFilter.DIRECT -> tr("직접(直)", "Direct", "直接(直)", "直接")
+                                    DirectFilter.INDIRECT -> tr("간접(間)", "Indirect", "间接(间)", "間接")
+                                },
+                            )
+                        },
+                    )
+                }
             }
-            Text(sub, style = MaterialTheme.typography.bodyMedium.tabular(),
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            SortChips(ui.sortOptions(RankTab.THREE_MOVE), ui.threeSort, ui.scoringSide, actions.onThreeSort)
+        } else {
+            SortChips(ui.sortOptions(RankTab.FIVE_MOVE), ui.fiveSort, ui.scoringSide, actions.onFiveSort)
         }
-        val badge = if (ui.filterActive) tr("필터·", "Filter ·", "筛选 ·", "フィルター·") + selectedLabel(ui) else tr("필터", "Filter", "筛选", "フィルター")
-        AssistChip(onClick = onFilter, label = { Text(badge) },
-            leadingIcon = { Icon(Icons.Filled.FilterList, contentDescription = null) })
     }
 }
 
@@ -179,7 +210,7 @@ private fun selectedLabel(ui: RankingsUiState): String = buildString {
 
 @Composable
 private fun ErrorBanner(message: String, onDismiss: () -> Unit) {
-    Surface(color = MaterialTheme.colorScheme.errorContainer, modifier = Modifier.fillMaxWidth()) {
+    Surface(color = MaterialTheme.colorScheme.errorContainer, shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Text(message, color = MaterialTheme.colorScheme.onErrorContainer,
@@ -194,8 +225,6 @@ private fun ErrorBanner(message: String, onDismiss: () -> Unit) {
 @Composable
 private fun ThreeMoveTab(
     ui: RankingsUiState,
-    vm: RankingsViewModel,
-    dataForm: GameDataPrompt.Form,
     top: LazyGridScope.() -> Unit,
     modifier: Modifier,
 ) {
@@ -211,40 +240,11 @@ private fun ThreeMoveTab(
         columns = GridCells.Adaptive(minSize = 158.dp),
         state = gridState,
         modifier = modifier,
-        contentPadding = aboveBar(PaddingValues(12.dp)),
+        contentPadding = aboveBar(ResearchEdges),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         top()
-        fullWidth("filters") {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    DirectFilter.entries.forEach { df ->
-                        ZenythFilterChip(selected = ui.directFilter == df, onClick = { vm.onDirectFilter(df) },
-                            label = { Text(when (df) {
-                                DirectFilter.ALL -> tr("전체", "All", "全部", "すべて"); DirectFilter.DIRECT -> tr("직접(直)", "Direct", "直接(直)", "直接")
-                                DirectFilter.INDIRECT -> tr("간접(間)", "Indirect", "间接(间)", "間接")
-                            }) })
-                    }
-                }
-                // Its own line rather than the tail of the row above. The sort used to be
-                // one chip toggling two states, which fitted beside the 直/間 chips; three
-                // named orderings do not, and a `Row` does not wrap — it would have run
-                // the win-rate chip off the edge of a phone.
-                SortChips(ui.sortOptions(RankTab.THREE_MOVE), ui.threeSort, ui.scoringSide, vm::onThreeSort)
-                if (ui.freqLoaded) {
-                    Text(tr("필터 대국 %,d판", "%,d games match", "符合筛选 %,d 盘", "該当する対局 %,d局").format(ui.threeTotalGames),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-        }
-        if (dataForm != GameDataPrompt.Form.NONE) {
-            fullWidth("game-data") { GameDataPromptSlot() }
-        }
         items(ui.openingCards, key = { it.index }) { card ->
             OpeningCardView(card, ui.freqLoaded, ui.threeTotalGames)
         }
@@ -254,7 +254,7 @@ private fun ThreeMoveTab(
 @Composable
 private fun OpeningCardView(card: OpeningCard, freqLoaded: Boolean, totalGames: Int) {
     Card {
-        Column(Modifier.padding(10.dp)) {
+        Column(Modifier.padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 // 直 / 間 is a category, not a result, so it no longer borrows
                 // the black-won / white-won colours.
@@ -277,12 +277,8 @@ private fun OpeningCardView(card: OpeningCard, freqLoaded: Boolean, totalGames: 
                 Spacer(Modifier.height(4.dp))
                 ResultBar(card.split)
             } else if (!freqLoaded) {
-                // Where the games and the result bar go: said, not just missing (R2).
-                Text(
-                    tr("대국 데이터를 넣으면 표시", "Shown once game data is added", "添加对局数据后显示", "対局データを入れると表示されます"),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                // The same height while the data loads, so the grid does not jump.
+                Text(" ", style = MaterialTheme.typography.labelMedium)
                 Spacer(Modifier.height(4.dp))
                 Box(
                     Modifier
@@ -301,8 +297,7 @@ private fun OpeningCardView(card: OpeningCard, freqLoaded: Boolean, totalGames: 
 @Composable
 private fun FiveMoveTab(
     ui: RankingsUiState,
-    vm: RankingsViewModel,
-    dataForm: GameDataPrompt.Form,
+    actions: RankingsActions,
     top: LazyGridScope.() -> Unit,
     modifier: Modifier,
 ) {
@@ -318,25 +313,15 @@ private fun FiveMoveTab(
         columns = GridCells.Adaptive(minSize = 320.dp),
         modifier = modifier,
         state = fiveState,
-        contentPadding = aboveBar(PaddingValues(12.dp)),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        contentPadding = aboveBar(ResearchEdges),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         top()
-        fullWidth("filters") {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                OutlinedTextField(
-                    value = ui.fiveQuery, onValueChange = vm::onFiveQueryChange,
-                    label = { Text(tr("수순 검색 (예: h8 i9)", "Search a move order (e.g. h8 i9)", "搜索手顺 (例: h8 i9)", "手順を検索 (例: h8 i9)")) }, singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                SortChips(ui.sortOptions(RankTab.FIVE_MOVE), ui.fiveSort, ui.scoringSide, vm::onFiveSort)
-            }
+        fullWidth("search") {
+            SearchPill(ui.fiveQuery, actions.onFiveQuery, hint = tr("수순 찾기 (예: h8 i9)", "Find a move order (e.g. h8 i9)", "搜索手顺 (例: h8 i9)", "手順を探す (例: h8 i9)"))
         }
-        if (dataForm != GameDataPrompt.Form.NONE) {
-            // No data: the way to add it says why the list is empty.
-            fullWidth("game-data") { GameDataPromptSlot() }
-        } else if (ui.fiveRows.isEmpty()) {
+        if (ui.fiveRows.isEmpty()) {
             fullWidth("empty") {
                 EmptyState(
                     icon = Icons.Filled.BarChart,
@@ -360,7 +345,7 @@ private fun FiveMoveTab(
 @Composable
 private fun FiveRowView(row: FiveRow, totalGames: Int) {
     Card {
-        Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             MiniBoard(row.moves, Modifier.size(76.dp))
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
@@ -483,7 +468,7 @@ private fun FilterSheet(ui: RankingsUiState, vm: RankingsViewModel) {
 
             // dataset
             if (ui.freqLoaded) {
-                Text((if (ui.freqOwn) tr("내 기보: %,d판 (%s)", "My games: %,d (%s)", "我的棋谱: %,d 盘 (%s)", "自分の棋譜: %,d局 (%s)") else tr("실전 데이터: %,d판 (%s)", "Game data: %,d games (%s)", "实战数据: %,d 盘 (%s)", "実戦データ: %,d局 (%s)")).format(ui.freqGameCount, ui.freqGenerated ?: "-"),
+                Text(tr("실전 데이터: %,d판 (%s)", "Game data: %,d games (%s)", "实战数据: %,d 盘 (%s)", "実戦データ: %,d局 (%s)").format(ui.freqGameCount, ui.freqGenerated ?: "-"),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
@@ -492,7 +477,7 @@ private fun FilterSheet(ui: RankingsUiState, vm: RankingsViewModel) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (ui.freqLoaded && !ui.freqOwn) {
+                if (ui.freqLoaded) {
                     AssistChip(onClick = vm::onClearFreq, label = { Text(tr("데이터 지우기", "Clear the data", "清除数据", "データを消去")) })
                 }
             }

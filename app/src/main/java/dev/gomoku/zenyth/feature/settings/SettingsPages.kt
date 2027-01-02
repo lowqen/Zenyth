@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.automirrored.outlined.Article
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.Computer
@@ -53,7 +54,16 @@ import dev.gomoku.zenyth.domain.library.StartMode
  * one more page, offered in expert mode only.
  */
 internal enum class SettingsPage {
-    Root, Search, Design, General, Engine, Data, Desktop;
+    Root, Search, Design, General, Engine, Data, Desktop, About, Licenses, LicenseText;
+
+    /** How far below the first page: which side a page comes in from. */
+    val depth: Int
+        get() = when (this) {
+            Root -> 0
+            Licenses -> 2
+            LicenseText -> 3
+            else -> 1
+        }
 
     val title: String
         get() = when (this) {
@@ -64,6 +74,8 @@ internal enum class SettingsPage {
             Engine -> tr("엔진", "Engine", "引擎", "エンジン")
             Data -> tr("데이터", "Data", "数据", "データ")
             Desktop -> tr("PC 설정", "PC settings", "PC 设置", "PC の設定")
+            About -> tr("정보", "About", "关于", "情報")
+            Licenses, LicenseText -> tr("라이선스", "Licences", "许可证", "ライセンス")
         }
 
     val icon: ImageVector
@@ -75,6 +87,8 @@ internal enum class SettingsPage {
             Engine -> Icons.Outlined.Memory
             Data -> Icons.Outlined.Storage
             Desktop -> Icons.Outlined.Computer
+            About -> Icons.Outlined.Info
+            Licenses, LicenseText -> Icons.AutoMirrored.Outlined.Article
         }
 }
 /**
@@ -106,8 +120,8 @@ internal class SettingsActions(
     val onClearDebugLog: () -> Unit = {},
     val onReset: () -> Unit = {},
     val onRifBuild: () -> Unit = {},
-    val onAbout: () -> Unit = {},
-    val onLicenses: () -> Unit = {},
+    val onWhatsNew: () -> Unit = {},
+    val onLicense: (String) -> Unit = {},
     /** The tour of the four tabs; null where nothing can show it (a screenshot). */
     val onTour: (() -> Unit)? = null,
 )
@@ -138,6 +152,9 @@ internal fun settingsSections(
         SettingsPage.Engine -> engineSections(ui, actions, pro, prefs)
         SettingsPage.Data -> dataSections(actions, prefs)
         SettingsPage.Desktop -> desktopSections(ui, actions)
+        SettingsPage.About -> aboutSections(actions).forEach { section(it.key, it.content) }
+        // Drawn by [LicensesPage] and [LicenseTextPage].
+        SettingsPage.Licenses, SettingsPage.LicenseText -> Unit
     }
 }.sections
 // ---- 검색 ------------------------------------------------------------------------------
@@ -201,7 +218,7 @@ private fun SectionsBuilder.rootSections(ui: SettingsUiState, actions: SettingsA
         ) { EngineArt() }
     }
     section("about-tour") {
-        val about = HalfTile(tr("정보", "About", "关于", "情報"), "Zenyth ${BuildConfig.VERSION_NAME}", actions.onAbout) { MarkArt() }
+        val about = HalfTile(SettingsPage.About.title, "Zenyth ${BuildConfig.VERSION_NAME}", { actions.onOpen(SettingsPage.About) }) { MarkArt() }
         TilePair(
             about,
             HalfTile(
@@ -224,13 +241,6 @@ private fun SectionsBuilder.rootSections(ui: SettingsUiState, actions: SettingsA
                 row(onClick = { actions.onOpen(SettingsPage.Desktop) }) {
                     LinkRow(SettingsPage.Desktop.icon, SettingsPage.Desktop.title, tr("데스크톱 설정 · 설정 파일 · 기본값", "Desktop settings, files, defaults", "桌面版设置 · 设置文件 · 默认值", "デスクトップの設定・設定ファイル・初期値"))
                 }
-            }
-        }
-    }
-    section("licences") {
-        ConnectedGroup {
-            row(onClick = actions.onLicenses) {
-                LinkRow(Icons.AutoMirrored.Outlined.Article, tr("오픈소스 라이선스", "Open-source licences", "开源许可证", "オープンソースライセンス"), null)
             }
         }
     }
@@ -262,6 +272,8 @@ private fun appEntries(pro: Boolean): List<AppEntry> = buildList {
     design(1, tr("애니메이션", "Animations", "动画", "アニメーション"), "움직임 motion animation 속도 speed 히어로 hero")
     design(1, tr("성능 모드", "Performance mode", "性能模式", "パフォーマンスモード"), "주사율 120 refresh rate hz performance")
     design(1, tr("블러 효과", "Blur", "模糊效果", "ぼかし効果"), "블러 흐림 반투명 blur glass")
+    add(AppEntry(SettingsPage.About, tr("버전과 바뀐 점", "Version and what's new", "版本与更新内容", "バージョンと変更点"), "정보 about version 버전 github 문제 신고 issue"))
+    add(AppEntry(SettingsPage.Licenses, tr("오픈소스 라이선스", "Open-source licences", "开源许可证", "オープンソースライセンス"), "라이선스 license gpl bsd apache"))
     add(AppEntry(SettingsPage.General, tr("언어", "Language", "语言", "言語"), "언어 language 한국어 English 中文"))
     add(AppEntry(SettingsPage.General, tr("진동", "Vibration", "振动", "振動"), "진동 haptic vibration"))
     add(AppEntry(SettingsPage.General, tr("착수 소리", "Stone sound", "落子声", "着手音"), "소리 효과음 sound 돌"))

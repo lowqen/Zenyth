@@ -1,8 +1,7 @@
 package dev.gomoku.zenyth.feature.data
 
 import android.app.Application
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -22,9 +21,9 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * The game-data prompt of the research tabs (docs/engineering-notes.md §5, R2):
- * the card waiting, building and done, and the banner it folds into — light
- * and dark, at 1.0 and 1.3, like the other screenshot tests.
+ * What the openings and the rankings show with no RenjuNet data: the guide
+ * waiting, building and after a failure — light and dark, at 1.0 and 1.3, like
+ * the other screenshot tests.
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -48,27 +47,23 @@ class GameDataScreenshotTest(private val variant: Variant) {
     }
 
     @Test
-    fun cardWaiting() = shot("data_card") { card(PackBuildState.Idle) }
+    fun guideWaiting() = shot("data_guide") { guide(PackBuildState.Idle) }
 
     @Test
-    fun cardBuilding() = shot("data_card_building") {
-        card(PackBuildState.Running(PackBuildState.Phase.Aggregating, 62, 100))
+    fun guideBuilding() = shot("data_guide_building") {
+        guide(PackBuildState.Running(PackBuildState.Phase.Aggregating, 62, 100))
     }
 
     @Test
-    fun cardDone() = shot("data_card_done") { card(PackBuildState.Done(games = 151_204, positions = 2_400_000, skipped = 0)) }
-
-    @Test
-    fun banner() = shot("data_banner") { GameDataBanner(onExpand = {}) }
+    fun guideFailed() = shot("data_guide_failed") { guide(PackBuildState.Failed("XML")) }
 
     @Composable
-    private fun card(build: PackBuildState) = GameDataCard(
+    private fun guide(build: PackBuildState) = GameDataGuide(
+        note = "지금 판의 다음 수마다 실전 빈도와 승률, 실제 기보를 볼 수 있어요",
         build = build,
         onPick = {},
         onOpenSite = {},
-        onLater = {},
         onCancel = {},
-        onAcknowledge = {},
     )
 
     private fun shot(name: String, content: @Composable () -> Unit) {
@@ -80,7 +75,7 @@ class GameDataScreenshotTest(private val variant: Variant) {
                     LocalWaveFrames provides false,
                 ) {
                     Surface(color = MaterialTheme.colorScheme.surface) {
-                        androidx.compose.foundation.layout.Box(Modifier.width(411.dp).padding(12.dp)) { content() }
+                        androidx.compose.foundation.layout.Box(Modifier.size(411.dp, 720.dp)) { content() }
                     }
                 }
             }

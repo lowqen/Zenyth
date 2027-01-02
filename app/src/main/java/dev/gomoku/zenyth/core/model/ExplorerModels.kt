@@ -112,8 +112,6 @@ data class PackInfo(
     val date: Int,
     val positions: Int,
     val gameRecords: Int,
-    /** Counted from the user's own games, not a RenjuNet file. */
-    val own: Boolean = false,
 ) {
     val dateText: String
         get() = if (date < 10000101) "?" else

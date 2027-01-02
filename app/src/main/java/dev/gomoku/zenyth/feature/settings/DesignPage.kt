@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -73,12 +74,40 @@ internal fun DesignPage(
     onBack: () -> Unit,
     onSearch: () -> Unit,
 ) {
+    HeroPage(
+        title = SettingsPage.Design.title,
+        key = tab,
+        onBack = onBack,
+        onSearch = onSearch,
+        hero = { QuietSwitch(tab, Modifier.fillMaxSize()) { if (it == 0) ThemeHero() else MotionHero() } },
+    ) {
+        DesignTabs(tab, onTab, Modifier.padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 4.dp))
+        QuietSwitch(tab, Modifier.weight(1f).fillMaxWidth()) { shown ->
+            FadingSections(if (shown == 0) themeSections(ui, actions, prefs) else motionSections(prefs, rememberFontPick(prefs)))
+        }
+    }
+}
+
+/**
+ * A page led by a picture: the one-line header, the [hero] that folds to a
+ * strip as the list under it goes up, then [body]. 디자인 and 정보 are this.
+ * A new [key] opens the hero again.
+ */
+@Composable
+internal fun HeroPage(
+    title: String,
+    key: Any,
+    onBack: () -> Unit,
+    onSearch: () -> Unit,
+    hero: @Composable () -> Unit,
+    body: @Composable ColumnScope.() -> Unit,
+) {
     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         // On its side a phone has no room for the tall picture.
         val tall = if (maxHeight < 520.dp) HeroFolded else HeroTall
         val range = with(LocalDensity.current) { (tall - HeroFolded).toPx() }
-        var folded by remember(tab, range) { mutableFloatStateOf(0f) }
-        val fold = remember(tab, range) {
+        var folded by remember(key, range) { mutableFloatStateOf(0f) }
+        val fold = remember(key, range) {
             object : NestedScrollConnection {
                 override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
                     if (available.y >= 0f) return Offset.Zero
@@ -96,7 +125,7 @@ internal fun DesignPage(
             }
         }
         Column(Modifier.widthIn(max = 640.dp).fillMaxSize().nestedScroll(fold)) {
-            DesignHeader(onBack, onSearch)
+            DesignHeader(onBack, onSearch, title)
             Box(
                 Modifier
                     .padding(horizontal = 14.dp)
@@ -107,30 +136,31 @@ internal fun DesignPage(
                         val placed = measurable.measure(constraints.copy(minHeight = height, maxHeight = height))
                         layout(placed.width, height) { placed.place(0, 0) }
                     },
-            ) { QuietSwitch(tab, Modifier.fillMaxSize()) { if (it == 0) ThemeHero() else MotionHero() } }
-            DesignTabs(tab, onTab, Modifier.padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 4.dp))
-            QuietSwitch(tab, Modifier.weight(1f).fillMaxWidth()) { shown ->
-                val list = rememberLazyListState()
-                val page = MaterialTheme.colorScheme.background
-                val sections = if (shown == 0) themeSections(ui, actions, prefs) else motionSections(prefs, rememberFontPick(prefs))
-                LazyColumn(
-                    state = list,
-                    modifier = Modifier.fillMaxSize().drawWithContent {
-                        drawContent()
-                        // The rows pale as they slide in under the tabs.
-                        if (list.canScrollBackward) {
-                            val depth = 22.dp.toPx()
-                            drawRect(Brush.verticalGradient(listOf(page, page.copy(alpha = 0f)), endY = depth), size = size.copy(height = depth))
-                        }
-                    },
-                    contentPadding = aboveBar(PaddingValues(ZenythTheme.tokens.screenPadding)),
-                    verticalArrangement = Arrangement.spacedBy(ZenythTheme.tokens.listGap),
-                    flingBehavior = rememberCalmFling(),
-                ) {
-                    sections.forEach { section -> item(key = section.key) { section.content() } }
-                }
-            }
+            ) { hero() }
+            body()
         }
+    }
+}
+
+/** A page's blocks in a list that pales as it slides in under what is above it. */
+@Composable
+internal fun FadingSections(sections: List<SettingsSection>, modifier: Modifier = Modifier) {
+    val list = rememberLazyListState()
+    val page = MaterialTheme.colorScheme.background
+    LazyColumn(
+        state = list,
+        modifier = modifier.fillMaxSize().drawWithContent {
+            drawContent()
+            if (list.canScrollBackward) {
+                val depth = 22.dp.toPx()
+                drawRect(Brush.verticalGradient(listOf(page, page.copy(alpha = 0f)), endY = depth), size = size.copy(height = depth))
+            }
+        },
+        contentPadding = aboveBar(PaddingValues(ZenythTheme.tokens.screenPadding)),
+        verticalArrangement = Arrangement.spacedBy(ZenythTheme.tokens.listGap),
+        flingBehavior = rememberCalmFling(),
+    ) {
+        sections.forEach { section -> item(key = section.key) { section.content() } }
     }
 }
 
@@ -138,7 +168,7 @@ private val HeroTall = 198.dp
 private val HeroFolded = 112.dp
 
 @Composable
-internal fun DesignHeader(onBack: () -> Unit, onSearch: () -> Unit) {
+internal fun DesignHeader(onBack: () -> Unit, onSearch: () -> Unit, title: String = SettingsPage.Design.title) {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -146,7 +176,7 @@ internal fun DesignHeader(onBack: () -> Unit, onSearch: () -> Unit) {
     ) {
         RoundBackButton(onBack)
         Text(
-            SettingsPage.Design.title,
+            title,
             modifier = Modifier.weight(1f).semantics { heading() },
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold,

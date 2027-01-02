@@ -1,5 +1,12 @@
 package dev.gomoku.zenyth.feature.review
 
+import dev.gomoku.zenyth.feature.research.Block
+import dev.gomoku.zenyth.feature.research.ResearchLead
+import dev.gomoku.zenyth.feature.research.ResearchEdges
+import dev.gomoku.zenyth.feature.research.RowGap
+import dev.gomoku.zenyth.feature.research.JoinedRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.material.icons.outlined.RateReview
 import dev.gomoku.zenyth.core.designsystem.component.softItems
 import dev.gomoku.zenyth.core.designsystem.component.softItem
 import dev.gomoku.zenyth.core.designsystem.component.dialogIn
@@ -35,7 +42,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.TextButton
 import dev.gomoku.zenyth.core.designsystem.component.Button
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import dev.gomoku.zenyth.core.designsystem.component.OutlinedButton
 import androidx.compose.material3.Surface
@@ -133,94 +139,113 @@ fun ReviewScreen(
         )
     }
 
+    ReviewPage(
+        ui = ui,
+        actions = ReviewActions(
+            onBudget = viewModel::onBudgetChange,
+            onStart = viewModel::onStartReview,
+            onStartOver = viewModel::onStartOver,
+            onCancel = viewModel::onCancel,
+            onSkipOpening = viewModel::onToggleSkipOpening,
+            onBadges = viewModel::onToggleBadges,
+            onPreset = viewModel::onPreset,
+            onExport = { format ->
+                exportFormat = format
+                ui.report?.let { exportReport.launch("${it.title}.${format.extension}") }
+            },
+            onExportAll = viewModel::onExportAll,
+            onJump = viewModel::onJumpTo,
+            onSelectReport = viewModel::onSelectReport,
+            onDeleteReport = { confirmDelete = it },
+            onAddFiles = { addToQueue.launch(arrayOf("*/*")) },
+            onAddCurrent = viewModel::onEnqueueCurrent,
+            onStartQueue = viewModel::onStartQueue,
+            onClearQueue = viewModel::onClearQueue,
+            onRemoveQueued = viewModel::onRemoveQueued,
+        ),
+        modifier = modifier,
+        prove = { ProveCard(onNotice = { viewModel.onExternalNotice(it) }) },
+    )
+}
+
+internal class ReviewActions(
+    val onBudget: (ReviewBudget) -> Unit = {},
+    val onStart: () -> Unit = {},
+    val onStartOver: () -> Unit = {},
+    val onCancel: () -> Unit = {},
+    val onSkipOpening: () -> Unit = {},
+    val onBadges: () -> Unit = {},
+    val onPreset: (GradingPreset) -> Unit = {},
+    val onExport: (ExportFormat) -> Unit = {},
+    val onExportAll: () -> Unit = {},
+    val onJump: (Int) -> Unit = {},
+    val onSelectReport: (String) -> Unit = {},
+    val onDeleteReport: (GameReport) -> Unit = {},
+    val onAddFiles: () -> Unit = {},
+    val onAddCurrent: () -> Unit = {},
+    val onStartQueue: () -> Unit = {},
+    val onClearQueue: () -> Unit = {},
+    val onRemoveQueued: (String) -> Unit = {},
+)
+
+@Composable
+internal fun ReviewPage(
+    ui: ReviewUiState,
+    actions: ReviewActions,
+    modifier: Modifier = Modifier,
+    /** The proof drives the same engine as the review, so it has its card here. */
+    prove: @Composable () -> Unit,
+) {
     // Two columns on anything wider than a phone. This screen is a stack of
     // self-contained cards, so on a tablet a single column left two thirds of
     // the screen empty and pushed the report below the fold. The move table is
     // the one thing that must not be split — it is a table — so it spans.
     LazyVerticalGrid(
-        columns = GridCells.Adaptive(minSize = 360.dp),
+        columns = GridCells.Adaptive(minSize = 336.dp),
         modifier = modifier.fillMaxSize(),
-        contentPadding = aboveBar(androidx.compose.foundation.layout.PaddingValues(12.dp)),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        contentPadding = aboveBar(ResearchEdges),
+        verticalArrangement = Arrangement.spacedBy(RowGap),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        softItem("i1") {
-            RunCard(
-                ui = ui,
-                onBudget = viewModel::onBudgetChange,
-                onStart = viewModel::onStartReview,
-                onStartOver = viewModel::onStartOver,
-                onCancel = viewModel::onCancel,
-                onSkipOpening = viewModel::onToggleSkipOpening,
-                onBadges = viewModel::onToggleBadges,
-            )
-        }
+        softItem("run") { Block { RunCard(ui, actions) } }
+        softItem("prove") { Block(prove) }
         ui.report?.let { report ->
-            softItem("i7", span = { GridItemSpan(maxLineSpan) }) {
-                ReportHeader(
-                    report = report,
-                    preset = ui.preset,
-                    onPreset = viewModel::onPreset,
-                    onExport = { format ->
-                        exportFormat = format
-                        exportReport.launch("${report.title}.${format.extension}")
-                    },
-                    onExportAll = viewModel::onExportAll,
-                )
+            softItem("report", span = { GridItemSpan(maxLineSpan) }) { Block { ReportHeader(report, ui.preset, actions) } }
+            softItem("moves", span = { GridItemSpan(maxLineSpan) }) {
+                Block { JoinedRow(0, report.moves.size + 1, padding = TableRowPadding) { MoveTableHeader() } }
             }
-            softItem("i8", span = { GridItemSpan(maxLineSpan) }) { MoveTableHeader() }
-            softItems(
-                report.moves,
-                key = { it.index },
-                span = { GridItemSpan(maxLineSpan) },
-            ) { move ->
-                MoveRow(move, report.size) { viewModel.onJumpTo(move.index) }
+            val rows = report.moves.withIndex().toList()
+            softItems(rows, key = { "m${it.value.index}" }, span = { GridItemSpan(maxLineSpan) }) { (i, move) ->
+                JoinedRow(i + 1, rows.size + 1, onClick = { actions.onJump(move.index) }, padding = TableRowPadding) { MoveRow(move, report.size) }
             }
         }
         ui.report?.engineLog?.takeIf { it.isNotEmpty() }?.let { lines ->
-            softItem("i2") { EngineLogCard(lines) }
+            softItem("engine-log") { Block { EngineLogCard(lines) } }
         }
         if (ui.reports.isNotEmpty()) {
-            softItem("i3") {
-                SavedReviewsCard(ui.reports, ui.report?.id, onSelect = viewModel::onSelectReport, onDelete = { confirmDelete = it })
+            softItem("saved") {
+                Block { SavedReviewsCard(ui.reports, ui.report?.id, onSelect = actions.onSelectReport, onDelete = actions.onDeleteReport) }
             }
         }
-        softItem("i4") {
-            QueueCard(
-                ui = ui,
-                onAdd = { addToQueue.launch(arrayOf("*/*")) },
-                onAddCurrent = viewModel::onEnqueueCurrent,
-                onStart = viewModel::onStartQueue,
-                onClear = viewModel::onClearQueue,
-                onRemove = viewModel::onRemoveQueued,
-            )
-        }
-        softItem("i5") {
-            // The proof drives the same engine as the review, so it lives here,
-            // folded at the bottom (Zenyth Web).
-            ProveCard(onNotice = { viewModel.onExternalNotice(it) })
-        }
+        softItem("queue") { Block { QueueCard(ui, actions) } }
         if (ui.log.isNotEmpty()) {
-            softItem("i6") { LogCard(ui.log) }
+            softItem("log") { Block { LogCard(ui.log) } }
         }
     }
 }
+
+private val TableRowPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
 
 // ---- run ------------------------------------------------------------------
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun RunCard(
-    ui: ReviewUiState,
-    onBudget: (ReviewBudget) -> Unit,
-    onStart: () -> Unit,
-    onStartOver: () -> Unit,
-    onCancel: () -> Unit,
-    onSkipOpening: () -> Unit,
-    onBadges: () -> Unit,
-) {
-    Card(tr("게임 리뷰", "Game review", "对局复盘", "棋譜レビュー")) {
-        Hint(tr("수마다 등급과 정확도를 매깁니다", "Grades every move and each side's accuracy", "为每一手评级，并给出双方的准确度", "一手ごとの評価と、両者の正確度を出します"))
+private fun RunCard(ui: ReviewUiState, actions: ReviewActions) {
+    ResearchLead(
+        Icons.Outlined.RateReview,
+        tr("게임 리뷰", "Game review", "对局复盘", "棋譜レビュー"),
+        note = tr("수마다 등급과 정확도를 매깁니다", "Grades every move and each side's accuracy", "为每一手评级，并给出双方的准确度", "一手ごとの評価と、両者の正確度を出します"),
+    ) {
         val budget = ui.budget
         if (ui.running) {
             val progress = ui.progress
@@ -241,10 +266,10 @@ private fun RunCard(
                 },
                 style = MaterialTheme.typography.labelMedium,
             )
-            OutlinedButton(onClick = onCancel) { Text(tr("중지", "Stop", "停止", "中止")) }
+            OutlinedButton(onClick = actions.onCancel, modifier = Modifier.fillMaxWidth()) { Text(tr("중지", "Stop", "停止", "中止")) }
         } else {
             val resume = ui.resume
-            Button(onClick = onStart, enabled = ui.canReview, modifier = Modifier.fillMaxWidth()) {
+            Button(onClick = actions.onStart, enabled = ui.canReview, modifier = Modifier.fillMaxWidth()) {
                 Text(
                     if (resume != null) {
                         tr("이어서 리뷰 (${resume.index}/${resume.moves.size + 1})", "Go on with the review (${resume.index}/${resume.moves.size + 1})", "继续复盘 (${resume.index}/${resume.moves.size + 1})", "レビューを続ける (${resume.index}/${resume.moves.size + 1})")
@@ -254,7 +279,7 @@ private fun RunCard(
                 )
             }
             if (resume != null) {
-                TextButton(onClick = onStartOver, enabled = ui.canReview) { Text(tr("처음부터 다시", "Start over", "从头开始", "最初からやり直す")) }
+                TextButton(onClick = actions.onStartOver, enabled = ui.canReview) { Text(tr("처음부터 다시", "Start over", "从头开始", "最初からやり直す")) }
             }
             if (!ui.connected) Hint(tr("엔진이 켜져야 합니다", "The engine has to be on", "需要开启引擎", "エンジンの起動が必要です"), color = MaterialTheme.colorScheme.error)
         }
@@ -265,33 +290,33 @@ private fun RunCard(
                 ZenythFilterChip(
                     selected = !budget.byDepth,
                     leadingIcon = { Icon(Icons.Outlined.Timer, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) },
-                    onClick = { onBudget(budget.copy(byDepth = false)) },
+                    onClick = { actions.onBudget(budget.copy(byDepth = false)) },
                     label = { Text(tr("시간", "Time", "时间", "時間")) },
                     enabled = !ui.running,
                 )
                 ZenythFilterChip(
                     selected = budget.byDepth,
                     leadingIcon = { Icon(Icons.Outlined.Layers, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) },
-                    onClick = { onBudget(budget.copy(byDepth = true)) },
+                    onClick = { actions.onBudget(budget.copy(byDepth = true)) },
                     label = { Text(tr("깊이", "Depth", "深度", "深さ")) },
                     enabled = !ui.running,
                 )
             }
             if (budget.byDepth) {
-                Stepper(tr("깊이", "Depth", "深度", "深さ"), budget.depth, 4, 64, !ui.running) { onBudget(budget.copy(depth = it)) }
+                Stepper(tr("깊이", "Depth", "深度", "深さ"), budget.depth, 4, 64, !ui.running) { actions.onBudget(budget.copy(depth = it)) }
             } else {
-                Stepper(tr("초/수", "s per move", "秒/手", "秒/手"), budget.seconds, 1, 120, !ui.running) { onBudget(budget.copy(seconds = it)) }
+                Stepper(tr("초/수", "s per move", "秒/手", "秒/手"), budget.seconds, 1, 120, !ui.running) { actions.onBudget(budget.copy(seconds = it)) }
             }
             ChipRow {
                 ZenythFilterChip(
                     selected = ui.skipOpening,
-                    onClick = onSkipOpening,
+                    onClick = actions.onSkipOpening,
                     label = { Text(tr("오프닝 1-5수 제외", "Skip moves 1-5", "跳过第1-5手", "開局の1-5手目を除く")) },
                     enabled = !ui.running,
                 )
                 ZenythFilterChip(
                     selected = ui.showBadges,
-                    onClick = onBadges,
+                    onClick = actions.onBadges,
                     label = { Text(tr("판에 등급 표시", "Grades on the board", "在棋盘上显示评级", "盤に評価を表示")) },
                 )
             }
@@ -303,13 +328,7 @@ private fun RunCard(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ReportHeader(
-    report: GameReport,
-    preset: GradingPreset,
-    onPreset: (GradingPreset) -> Unit,
-    onExport: (ExportFormat) -> Unit,
-    onExportAll: () -> Unit,
-) {
+private fun ReportHeader(report: GameReport, preset: GradingPreset, actions: ReviewActions) {
     Card(tr("리포트 · ${report.title}", "Report · ${report.title}", "报告 · ${report.title}", "レポート · ${report.title}")) {
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Accuracy(tr("흑", "Black", "黑", "黒"), report.tally.blackAccuracy)
@@ -359,16 +378,16 @@ private fun ReportHeader(
             GradingPreset.entries.forEach { option ->
                 ZenythFilterChip(
                     selected = preset == option,
-                    onClick = { onPreset(option) },
+                    onClick = { actions.onPreset(option) },
                     label = { Text(option.label) },
                 )
             }
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             ExportFormat.entries.forEach { format ->
-                AssistChip(onClick = { onExport(format) }, label = { Text(format.label) })
+                AssistChip(onClick = { actions.onExport(format) }, label = { Text(format.label) })
             }
-            AssistChip(onClick = onExportAll, label = { Text(tr("앱 폴더에 전부", "All to the app folder", "全部存到应用文件夹", "アプリのフォルダにすべて")) })
+            AssistChip(onClick = actions.onExportAll, label = { Text(tr("앱 폴더에 전부", "All to the app folder", "全部存到应用文件夹", "アプリのフォルダにすべて")) })
         }
     }
 }
@@ -388,12 +407,12 @@ private fun Accuracy(side: String, value: Double?) {
 @Composable
 private fun MoveTableHeader() {
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+        Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         HeaderCell("#", 28.dp)
         HeaderCell(tr("수", "moves", "手", "手"), 44.dp)
-        HeaderCell(tr("등급", "Grade", "评级", "評価"), 92.dp)
+        Box(Modifier.weight(1f)) { HeaderCell(tr("등급", "Grade", "评级", "評価"), 92.dp) }
         HeaderCell("dWR", 60.dp)
         HeaderCell(tr("승률", "Win rate", "胜率", "勝率"), 56.dp)
         HeaderCell(tr("최선", "Best", "最佳", "最善"), 44.dp)
@@ -411,13 +430,8 @@ private fun HeaderCell(text: String, width: androidx.compose.ui.unit.Dp) {
 }
 
 @Composable
-private fun MoveRow(move: GradedMove, size: Int, onClick: () -> Unit) {
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 4.dp, vertical = 3.dp),
-    ) {
+private fun MoveRow(move: GradedMove, size: Int) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Row(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -436,7 +450,7 @@ private fun MoveRow(move: GradedMove, size: Int, onClick: () -> Unit) {
                 fontWeight = if (move.black) FontWeight.Bold else FontWeight.Normal,
             )
             Row(
-                modifier = Modifier.width(92.dp),
+                modifier = Modifier.weight(1f),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -477,7 +491,6 @@ private fun MoveRow(move: GradedMove, size: Int, onClick: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     }
 }
 
@@ -542,14 +555,7 @@ internal fun SavedReviewsCard(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun QueueCard(
-    ui: ReviewUiState,
-    onAdd: () -> Unit,
-    onAddCurrent: () -> Unit,
-    onStart: () -> Unit,
-    onClear: () -> Unit,
-    onRemove: (String) -> Unit,
-) {
+private fun QueueCard(ui: ReviewUiState, actions: ReviewActions) {
     DisclosureCard(
         id = "review-queue",
         title = tr("분석 큐", "Queue", "分析队列", "解析キュー"),
@@ -557,12 +563,12 @@ private fun QueueCard(
     ) {
         Hint(tr("여러 기보를 차례로 리뷰합니다", "Reviews several games in turn", "依次复盘多局棋谱", "複数の棋譜を順番にレビューします"))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            AssistChip(onClick = onAdd, label = { Text(tr("기보 추가", "Add files", "添加棋谱", "棋譜を追加")) })
-            AssistChip(onClick = onAddCurrent, label = { Text(tr("지금 판 추가", "Add this game", "添加当前对局", "今の盤を追加")) })
-            AssistChip(onClick = onClear, label = { Text(tr("비우기", "Empty", "清空", "空にする")) })
+            AssistChip(onClick = actions.onAddFiles, label = { Text(tr("기보 추가", "Add files", "添加棋谱", "棋譜を追加")) })
+            AssistChip(onClick = actions.onAddCurrent, label = { Text(tr("지금 판 추가", "Add this game", "添加当前对局", "今の盤を追加")) })
+            AssistChip(onClick = actions.onClearQueue, label = { Text(tr("비우기", "Empty", "清空", "空にする")) })
         }
-        ui.queue.forEach { entry -> QueueRow(entry, ui.running) { onRemove(entry.uri) } }
-        Button(onClick = onStart, enabled = ui.canQueue) { Text(tr("큐 실행", "Run the queue", "运行队列", "キューを実行")) }
+        ui.queue.forEach { entry -> QueueRow(entry, ui.running) { actions.onRemoveQueued(entry.uri) } }
+        Button(onClick = actions.onStartQueue, enabled = ui.canQueue, modifier = Modifier.fillMaxWidth()) { Text(tr("큐 실행", "Run the queue", "运行队列", "キューを実行")) }
     }
 }
 

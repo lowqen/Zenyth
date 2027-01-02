@@ -70,7 +70,9 @@ release brings over most of what Zenyth Web had and the app did not.
   own joseki can be tagged, classed and searched, saved one at a time, and
   opened in the move-order explorer.
 * The opening explorer shows the game count of every next move. Without the
-  RenjuNet data, openings and rankings are filled from your own games.
+  RenjuNet data, openings and rankings show only how to add it.
+* The four research tabs share one look, in the order review and proof, move
+  order, openings, rankings.
 
 ### Engine
 

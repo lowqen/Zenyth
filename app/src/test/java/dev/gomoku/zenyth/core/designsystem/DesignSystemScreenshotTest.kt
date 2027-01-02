@@ -1,5 +1,14 @@
 package dev.gomoku.zenyth.core.designsystem
 
+import dev.gomoku.zenyth.feature.settings.AboutHero
+import dev.gomoku.zenyth.feature.settings.aboutSections
+import dev.gomoku.zenyth.feature.settings.Components
+import dev.gomoku.zenyth.feature.settings.ComponentRow
+import dev.gomoku.zenyth.feature.settings.LicensesHead
+import dev.gomoku.zenyth.feature.settings.LicenseTextHead
+import dev.gomoku.zenyth.feature.settings.LicenseParagraph
+import dev.gomoku.zenyth.feature.settings.PlainHeader
+import dev.gomoku.zenyth.feature.settings.licenseParagraphs
 import dev.gomoku.zenyth.core.model.AppSettings
 import androidx.compose.ui.Alignment
 import dev.gomoku.zenyth.core.designsystem.component.rememberFrost
@@ -492,6 +501,29 @@ class DesignSystemScreenshotTest(private val variant: Variant) {
             val sections = if (tab == 0) themeSections(state, SettingsActions(), prefs) else motionSections(prefs) {}
             sections.forEach { if (only == null || it.key in only) it.content() }
         }
+    }
+
+    /** 정보, the licences under it, and one licence's text (2027-01-02). */
+    @Test
+    fun settingsAbout() = shot("settings_about") {
+        DesignHeader({}, {}, SettingsPage.About.title)
+        Box(Modifier.fillMaxWidth().height(198.dp)) { AboutHero() }
+        aboutSections(SettingsActions()).forEach { it.content() }
+    }
+
+    @Test
+    fun settingsLicenses() = shot("settings_licenses") {
+        PlainHeader(SettingsPage.Licenses.title) {}
+        LicensesHead()
+        Column { Components.forEach { ComponentRow(it) {} } }
+    }
+
+    @Test
+    fun settingsLicenseText() = shot("settings_license_text") {
+        val part = Components.first { it.name == "LZ4" }
+        PlainHeader(part.name) {}
+        LicenseTextHead(part)
+        Column { licenseParagraphs(java.io.File("src/main/assets/licenses/${part.file}").readText()).forEach { LicenseParagraph(it) } }
     }
 
     /** 일반: the language as rows with a check on the chosen one (M3). */
