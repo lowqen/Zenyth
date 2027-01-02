@@ -369,7 +369,7 @@ object MoveGrader {
         // The wording is the desktop's Korean table (main.c:407), but for the
         // particle: read aloud, a point ends in its last digit, and 2, 4, 5 and 9
         // (이 · 사 · 오 · 구) end in a vowel.
-        val closed = best.lastOrNull() !in "2459"
+        val closed = best.last() !in "2459"
         return when (graded.quality) {
             MoveQuality.BRILLIANT -> tr("찾기 어려운 결정타 — 승부를 결정지었습니다.", "A hard-to-find decisive blow — it settled the game.", "难以发现的决定性一击，决定了胜负。", "見つけにくい決め手 — 勝負を決めました。")
             MoveQuality.GREAT -> tr("국면을 지키는 유일한 수 — 다른 수는 모두 무너집니다.", "The only move that holds — every other move collapses.", "唯一能守住局面的着法，其他着法都会崩溃。", "局面を支える唯一の手 — ほかの手はすべて崩れます。")
