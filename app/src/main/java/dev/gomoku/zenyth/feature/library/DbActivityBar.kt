@@ -113,7 +113,7 @@ class DbActivityViewModel @Inject constructor(
 
         fun working(w: DbWork, seconds: Long): DbBarUi {
             val what = when (w.step) {
-                DbStep.CONVERT -> tr("작고 빠른 형식으로 바꾸고 있어요. 처음 한 번만 해요", "Making it smaller and faster — only this once", "正在转换为更小更快的格式，仅需一次", "小さく速い形式に変換しています。最初の一度だけです")
+                DbStep.CONVERT -> tr("처음 한 번, 빠른 형식으로 바꿔요", "Making it smaller and faster — only this once", "正在转换为更小更快的格式，仅需一次", "最初の一度だけ、速い形式に変換します")
                 DbStep.VERIFY -> tr("빠진 국면이 없는지 확인하고 있어요", "Checking that no position was lost", "正在检查是否有遗漏的局面", "抜けた局面がないか確かめています")
                 DbStep.LOAD -> tr("엔진이 DB를 읽고 있어요", "The engine is reading it", "引擎正在读取数据库", "エンジンが DB を読み込んでいます")
             }
